@@ -1,0 +1,63 @@
+{
+  "start": 1795700324.0,
+  "end": 1795786724.0,
+  "step": 15,
+  "label": "baseline-24h-nguyenhoangtrieu",
+  "fault_samples": 0,
+  "quality": {
+    "vms": {
+      "db": {
+        "coverage": 1.0,
+        "down": 0,
+        "max_gap_s": 15.499000072479248
+      },
+      "monitor": {
+        "coverage": 1.0,
+        "down": 0,
+        "max_gap_s": 16.924000024795532
+      },
+      "web": {
+        "coverage": 1.0,
+        "down": 0,
+        "max_gap_s": 15.470999956130981
+      }
+    },
+    "rule_missed": 0.0
+  },
+  "alerts_fired": [],
+  "clean": true,
+  "thresholds": {
+    "host_cpu_usage_percent": [
+      85.0,
+      "baselined"
+    ],
+    "host_memory_usage_percent": [
+      90.0,
+      "baselined"
+    ],
+    "filesystem_usage_percent": [
+      90.0,
+      "baselined"
+    ],
+    "endpoint_probe_duration_seconds": [
+      0.25,
+      "baselined"
+    ],
+    "service_latency_p95_seconds": [
+      0.25,
+      "baselined"
+    ],
+    "service_error_ratio": [
+      0.05,
+      "baselined"
+    ],
+    "service_min_request_rate_rps": [
+      0.6,
+      "baselined"
+    ],
+    "postgres_connections_usage_percent": [
+      80.0,
+      "baselined"
+    ]
+  }
+}
