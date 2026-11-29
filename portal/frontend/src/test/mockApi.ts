@@ -1,7 +1,7 @@
 // fetch giả: trả JSON theo đường dẫn, ghi lại các request để test kiểm token, tham số.
 import { vi } from "vitest";
 
-export type Handler = (url: URL, init: RequestInit) => { status?: number; body?: unknown };
+export type Handler = (url: URL, init: RequestInit) => { status?: number; body?: unknown; headers?: Record<string, string> };
 
 export function mockFetch(routes: Record<string, Handler | unknown>) {
   const calls: { url: URL; init: RequestInit }[] = [];
@@ -12,7 +12,7 @@ export function mockFetch(routes: Record<string, Handler | unknown>) {
     const route = routes[key] ?? routes[url.pathname];
     if (route === undefined) return new Response(JSON.stringify({ error: { code: "not_found", message: "Không tìm thấy" } }), { status: 404 });
     const res = typeof route === "function" ? (route as Handler)(url, init) : { body: route };
-    return new Response(res.body === undefined ? null : JSON.stringify(res.body), { status: res.status ?? 200 });
+    return new Response(res.body === undefined ? null : JSON.stringify(res.body), { status: res.status ?? 200, headers: res.headers });
   });
   vi.stubGlobal("fetch", fn);
   return calls;

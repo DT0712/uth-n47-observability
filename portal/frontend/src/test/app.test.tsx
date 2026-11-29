@@ -1,7 +1,7 @@
 // Test giao diện: đăng nhập, phân quyền menu, trang tổng quan (dữ liệu giả, không cần backend).
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, ApiError, setToken, setUnauthorizedHandler } from "../api/client";
 import { App } from "../App";
 import { ADMIN, mockFetch, OPERATOR, overviewData, overviewRoutes } from "./mockApi";
@@ -61,14 +61,64 @@ describe("đăng nhập", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Sai tên đăng nhập");
   });
 
-  it("bị tạm khóa (429) hiện thông báo thử lại sau", async () => {
-    mockFetch({ "POST /api/auth/login": () => ({ status: 429, body: { error: { code: "too_many_login_attempts",
-      message: "Đăng nhập sai quá nhiều lần. Thử lại sau khoảng 5 phút" } } }) });
+  it("bị tạm khóa (429): đếm ngược theo Retry-After, khóa nút", async () => {
+    mockFetch({ "POST /api/auth/login": () => ({ status: 429, headers: { "Retry-After": "125" },
+      body: { error: { code: "too_many_login_attempts", message: "Đăng nhập sai quá nhiều lần. Thử lại sau khoảng 3 phút" } } }) });
     openAt("/dang-nhap");
     await userEvent.type(await screen.findByLabelText("Tên đăng nhập"), "admin");
     await userEvent.type(screen.getByLabelText("Mật khẩu"), "sai");
     await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Thử lại sau khoảng 5 phút");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("tạm bị khóa");
+    expect(alert).toHaveTextContent(/Thử lại sau 2:0[45]/);
+    expect(screen.getByRole("button", { name: /Thử lại sau/ })).toBeDisabled();
+  });
+
+  it("mất kết nối: báo bằng tiếng Việt", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    openAt("/dang-nhap");
+    await userEvent.type(await screen.findByLabelText("Tên đăng nhập"), "admin");
+    await userEvent.type(screen.getByLabelText("Mật khẩu"), "x{Enter}");  // Enter để đăng nhập
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mất kết nối tới máy chủ portal");
+  });
+
+  it("thiếu mật khẩu thì nhắc, không gọi API", async () => {
+    const calls = mockFetch({});
+    openAt("/dang-nhap");
+    await userEvent.type(await screen.findByLabelText("Tên đăng nhập"), "admin{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nhập đủ tên đăng nhập và mật khẩu");
+    expect(calls.some((c) => c.url.pathname === "/api/auth/login")).toBe(false);
+  });
+
+  it("ẩn/hiện mật khẩu, cảnh báo Caps Lock, ghi nhớ tên đăng nhập", async () => {
+    mockFetch({ ...overviewRoutes(), "POST /api/auth/login": () => ({ body: { access_token: "tok", token_type: "bearer",
+      expires_at: "2026-11-26T08:00:00Z", user: ADMIN } }) });
+    openAt("/dang-nhap");
+    const pass = await screen.findByLabelText("Mật khẩu");
+    expect(pass).toHaveAttribute("type", "password");
+    await userEvent.click(screen.getByRole("button", { name: "Hiện mật khẩu" }));
+    expect(pass).toHaveAttribute("type", "text");
+    await userEvent.click(screen.getByRole("button", { name: "Ẩn mật khẩu" }));
+    expect(pass).toHaveAttribute("type", "password");
+    await userEvent.type(pass, "{CapsLock}A");
+    expect(screen.getByText("Caps Lock đang bật")).toBeInTheDocument();
+    await userEvent.type(pass, "{CapsLock}");
+    await userEvent.clear(pass);
+    await userEvent.type(screen.getByLabelText("Tên đăng nhập"), "admin");
+    await userEvent.type(pass, "admin-pass");
+    await userEvent.click(screen.getByLabelText("Ghi nhớ tên đăng nhập"));
+    await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/tong-quan"));
+    expect(localStorage.getItem("obslab.rememberUser")).toBe("admin");
+  });
+
+  it("đã ghi nhớ thì điền sẵn tên đăng nhập", async () => {
+    localStorage.setItem("obslab.rememberUser", "op1");
+    mockFetch({});
+    openAt("/dang-nhap");
+    expect(await screen.findByLabelText("Tên đăng nhập")).toHaveValue("op1");
+    expect(screen.getByLabelText("Ghi nhớ tên đăng nhập")).toBeChecked();
+    localStorage.removeItem("obslab.rememberUser");
   });
 
   it("đăng xuất xóa token và về trang đăng nhập", async () => {

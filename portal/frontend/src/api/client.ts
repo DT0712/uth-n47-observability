@@ -1,7 +1,9 @@
 // Hàm gọi API chung: gắn token, đổi lỗi JSON {"error": {code, message}} thành ApiError có thông báo tiếng Việt.
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public details?: unknown[]) {
+  constructor(public status: number, public code: string, message: string, public details?: unknown[],
+              /** Giây phải chờ (header Retry-After, vd. 429 khi đăng nhập sai quá nhiều lần) */
+              public retryAfter?: number) {
     super(message);
   }
 }
@@ -36,7 +38,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const err = body?.error ?? {};
     if (res.status === 401 && token && onUnauthorized) onUnauthorized();
-    throw new ApiError(res.status, err.code ?? "http_error", err.message ?? `Lỗi ${res.status}`, err.details);
+    const retry = Number(res.headers.get("Retry-After"));
+    throw new ApiError(res.status, err.code ?? "http_error", err.message ?? `Lỗi ${res.status}`, err.details,
+                       Number.isFinite(retry) && retry > 0 ? retry : undefined);
   }
   return body as T;
 }
