@@ -1,44 +1,88 @@
 // Quản trị (chỉ admin; UC13, UC14, FR-P07, FR-P16, FR-P17): tab Máy & dịch vụ, Người dùng, Nhật ký thao tác.
 // Tab nằm trên URL (?tab=nguoi-dung). Quy tắc (tự khóa, admin cuối, trùng tên…) do backend kiểm; giao diện hiện nguyên lỗi.
+import { Activity, Boxes, KeyRound, Lock, LockOpen, Pencil, Plus, ScrollText, Server, Settings2, Shield, ShieldCheck,
+         Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { KpiTile } from "../components/KpiTile";
 import { useToast } from "../components/Toast";
 import { SkeletonTable } from "../components/Skeleton";
 import { Field, FormModal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { ago, dateTime } from "../format";
-import { usePolling } from "../hooks/usePolling";
-import type { HostDetail, ServiceDetail, User } from "../types";
+import { usePolling, type Polled } from "../hooks/usePolling";
+import type { HostDetail, Page, ServiceDetail, User } from "../types";
 import { useTitle } from "../hooks/useTitle";
 
 const TABS = [
-  { id: "may", label: "Máy & dịch vụ" },
-  { id: "nguoi-dung", label: "Người dùng" },
-  { id: "nhat-ky", label: "Nhật ký thao tác" },
+  { id: "may", label: "Máy & dịch vụ", icon: Server,
+    desc: "Danh mục máy và dịch vụ hiển thị trên portal, kèm nhãn Prometheus tương ứng." },
+  { id: "nguoi-dung", label: "Người dùng", icon: Users,
+    desc: "Tài khoản, vai trò Quản trị viên / Vận hành, khóa và đặt lại mật khẩu." },
+  { id: "nhat-ky", label: "Nhật ký thao tác", icon: ScrollText,
+    desc: "Mọi thao tác thay đổi dữ liệu, đăng nhập, chạy và dừng kịch bản lỗi." },
 ];
+const DAY_MS = 24 * 3600 * 1000;
 
 export function AdminPage() {
   useTitle("Quản trị");
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "may";
+  const current = TABS.find((t) => t.id === tab) ?? TABS[0];
+  // Dữ liệu dùng chung cho ô thống kê và các tab (sửa xong thì ô thống kê cập nhật ngay)
+  const hosts = usePolling(() => ep.listHostsFull(), [], 60000);
+  const users = usePolling(() => ep.listUsers(), [], 60000);
+  const recent = usePolling(() => ep.listAudit({ from: new Date(Date.now() - DAY_MS).toISOString(), page_size: 1 }), [], 30000);
   return (
     <div className="page">
-      <div className="toolbar"><div className="breadcrumb">Quản trị › <strong>{TABS.find((t) => t.id === tab)?.label}</strong></div></div>
+      <header className="page-hero">
+        <div className="page-hero-icon" aria-hidden="true"><Settings2 size={24} /></div>
+        <div>
+          <div className="crumb">Quản trị › {current.label}</div>
+          <h1>Quản trị hệ thống</h1>
+          <p>{current.desc}</p>
+        </div>
+      </header>
+      <AdminStats hosts={hosts.data} users={users.data} actions24h={recent.data?.total ?? null} />
       <div className="tabs" role="tablist" aria-label="Quản trị">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : undefined}
-                  onClick={() => setParams({ tab: t.id }, { replace: true })}>{t.label}</button>
+                  onClick={() => setParams({ tab: t.id }, { replace: true })}>
+            <t.icon size={16} aria-hidden="true" />{t.label}
+          </button>
         ))}
       </div>
-      {tab === "may" && <InventoryTab />}
-      {tab === "nguoi-dung" && <UsersTab />}
-      {tab === "nhat-ky" && <AuditTab />}
+      {tab === "may" && <InventoryTab hosts={hosts} />}
+      {tab === "nguoi-dung" && <UsersTab users={users} />}
+      {tab === "nhat-ky" && <AuditTab users={users.data} />}
     </div>
   );
 }
+
+function AdminStats({ hosts, users, actions24h }: {
+  hosts: HostDetail[] | null; users: Page<User> | null; actions24h: number | null;
+}) {
+  const services = hosts ? hosts.reduce((n, h) => n + h.services.length, 0) : null;
+  const active = users ? users.items.filter((u) => u.is_active).length : null;
+  return (
+    <div className="kpi-grid kpi-row four">
+      <KpiTile icon={Server} tone="blue" label="Máy" value={hosts?.length ?? "—"} loading={!hosts}
+               note={hosts ? `${hosts.filter((h) => h.enabled).length} đang bật` : undefined} />
+      <KpiTile icon={Boxes} tone="mint" label="Dịch vụ" value={services ?? "—"} loading={!hosts} />
+      <KpiTile icon={Users} tone="lavender" label="Người dùng đang hoạt động" value={active ?? "—"} loading={!users}
+               note={users ? `trên ${users.items.length} tài khoản` : undefined} />
+      <KpiTile icon={Activity} tone="peach" label="Thao tác trong 24 giờ" value={actions24h ?? "—"}
+               loading={actions24h === null} to="/quan-tri?tab=nhat-ky" />
+    </div>
+  );
+}
+
+/** Máy có màu riêng trên biểu đồ (tokens --series-*); máy khác dùng màu chung. */
+const HOST_TONE = new Set(["monitor", "web", "db"]);
+const KIND_LABEL: Record<string, string> = { database: "database", app: "app", web: "web", other: "khác" };
 
 // ------------------------------------------------------------------ máy & dịch vụ
 type HostForm = { name: string; address: string; prom_instance: string; grafana_dashboard_uid: string; description: string; enabled: boolean };
@@ -61,8 +105,7 @@ function changed<T extends Record<string, unknown>>(before: T, after: T): Partia
   return Object.fromEntries(Object.entries(after).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k]))) as Partial<T>;
 }
 
-function InventoryTab() {
-  const hosts = usePolling(() => ep.listHostsFull(), [], 60000);
+function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
   const [hostEdit, setHostEdit] = useState<HostDetail | "new" | null>(null);
   const [svcEdit, setSvcEdit] = useState<{ svc: ServiceDetail | null; hostId: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,41 +127,64 @@ function InventoryTab() {
 
   return (
     <>
-      <Card title="Máy & dịch vụ" sub="Danh mục đối tượng hiển thị trên portal và nhãn Prometheus tương ứng (không sửa cấu hình Prometheus)"
-            actions={<button className="btn btn-dark" onClick={() => setHostEdit("new")}>Thêm máy</button>}>
+      <Card title="Máy & dịch vụ" sub="Không sửa cấu hình Prometheus; chỉ đổi cách portal hiển thị và tra cứu"
+            actions={<button className="btn btn-primary" onClick={() => setHostEdit("new")}>
+              <Plus size={16} aria-hidden="true" />Thêm máy</button>}>
         {error && <ErrorBox>{error}</ErrorBox>}
-        {!hosts.data ? <SkeletonTable rows={3} cols={6} label="Đang tải danh mục máy" /> : hosts.data.length === 0 ? <Empty>Chưa có máy nào.</Empty> : (
-          <table className="table">
-            <thead><tr><th>Máy</th><th>Địa chỉ</th><th>Nhãn instance</th><th>Dịch vụ</th><th>Bật</th><th /></tr></thead>
-            <tbody>
-              {hosts.data.map((h) => (
-                <tr key={h.id}>
-                  <td><b>{h.name}</b><div className="muted">{h.description}</div></td>
-                  <td>{h.address ?? "—"}</td>
-                  <td><code>{h.prom_instance}</code></td>
-                  <td>
-                    <ul className="svc-list">
-                      {h.services.map((s) => (
-                        <li key={s.id}>
-                          <span>{s.name} <span className="muted">({s.kind}{s.enabled ? "" : ", tắt"})</span></span>
-                          <span className="actions">
-                            <button className="btn btn-sm" onClick={() => setSvcEdit({ svc: s, hostId: h.id })}>Sửa</button>
-                            <button className="btn btn-sm" onClick={() => void remove("service", s.id, s.name)}>Xóa</button>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                    <button className="btn btn-sm" onClick={() => setSvcEdit({ svc: null, hostId: h.id })}>+ Dịch vụ</button>
-                  </td>
-                  <td>{h.enabled ? "Có" : "Không"}</td>
-                  <td className="actions">
-                    <button className="btn btn-sm" onClick={() => setHostEdit(h)}>Sửa</button>
-                    <button className="btn btn-sm" onClick={() => void remove("host", h.id, h.name)}>Xóa</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {!hosts.data ? <SkeletonTable rows={3} cols={6} label="Đang tải danh mục máy" />
+          : hosts.data.length === 0 ? <Empty>Chưa có máy nào.</Empty> : (
+          <div className="table-pro-wrap">
+            <table className="table-pro">
+              <thead>
+                <tr><th>Máy</th><th>Địa chỉ</th><th>Nhãn instance</th><th>Dịch vụ</th><th className="center">Bật</th>
+                  <th className="center">Thao tác</th></tr>
+              </thead>
+              <tbody>
+                {hosts.data.map((h) => (
+                  <tr key={h.id}>
+                    <td>
+                      <div className="who">
+                        <span className={`avatar-dot ${HOST_TONE.has(h.name) ? h.name : ""}`} aria-hidden="true">
+                          {h.name.slice(0, 1).toUpperCase()}</span>
+                        <div><b>{h.name}</b>{h.description && <div className="desc">{h.description}</div>}</div>
+                      </div>
+                    </td>
+                    <td>{h.address ? <span className="chip-mono">{h.address}</span> : <span className="muted">—</span>}</td>
+                    <td><span className="chip-mono">{h.prom_instance}</span></td>
+                    <td>
+                      {h.services.length > 0 && (
+                        <ul className="svc-nested">
+                          {h.services.map((s) => (
+                            <li key={s.id}>
+                              <span className="svc-name">{s.name}</span>
+                              <span className={`chip kind-${s.kind}`}>{KIND_LABEL[s.kind] ?? s.kind}</span>
+                              {!s.enabled && <span className="chip off">Tắt</span>}
+                              <span className="row-actions">
+                                <button className="btn btn-xs" onClick={() => setSvcEdit({ svc: s, hostId: h.id })}>
+                                  <Pencil size={12} aria-hidden="true" />Sửa</button>
+                                <button className="btn btn-xs btn-danger" onClick={() => void remove("service", s.id, s.name)}>
+                                  <Trash2 size={12} aria-hidden="true" />Xóa</button>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <button className="btn btn-xs svc-add" onClick={() => setSvcEdit({ svc: null, hostId: h.id })}>
+                        <Plus size={12} aria-hidden="true" />Thêm dịch vụ</button>
+                    </td>
+                    <td className="center"><span className={`chip ${h.enabled ? "on" : "off"}`}>{h.enabled ? "Đang bật" : "Tắt"}</span></td>
+                    <td className="center">
+                      <div className="row-actions center">
+                        <button className="btn btn-sm" onClick={() => setHostEdit(h)}><Pencil size={14} aria-hidden="true" />Sửa</button>
+                        <button className="btn btn-sm btn-danger" onClick={() => void remove("host", h.id, h.name)}>
+                          <Trash2 size={14} aria-hidden="true" />Xóa</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
       {hostEdit && <HostModal host={hostEdit === "new" ? null : hostEdit} onClose={() => setHostEdit(null)} onSaved={hosts.refresh} />}
@@ -199,9 +265,8 @@ function ServiceModal({ svc, hostId, hosts, onClose, onSaved }: {
 }
 
 // ------------------------------------------------------------------ người dùng
-function UsersTab() {
+function UsersTab({ users }: { users: Polled<Page<User>> }) {
   const { user: me } = useAuth();
-  const users = usePolling(() => ep.listUsers(), [], 60000);
   const [creating, setCreating] = useState(false);
   const [resetFor, setResetFor] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -221,35 +286,64 @@ function UsersTab() {
 
   return (
     <>
-      <Card title="Người dùng" sub="Admin có mọi quyền của operator, thêm quản trị và chạy kịch bản lỗi"
-            actions={<button className="btn btn-dark" onClick={() => setCreating(true)}>Thêm người dùng</button>}>
+      <Card title="Người dùng" sub="Quản trị viên có mọi quyền của Vận hành, thêm quản trị và chạy kịch bản lỗi"
+            actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>
+              <Plus size={16} aria-hidden="true" />Thêm người dùng</button>}>
         {error && <ErrorBox>{error}</ErrorBox>}
         {!users.data ? <SkeletonTable rows={3} cols={5} label="Đang tải người dùng" /> : (
-          <table className="table">
-            <thead><tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th /></tr></thead>
-            <tbody>
-              {users.data.items.map((u) => {
-                const self = u.id === me?.id;
-                return (
-                  <tr key={u.id}>
-                    <td><b>{u.username}</b>{self && <span className="muted"> (bạn)</span>}</td>
-                    <td><span className={`badge-sm ${u.role === "admin" ? "st-firing" : "st-closed"}`}>{u.role === "admin" ? "Quản trị viên" : "Vận hành"}</span></td>
-                    <td><span className={`badge-sm ${u.is_active ? "st-closed" : "st-open"}`}>{u.is_active ? "Đang hoạt động" : "Đã khóa"}</span></td>
-                    <td className="muted">{u.last_login_at ? ago(u.last_login_at) : "Chưa"}</td>
-                    <td className="actions">
-                      <button className="btn btn-sm" disabled={self} title={self ? "Không tự đổi vai trò của mình" : undefined}
-                              onClick={() => void patch(u, { role: u.role === "admin" ? "operator" : "admin" })}>
-                        {u.role === "admin" ? "Hạ xuống vận hành" : "Nâng lên quản trị"}
-                      </button>
-                      <button className="btn btn-sm" disabled={self} title={self ? "Không tự khóa mình" : undefined}
-                              onClick={() => void patch(u, { is_active: !u.is_active })}>{u.is_active ? "Khóa" : "Mở khóa"}</button>
-                      <button className="btn btn-sm" onClick={() => setResetFor(u)}>Đặt lại mật khẩu</button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-pro-wrap">
+            <table className="table-pro">
+              <thead>
+                <tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th>
+                  <th className="center">Thao tác</th></tr>
+              </thead>
+              <tbody>
+                {users.data.items.map((u) => {
+                  const self = u.id === me?.id;
+                  return (
+                    <tr key={u.id}>
+                      <td>
+                        <div className="who">
+                          <span className="avatar-dot user" aria-hidden="true">{u.username.slice(0, 2).toUpperCase()}</span>
+                          <div><b>{u.username}</b>{self && <span className="muted"> (bạn)</span>}</div>
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`chip ${u.role === "admin" ? "admin" : "operator"}`}>
+                          {u.role === "admin" ? <ShieldCheck size={12} aria-hidden="true" /> : <Shield size={12} aria-hidden="true" />}
+                          {u.role === "admin" ? "Quản trị viên" : "Vận hành"}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`chip ${u.is_active ? "on" : "locked"}`}>
+                          {!u.is_active && <Lock size={12} aria-hidden="true" />}{u.is_active ? "Đang hoạt động" : "Đã khóa"}
+                        </span>
+                      </td>
+                      <td className="muted nowrap" title={u.last_login_at ? dateTime(u.last_login_at) : undefined}>
+                        {u.last_login_at ? ago(u.last_login_at) : "Chưa đăng nhập"}
+                      </td>
+                      <td>
+                        <div className="row-actions center">
+                          <button className="btn btn-sm" disabled={self} title={self ? "Không tự đổi vai trò của mình" : undefined}
+                                  onClick={() => void patch(u, { role: u.role === "admin" ? "operator" : "admin" })}>
+                            {u.role === "admin" ? "Hạ xuống vận hành" : "Nâng lên quản trị"}
+                          </button>
+                          <button className={`btn btn-sm${u.is_active ? " btn-danger" : ""}`} disabled={self}
+                                  title={self ? "Không tự khóa mình" : undefined}
+                                  onClick={() => void patch(u, { is_active: !u.is_active })}>
+                            {u.is_active ? <Lock size={14} aria-hidden="true" /> : <LockOpen size={14} aria-hidden="true" />}
+                            {u.is_active ? "Khóa" : "Mở khóa"}
+                          </button>
+                          <button className="btn btn-sm" onClick={() => setResetFor(u)}>
+                            <KeyRound size={14} aria-hidden="true" />Đặt lại mật khẩu</button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
       {creating && <CreateUserModal onClose={() => setCreating(false)} onSaved={users.refresh} />}
@@ -312,18 +406,28 @@ const ACTION_LABEL: Record<string, string> = {
 };
 const PAGE_SIZE = 50;
 
-function AuditTab() {
+/** Nhóm màu của loại thao tác. */
+function actionTone(a: string): string {
+  if (a === "login_failed" || a === "login_locked" || a === "delete") return "act-danger";
+  if (a === "login" || a === "logout" || a === "password_change") return "act-auth";
+  if (a === "create") return "act-create";
+  if (a === "update" || a === "runbooks_reload") return "act-update";
+  if (["acknowledged", "incident_note", "false_positive", "closed"].includes(a)) return "act-incident";
+  if (a.startsWith("fault_")) return "act-fault";
+  return "act-other";
+}
+
+function AuditTab({ users }: { users: Page<User> | null }) {
   const [action, setAction] = useState("");
   const [userId, setUserId] = useState("");
   const [from, setFrom] = useState("");
   const [page, setPage] = useState(1);
-  const users = usePolling(() => ep.listUsers(), [], 300000);
   const log = usePolling(() => ep.listAudit({
     action: action || undefined, user_id: userId ? Number(userId) : undefined,
     from: from ? new Date(from).toISOString() : undefined, page, page_size: PAGE_SIZE,
   }), [action, userId, from, page], 30000);
   return (
-    <Card title="Nhật ký thao tác" sub="Mọi thao tác thay đổi dữ liệu, đăng nhập, chạy/dừng kịch bản lỗi">
+    <Card title="Nhật ký thao tác" sub="Rê chuột lên thời gian để xem giờ đầy đủ">
       <div className="chips">
         <select className="filter-select" aria-label="Loại thao tác" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }}>
           <option value="">Mọi thao tác</option>
@@ -331,28 +435,33 @@ function AuditTab() {
         </select>
         <select className="filter-select" aria-label="Người thực hiện" value={userId} onChange={(e) => { setUserId(e.target.value); setPage(1); }}>
           <option value="">Mọi người</option>
-          {(users.data?.items ?? []).map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+          {(users?.items ?? []).map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
         </select>
         <label className="check">Từ <input type="datetime-local" aria-label="Từ thời điểm" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} /></label>
       </div>
       {log.error && <ErrorBox>{log.error.message}</ErrorBox>}
       {log.data && log.data.items.length === 0 && <Empty>Không có mục nào.</Empty>}
+      {!log.data && !log.error && <SkeletonTable rows={6} cols={6} label="Đang tải nhật ký" />}
       {log.data && log.data.items.length > 0 && (
-        <table className="table">
-          <thead><tr><th>Thời điểm</th><th>Người</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th><th>IP</th></tr></thead>
-          <tbody>
-            {log.data.items.map((a) => (
-              <tr key={a.id}>
-                <td className="nowrap">{dateTime(a.at)}</td>
-                <td>{a.user ?? "—"}</td>
-                <td>{ACTION_LABEL[a.action] ?? a.action}</td>
-                <td>{a.object_type ? `${a.object_type}${a.object_id ? ` #${a.object_id}` : ""}` : "—"}</td>
-                <td className="muted"><code className="detail">{a.detail ? JSON.stringify(a.detail) : ""}</code></td>
-                <td className="muted">{a.client_ip ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-pro-wrap">
+          <table className="table-pro">
+            <thead><tr><th>Thời điểm</th><th>Người</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th><th>IP</th></tr></thead>
+            <tbody>
+              {log.data.items.map((a) => (
+                <tr key={a.id}>
+                  <td className="nowrap" title={dateTime(a.at)}>{ago(a.at)}</td>
+                  <td>{a.user ? <b>{a.user}</b> : <span className="muted">—</span>}</td>
+                  <td><span className={`chip ${actionTone(a.action)}`}>{ACTION_LABEL[a.action] ?? a.action}</span></td>
+                  <td>{a.object_type
+                    ? <span className="chip-mono">{a.object_type}{a.object_id ? ` #${a.object_id}` : ""}</span>
+                    : <span className="muted">—</span>}</td>
+                  <td><code className="audit-detail">{a.detail ? JSON.stringify(a.detail) : ""}</code></td>
+                  <td>{a.client_ip ? <span className="chip-mono">{a.client_ip}</span> : <span className="muted">—</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {log.data && <Pagination page={page} pageSize={PAGE_SIZE} total={log.data.total} onPage={setPage} />}
     </Card>

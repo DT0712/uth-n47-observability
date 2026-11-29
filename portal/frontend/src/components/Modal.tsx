@@ -42,7 +42,7 @@ export function FormModal({ title, submitLabel, onSubmit, onClose, children }: {
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onClose}>Hủy</button>
-          <button type="submit" className="btn btn-dark" disabled={busy}>{busy ? "Đang lưu…" : submitLabel}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Đang lưu…" : submitLabel}</button>
         </div>
       </form>
     </div>

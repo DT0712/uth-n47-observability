@@ -61,7 +61,7 @@ describe("quản trị: máy & dịch vụ", () => {
     mockFetch(routes(ADMIN, { "POST /api/services": () => ({ status: 409, body: { error: { code: "duplicate",
       message: "Host 'web' đã có service 'nginx'" } } }) }));
     openAt("/quan-tri");
-    await userEvent.click(await screen.findByRole("button", { name: "+ Dịch vụ" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Thêm dịch vụ" }));
     const dialog = screen.getByRole("dialog", { name: "Thêm dịch vụ" });
     await userEvent.type(within(dialog).getByLabelText("Tên"), "nginx");
     await userEvent.click(within(dialog).getByRole("button", { name: "Thêm" }));

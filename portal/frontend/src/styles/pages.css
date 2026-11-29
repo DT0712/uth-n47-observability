@@ -26,11 +26,6 @@ code { font-size: 0.7812rem; }
 .role-unrelated { background: var(--bg-surface); color: var(--text-muted); }
 
 /* ---------------------------------------------------------- quản trị */
-.tabs { display: flex; gap: 4px; margin-bottom: var(--gap); }
-.tabs button { border: none; background: transparent; padding: 8px 16px; border-radius: var(--radius-pill); font-weight: 500; color: var(--text); }
-.tabs button:hover { background: var(--bg-card); }
-.tabs button.active { background: var(--nav-active); color: #fff; }
-.btn-sm { padding: 4px 10px; font-size: 0.75rem; }
 .form-dialog .field input, .form-dialog .field select { width: 100%; }
 .form-dialog .field input { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; background: var(--bg-surface); }
 code.detail { display: block; max-width: 420px; white-space: normal; word-break: break-word; font-size: 0.7188rem; background: none; }

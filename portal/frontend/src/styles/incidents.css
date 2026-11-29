@@ -2,13 +2,20 @@
 
 /* ---------------------------------------------------------- nút, hộp thoại, phân trang */
 .btn {
-  border: 1px solid var(--line); background: var(--bg-surface); color: var(--text);
-  border-radius: var(--radius-pill); padding: 7px 14px; font-weight: 500; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--btn-border); background: var(--bg-surface); color: var(--text);
+  border-radius: var(--radius-pill); padding: 7px 14px; font-weight: 500; white-space: nowrap; line-height: 1.2;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.btn:hover:not(:disabled) { background: var(--bg-page); }
+.btn svg { flex: none; }
+.btn:hover:not(:disabled) { background: var(--btn-hover-bg); border-color: var(--brand-200); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-dark { background: var(--nav-active); border-color: var(--nav-active); color: #fff; }
-.btn-dark:hover:not(:disabled) { background: #2a3d50; }
+.btn-primary { background: var(--brand-700); border-color: var(--brand-700); color: #fff; font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: var(--brand-800); border-color: var(--brand-800); }
+.btn-danger { color: var(--danger); border-color: var(--danger-border); }
+.btn-danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger); }
+.btn-sm { padding: 5px 11px; font-size: 0.75rem; gap: 5px; }
+.btn-xs { padding: 3px 8px; font-size: 0.7188rem; gap: 4px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 .dialog-backdrop { position: fixed; inset: 0; background: rgba(31, 41, 51, 0.35); display: grid; place-items: center; z-index: 50; }

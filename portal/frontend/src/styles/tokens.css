@@ -1,13 +1,47 @@
 /* Bộ màu và chữ của Obslab Portal (docs/02-thiet-ke/giao-dien.md mục 2).
    Component chỉ dùng biến ở đây, không ghi mã màu trực tiếp. */
 :root {
-  --bg-page: #f7f8fa;
+  --bg-page: #f5f8f8;      /* trắng ngả xanh ngọc rất nhẹ */
+  --bg-dots: rgba(15, 118, 110, 0.13);  /* họa tiết chấm mờ ở góc trang */
   --bg-card: #f1f3f5;
   --bg-surface: #ffffff;
   --text: #1f2933;
   --text-muted: #6b7280;
   --line: #e4e7eb;
-  --nav-active: #1c2b3a;
+  --nav-active: var(--brand-700);  /* menu, tab, mục đang chọn: xanh ngọc đậm như trang đăng nhập */
+
+  /* Màu chủ đạo: xanh ngọc (đồng bộ ảnh nền và trang đăng nhập) */
+  --brand-50: #f0faf8;
+  --brand-100: #d5f2ec;
+  --brand-200: #a7e3d7;
+  --brand-600: #0d9488;
+  --brand-700: #0f766e;
+  --brand-800: #115e59;
+  --brand-900: #134e4a;
+
+  /* Nút: chính (xanh ngọc đặc), phụ (viền xám), nguy hiểm (viền + chữ đỏ, nền đỏ nhạt khi rê chuột) */
+  --btn-border: #d3d9df;
+  --btn-hover-bg: #f1f5f5;
+  --danger: #c0392b;
+  --danger-border: #eab3ad;
+  --danger-bg: #fdeeec;
+
+  /* Bảng */
+  --table-head-bg: #e8f5f2;
+  --table-head-fg: #3b5757;   /* xám xanh, tương phản 7,9 : 1 trên nền tiêu đề */
+  --table-row-alt: #fafcfc;
+  --table-row-hover: #eef8f6;
+  --table-bg: #ffffff;
+
+  /* Chip / badge phụ */
+  --chip-mono-bg: #eef2f4;    --chip-mono-fg: #34434f;
+  --chip-off-bg: #eceff2;     --chip-off-fg: #5b6570;
+  --chip-auth-bg: #e3eefb;    --chip-auth-fg: #2457a8;
+  --chip-danger-bg: #fde4e4;  --chip-danger-fg: #b42828;
+  --chip-create-bg: #e2f3e8;  --chip-create-fg: #1f7a44;
+  --chip-update-bg: #fff0d9;  --chip-update-fg: #9a5a0c;
+  --chip-incident-bg: #f1e3fb; --chip-incident-fg: #7a3cb0;
+  --chip-fault-bg: #d5f2ec;   --chip-fault-fg: #115e59;
   --radius-card: 12px;
   --radius-pill: 999px;
 
@@ -61,6 +95,11 @@
    Máy chiếu làm mất màu nhạt và chữ nhỏ: chữ to hơn 15 %, chữ và đường kẻ đậm hơn, thẻ nền trắng có viền rõ. */
 html[data-present] {
   font-size: 18.4px;
+  --table-head-bg: #d5ece7;
+  --table-head-fg: #1f3a3a;
+  --table-row-alt: #f4f7f8;
+  --btn-border: #9aa8b2;
+  --bg-dots: rgba(15, 118, 110, 0.18);
   --bg-page: #e6eaef;
   --bg-card: #ffffff;
   --text: #0b1218;

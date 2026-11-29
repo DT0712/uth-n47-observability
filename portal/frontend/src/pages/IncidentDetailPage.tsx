@@ -1,7 +1,7 @@
 // Chi tiết sự cố (UC06–UC10, FR-P10–P11): trái là thông tin + thao tác + các đợt + dòng thời gian; phải là runbook.
 // Quy tắc nghiệp vụ được backend kiểm (BR-01, BR-04); giao diện chỉ bật/tắt nút theo `status` và `can_close`
 // và hiện nguyên thông báo lỗi của backend nếu thao tác bị từ chối.
-import { ExternalLink } from "lucide-react";
+import { Check, CircleCheckBig, ExternalLink } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
@@ -136,9 +136,9 @@ function InfoCard({ inc, error, onAck, onFalsePositive, onClose }: {
       </dl>
       {!closed && (
         <div className="actions">
-          <button className="btn btn-dark" onClick={onAck} disabled={inc.status !== "open"}>Xác nhận</button>
+          <button className="btn btn-primary" onClick={onAck} disabled={inc.status !== "open"}><Check size={15} aria-hidden="true" />Xác nhận</button>
           <button className="btn" onClick={onFalsePositive} disabled={inc.is_false_positive}>Đánh dấu báo giả</button>
-          <button className="btn" onClick={onClose} disabled={!inc.can_close}>Đóng sự cố</button>
+          <button className="btn" onClick={onClose} disabled={!inc.can_close}><CircleCheckBig size={15} aria-hidden="true" />Đóng sự cố</button>
           {inc.grafana_url && (
             <a className="btn" href={inc.grafana_url} target="_blank" rel="noreferrer">
               Mở Grafana <ExternalLink size={13} strokeWidth={1.5} style={{ verticalAlign: -2 }} />
@@ -217,7 +217,7 @@ function TimelineCard({ inc, onNote }: { inc: IncidentDetail; onNote: (text: str
           <textarea aria-label="Ghi chú" rows={3} placeholder="Ghi lại bước kiểm tra, kết quả, lệnh đã chạy…" value={text}
                     onChange={(e) => setText(e.target.value)} maxLength={5000} />
           <div className="actions">
-            <button className="btn btn-dark" type="submit" disabled={busy || !text.trim()}>{busy ? "Đang lưu…" : "Thêm ghi chú"}</button>
+            <button className="btn btn-primary" type="submit" disabled={busy || !text.trim()}>{busy ? "Đang lưu…" : "Thêm ghi chú"}</button>
           </div>
         </form>
       )}

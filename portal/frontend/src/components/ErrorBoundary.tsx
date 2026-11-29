@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
       <div className="page">
         <StatusPanel title="Trang gặp lỗi khi hiển thị"
                      actions={<>
-                       <button className="btn btn-dark" onClick={() => window.location.reload()}>Tải lại trang</button>
+                       <button className="btn btn-primary" onClick={() => window.location.reload()}>Tải lại trang</button>
                        <a className="btn" href="/tong-quan">Về Tổng quan</a>
                      </>}>
           Dữ liệu vẫn an toàn; chỉ phần hiển thị bị lỗi. Tải lại trang hoặc quay về Tổng quan.

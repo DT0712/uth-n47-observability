@@ -1,6 +1,7 @@
 // Kịch bản lỗi (UC16–UC18, FR-P13–P15): form chạy (chỉ admin), lần chạy đang hoạt động, lịch sử, xuất báo cáo.
 // Form chỉ hiện khi backend cho biết chế độ (trường `simulated`): backend cũ không có trường này -> không cho chạy,
 // tránh vô tình gây lỗi thật trên VM. Chế độ lab thật (simulated=false) phải xác nhận thêm một bước.
+import { Download, Square } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
@@ -79,8 +80,8 @@ export function FaultsPage() {
           <Card title="Lịch sử lần chạy" sub={runs.data ? `${runs.data.total} lần` : " "}
                 actions={isAdmin ? (
                   <div className="actions">
-                    <button className="btn" onClick={() => void report("csv")}>Xuất CSV</button>
-                    <button className="btn" onClick={() => void report("md")}>Xuất Markdown</button>
+                    <button className="btn" onClick={() => void report("csv")}><Download size={15} aria-hidden="true" />Xuất CSV</button>
+                    <button className="btn" onClick={() => void report("md")}><Download size={15} aria-hidden="true" />Xuất Markdown</button>
                   </div>
                 ) : undefined}>
             {!runs.data && !runs.error && <SkeletonTable rows={5} cols={6} label="Đang tải lịch sử lần chạy" />}
@@ -259,7 +260,7 @@ function RunForm({ scenarios, onStarted }: { scenarios: FaultScenario[] | null; 
         {error && <ErrorBox>{error}</ErrorBox>}
         {started && !error && <p className="notice info">Đã bắt đầu lần chạy <Link to={`/kich-ban-loi/${started}`}>#{started}</Link>.</p>}
         <div className="actions" style={{ marginTop: 12 }}>
-          <button className="btn btn-dark" type="submit" disabled={busy || !!pf?.active_run_id}>
+          <button className="btn btn-primary" type="submit" disabled={busy || !!pf?.active_run_id}>
             {busy ? "Đang gây lỗi…" : pf?.active_run_id ? `Máy ${host} đang bận (#${pf.active_run_id})` : "Chạy"}
           </button>
         </div>
@@ -308,7 +309,7 @@ function ActiveRun({ id, isAdmin, onChange }: { id: number; isAdmin: boolean; on
         <b><Link to={`/kich-ban-loi/${r.id}`}>#{r.id} {caseName(r)}</Link></b>
         <RunStatus r={r} />
         <span className="timer">{elapsed === null ? "—" : `${Math.floor(elapsed)} s`}</span>
-        {isAdmin && r.status === "running" && <button className="btn" onClick={() => void stop()}>Dừng</button>}
+        {isAdmin && r.status === "running" && <button className="btn btn-danger" onClick={() => void stop()}><Square size={14} aria-hidden="true" />Dừng</button>}
       </div>
       <div className="muted hint">Chờ {r.root_alert} · giữ tối đa {r.hold_s} s</div>
       {r.alerts.length > 0 && (

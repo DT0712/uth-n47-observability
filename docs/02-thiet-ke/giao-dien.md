@@ -136,6 +136,17 @@ Thư viện biểu đồ chốt ở GĐ6 (ứng viên: Recharts); tiêu chí: đ
 - Lỗi giao diện: `ErrorBoundary` hiện thông báo và nút tải lại thay vì trắng trang; đường dẫn sai có trang 404.
 - Tiêu đề tab theo trang (`Sự cố #12 NginxDown · Obslab Portal`); favicon cùng hình logo.
 
+## 7b. Màu chủ đạo, nút, bảng (từ 29/11/2026)
+
+- Màu chủ đạo **xanh ngọc** (`--brand-50` … `--brand-900`, đồng bộ ảnh nền trang đăng nhập): menu và tab đang chọn,
+  nút chính, dải tiêu đề trang. Mọi màu nằm trong `tokens.css`; component chỉ dùng biến.
+- Nút: `btn` (phụ, viền xám), `btn-primary` (chính, xanh ngọc đặc), `btn-danger` (viền và chữ đỏ, nền đỏ nhạt khi
+  rê chuột); cỡ `btn-sm`, `btn-xs`; icon lucide 12–16 px trước chữ (bút, thùng rác, dấu cộng, tải xuống…).
+- Bảng quản trị `table-pro`: tiêu đề nền xanh ngọc rất nhạt chữ xám xanh, dòng xen kẽ, rê chuột tô sáng, đường kẻ liền;
+  chip monospace cho IP/nhãn; chip màu cho loại dịch vụ (database cam, app tím, web xanh dương), vai trò, trạng thái,
+  loại thao tác; chấm tròn tên máy cùng màu biểu đồ (monitor xanh ngọc, web xanh dương, db cam).
+- Nền trang trắng ngả xanh ngọc, họa tiết chấm mờ ở góc trên phải và dưới trái.
+
 ## 7a. Màn hình 1366 px và chế độ Trình chiếu
 
 - Kiểm ở 1366 × 768 (Edge headless, 10 trang × 2 chế độ): không cuộn ngang, không thẻ nào tràn. Ở 1366 px Tổng quan

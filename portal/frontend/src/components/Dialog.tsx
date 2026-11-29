@@ -52,7 +52,7 @@ export function TextDialog({ title, label, hint, submitLabel, minLength, onSubmi
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onClose}>Hủy</button>
-          <button type="submit" className="btn btn-dark" disabled={busy || tooShort}>{busy ? "Đang lưu…" : submitLabel}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || tooShort}>{busy ? "Đang lưu…" : submitLabel}</button>
         </div>
       </form>
     </div>

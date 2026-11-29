@@ -156,7 +156,7 @@ function HostCard({ h }: { h: OverviewHost }) {
         </ul>
       )}
       <div className="actions" style={{ marginTop: 12 }}>
-        <Link className="btn btn-dark" to={`/may-dich-vu/${h.id}`}>Xem chi tiết</Link>
+        <Link className="btn btn-primary" to={`/may-dich-vu/${h.id}`}>Xem chi tiết</Link>
         <GrafanaButton url={h.grafana_url} />
       </div>
     </section>

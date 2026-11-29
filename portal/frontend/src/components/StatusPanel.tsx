@@ -23,7 +23,7 @@ export function LoadFailed({ error, what, back, backLabel }: {
   const notFound = error instanceof ApiError && error.status === 404;
   return (
     <StatusPanel code={notFound ? "404" : undefined} title={notFound ? `Không tìm thấy ${what}` : `Không tải được ${what}`}
-                 actions={<Link className="btn btn-dark" to={back}>{backLabel}</Link>}>
+                 actions={<Link className="btn btn-primary" to={back}>{backLabel}</Link>}>
       {notFound ? `${what[0].toUpperCase()}${what.slice(1)} này không tồn tại hoặc đã bị xóa.`
                 : error instanceof Error ? error.message : "Lỗi không xác định"}
     </StatusPanel>

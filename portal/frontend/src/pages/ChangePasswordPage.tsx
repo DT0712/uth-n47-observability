@@ -50,7 +50,7 @@ export function ChangePasswordPage() {
               <input id="p-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></div>
             {error && <p className="form-error" role="alert">{error}</p>}
             {done && <p className="notice info" role="status">Đã đổi mật khẩu.</p>}
-            <button className="btn btn-dark" type="submit" disabled={busy}>{busy ? "Đang lưu…" : "Đổi mật khẩu"}</button>
+            <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? "Đang lưu…" : "Đổi mật khẩu"}</button>
           </form>
         </Card>
       </div>
