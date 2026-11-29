@@ -113,3 +113,21 @@ html[data-present] .table tr.row-flash td { animation: noc-row 0.9s ease-in-out 
   .noc-glow { animation: none; opacity: 1; box-shadow: inset 0 0 0 3px rgba(var(--noc-glow), 0.9); }
   html[data-present] .table tr.row-flash td { animation: none; background: var(--noc-flash-bg); }
 }
+
+/* ----- menu âm báo (AudioMenu) */
+.audio-menu { position: relative; }
+.audio-pop {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 70; width: 340px;
+  padding: 14px 16px; border-radius: 12px; background: var(--bg-card); color: var(--text);
+  border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(16, 24, 32, 0.28);
+  display: flex; flex-direction: column; gap: 10px; font-size: 0.8rem;
+}
+.audio-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; line-height: 1.35; }
+.audio-row input { margin-top: 2px; accent-color: var(--brand-600); width: 16px; height: 16px; flex: none; }
+.audio-row.disabled { color: var(--text-muted); cursor: not-allowed; }
+.audio-voice { margin: -4px 0 0 26px; color: var(--text-muted); font-size: 0.72rem; word-break: break-word; }
+.audio-volume { display: grid; grid-template-columns: auto 1fr 3.2em; align-items: center; gap: 10px; }
+.audio-volume input { accent-color: var(--brand-600); }
+.audio-volume output { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.audio-foot { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; }
+.audio-foot small { color: var(--text-muted); font-size: 0.7rem; }

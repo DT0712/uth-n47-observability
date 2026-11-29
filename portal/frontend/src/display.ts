@@ -85,9 +85,9 @@ export function reducedMotion(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
-// Tùy chọn của màn hình NOC: âm báo, tự xoay trang (đều mặc định tắt, nhớ qua localStorage).
-export type NocPref = "sound" | "rotate";
-const PREF_KEY: Record<NocPref, string> = { sound: "obslab.nocSound", rotate: "obslab.nocRotate" };
+// Tùy chọn của màn hình NOC: tự xoay trang (mặc định tắt, nhớ qua localStorage). Âm báo: noc/audio.ts.
+export type NocPref = "rotate";
+const PREF_KEY: Record<NocPref, string> = { rotate: "obslab.nocRotate" };
 const prefListeners = new Set<() => void>();
 
 function readPref(p: NocPref): boolean {

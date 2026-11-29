@@ -164,7 +164,18 @@ Thư viện biểu đồ chốt ở GĐ6 (ứng viên: Recharts); tiêu chí: đ
   - sự cố **mới** (id chưa thấy kể từ lúc bật chế độ; sự cố có sẵn không báo): viền màn hình phát sáng đỏ 3 nhịp
     (~3,6 s), thẻ thông báo giữa màn hình (tên cảnh báo, máy, mức độ, nhãn "THỬ NGHIỆM · kịch bản #N") tự ẩn sau 6 s,
     bấm để ẩn sớm; mọi dữ liệu trên trang tải lại ngay và dòng mới trong bảng sự cố nháy nền đỏ nhạt ~7 s;
-    âm báo hai nốt ngắn (Web Audio) nếu bật — mặc định tắt;
+    kèm âm báo và giọng đọc nếu bật (xem dưới);
+  - **âm báo** (`noc/audio.ts`, menu `components/AudioMenu.tsx`), cài đặt lưu trong `localStorage` (`obslab.nocAudio`):
+    - âm tự tạo bằng Web Audio (không dùng tệp âm thanh): nghiêm trọng = 3 tiếng báo động vút lên gấp; cao = hai nốt
+      chuông trầm; thấp = một nốt chuông; hết sự cố (đang firing → hết firing) = chuông nhẹ đi xuống;
+    - giọng đọc vi-VN (Web Speech API, ưu tiên giọng "Natural"/"Online" của Edge) sau âm báo: "Cảnh báo nghiêm trọng.
+      Nginx Down trên máy web." (+ "Sự cố thử nghiệm, kịch bản số N."), "Đã khắc phục. …"; tên cảnh báo tách chữ hoa
+      cho dễ nghe; máy không có giọng vi-VN thì chỉ phát âm báo và menu ghi rõ;
+    - hàng đợi đọc lần lượt, không chồng tiếng; quá 3 sự cố mới trong 10 s thì các thông báo chưa đọc gộp thành
+      "Có N sự cố mới." (âm theo mức độ cao nhất);
+    - menu: bật/tắt âm (mặc định tắt), bật/tắt giọng đọc, âm lượng (mặc định 70 %), nhắc lại sự cố nghiêm trọng chưa
+      xác nhận mỗi 60 s (mặc định tắt), nút "Phát thử" (chuỗi âm + "Đã bật âm báo.");
+    - trình duyệt chỉ cho phát âm sau một thao tác: âm thanh tự mở ở lần bấm hoặc gõ phím đầu tiên sau khi tải trang;
   - số trong ô KPI đếm từ giá trị cũ tới giá trị mới (0,7 s); biểu đồ gộp option theo `id` đường nên chuyển động mượt
     thay vì vẽ lại;
   - Tự xoay (mặc định tắt): Tổng quan → Máy & dịch vụ → Sự cố mỗi 20 s, thanh tiến trình mảnh dưới dải trạng thái;

@@ -4,11 +4,13 @@
 //     dòng mới nháy sáng trong bảng, âm báo (nếu bật);
 //   - tự xoay Tổng quan → Máy & dịch vụ → Sự cố mỗi 20 s (nếu bật); phím F, ←/→, Esc.
 // Chỉ được gắn khi chế độ Trình chiếu bật (routes/index.tsx); chế độ thường không có gì thay đổi.
-import { Maximize, Minimize, RotateCw, Siren, Volume2, VolumeX, X } from "lucide-react";
+import { Maximize, Minimize, RotateCw, Siren, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { flashIncidents, setNocPref, setPresent, toggleFullscreen, useFullscreen, useNocPref } from "../display";
+import { announcer, getAudioSettings, phraseReminder, phraseResolved } from "../noc/audio";
+import { AudioMenu } from "./AudioMenu";
 import { SEVERITY_LABEL } from "../format";
 import { REFRESH_EVENT, usePolling } from "../hooks/usePolling";
 import type { IncidentSummary } from "../types";
@@ -17,38 +19,7 @@ export const ROTATION = ["/tong-quan", "/may-dich-vu", "/su-co"];
 const ROTATE_MS = 20000;
 const ALERT_MS = 6000;
 const POLL_MS = 5000;
-
-// ------------------------------------------------------------------ âm báo (Web Audio, không cần tệp âm thanh)
-let audio: AudioContext | null = null;
-
-function primeAudio() {
-  try {
-    audio ??= new AudioContext();
-    void audio.resume();
-  } catch {
-    audio = null;  // trình duyệt không hỗ trợ: im lặng
-  }
-}
-
-/** Hai tiếng "ting-tong" ngắn, nhỏ. */
-export function beep() {
-  primeAudio();
-  if (!audio) return;
-  const t = audio.currentTime;
-  [880, 660].forEach((f, i) => {
-    const start = t + i * 0.18;
-    const osc = audio!.createOscillator();
-    const gain = audio!.createGain();
-    osc.type = "sine";
-    osc.frequency.value = f;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
-    osc.connect(gain).connect(audio!.destination);
-    osc.start(start);
-    osc.stop(start + 0.17);
-  });
-}
+const REMIND_MS = 60000;
 
 // ------------------------------------------------------------------ đồng hồ
 function useClock(): Date {
@@ -68,33 +39,47 @@ function typing(target: EventTarget | null): boolean {
 export function NocLayer() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const sound = useNocPref("sound");
   const rotate = useNocPref("rotate");
   const fullscreen = useFullscreen();
   const now = useClock();
 
   const incidents = usePolling(() => ep.getIncidents({ status: "open,acknowledged", page_size: 200 }), [], POLL_MS);
-  const seen = useRef<Set<number> | null>(null);
-  const soundRef = useRef(sound);
-  soundRef.current = sound;
+  const seen = useRef<Map<number, boolean> | null>(null);  // id -> đang firing ở lần hỏi trước
+  const latest = useRef<IncidentSummary[]>([]);
   const [alert, setAlert] = useState<{ items: IncidentSummary[]; key: number } | null>(null);
 
-  // So danh sách mới với các sự cố đã thấy; lần tải đầu chỉ ghi nhận (sự cố có sẵn không báo).
+  // So danh sách mới với lần hỏi trước; lần tải đầu chỉ ghi nhận (sự cố có sẵn không báo).
+  //   - id chưa thấy: sự cố mới -> hiệu ứng + âm báo theo mức độ + giọng đọc;
+  //   - đang firing chuyển sang hết firing (resolved): chuông nhẹ + "Đã khắc phục. ...".
   useEffect(() => {
     const items = incidents.data?.items;
     if (!items) return;
-    if (!seen.current) {
-      seen.current = new Set(items.map((i) => i.id));
-      return;
-    }
-    const fresh = items.filter((i) => !seen.current!.has(i.id));
-    items.forEach((i) => seen.current!.add(i.id));
+    latest.current = items;
+    const prev = seen.current;
+    seen.current = new Map(items.map((i) => [i.id, i.firing]));
+    if (!prev) return;
+    const fresh = items.filter((i) => !prev.has(i.id));
+    const resolved = items.filter((i) => prev.get(i.id) === true && !i.firing);
+    resolved.forEach((i) => announcer.push({ tone: "resolved", text: phraseResolved(i), kind: "other" }));
     if (fresh.length === 0) return;
     flashIncidents(fresh.map((i) => i.id));
     window.dispatchEvent(new Event(REFRESH_EVENT));  // bảng, ô KPI của trang đang xem cập nhật ngay, dòng mới nháy sáng
     setAlert({ items: fresh, key: Date.now() });
-    if (soundRef.current) beep();
+    announcer.announceNew(fresh);
   }, [incidents.data]);
+
+  // Nhắc lại sự cố nghiêm trọng chưa xác nhận (tùy chọn, mặc định tắt). Đọc cài đặt mỗi lần để bật/tắt có hiệu lực ngay.
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (!getAudioSettings().remind) return;
+      const crit = latest.current.filter((i) => i.severity === "critical" && i.status === "open");
+      if (crit.length) announcer.push({ tone: "critical", text: phraseReminder(crit), kind: "other" });
+    }, REMIND_MS);
+    return () => {
+      window.clearInterval(t);
+      announcer.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (!alert) return;
@@ -152,11 +137,7 @@ export function NocLayer() {
                   title="Tự chuyển Tổng quan → Máy & dịch vụ → Sự cố mỗi 20 giây">
             <RotateCw size={16} aria-hidden="true" />Tự xoay
           </button>
-          <button className={`noc-btn${sound ? " on" : ""}`} aria-pressed={sound}
-                  onClick={() => { if (!sound) beep(); setNocPref("sound", !sound); }}
-                  title={sound ? "Tắt âm báo sự cố mới" : "Bật âm báo khi có sự cố mới"}>
-            {sound ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}Âm báo
-          </button>
+          <AudioMenu />
           <button className="noc-btn icon" onClick={toggleFullscreen} aria-label={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
                   title={fullscreen ? "Thoát toàn màn hình (F)" : "Toàn màn hình (F)"}>
             {fullscreen ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
