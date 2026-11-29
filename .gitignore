@@ -49,3 +49,4 @@ __pycache__/
 .pytest_cache/
 portal/frontend/dist/
 portal/frontend/*.tsbuildinfo
+.agents/skills/unslop/
