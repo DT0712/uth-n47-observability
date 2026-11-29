@@ -47,8 +47,10 @@ describe("đăng nhập", () => {
     await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
     expect(await screen.findByRole("link", { name: "Tổng quan" })).toHaveClass("active");
     expect(sessionStorage.getItem("obslab.token")).toBe("tok");
-    const overviewCall = calls.find((c) => c.url.pathname === "/api/overview")!;
-    expect(new Headers(overviewCall.init.headers).get("Authorization")).toBe("Bearer tok");
+    await waitFor(() => {  // request tổng quan gửi trong effect, có thể sau khi thanh menu đã hiện
+      const overviewCall = calls.find((c) => c.url.pathname === "/api/overview");
+      expect(overviewCall && new Headers(overviewCall.init.headers).get("Authorization")).toBe("Bearer tok");
+    });
   });
 
   it("đăng nhập sai hiện thông báo của backend", async () => {

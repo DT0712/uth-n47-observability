@@ -11,8 +11,6 @@ import { LogoMark } from "../components/Logo";
 import { useTitle } from "../hooks/useTitle";
 
 const REMEMBER_KEY = "obslab.rememberUser";
-/** Dòng ghi nguồn ảnh nền (để trống thì không hiện). */
-const BG_CREDIT = "";
 
 function savedUser(): string {
   try {
@@ -50,7 +48,6 @@ export function LoginPage() {
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
-  const [help, setHelp] = useState(false);
   const next = (location.state as { from?: string } | null)?.from ?? "/tong-quan";
 
   const wait = lockedUntil ? Math.max(0, Math.ceil((lockedUntil - now) / 1000)) : 0;
@@ -89,8 +86,9 @@ export function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         const secs = err.retryAfter ?? 300;
-        setNow(Date.now());
-        setLockedUntil(Date.now() + secs * 1000);
+        const t = Date.now();  // đọc đồng hồ một lần: hai lần lệch 1 ms + làm tròn lên sẽ hiện 2:06 thay vì 2:05
+        setNow(t);
+        setLockedUntil(t + secs * 1000);
         setError("Đăng nhập sai quá nhiều lần nên tạm bị khóa.");
       } else {
         setError(describe(err));
@@ -115,7 +113,7 @@ export function LoginPage() {
             <LoginIllustration />
             <div>
               <p className="login-slogan">GIÁM SÁT · CẢNH BÁO · XỬ LÝ SỰ CỐ</p>
-              <p className="login-tagline">Hệ thống giám sát máy chủ và trung tâm dữ liệu – Đề tài&nbsp;N4.7</p>
+              <p className="login-tagline">Hệ thống giám sát máy chủ và trung tâm dữ liệu</p>
             </div>
           </section>
 
@@ -166,19 +164,6 @@ export function LoginPage() {
           </form>
         </div>
 
-        {help && (
-          <div className="login-help" role="region" aria-label="Trợ giúp đăng nhập">
-            <p>Tài khoản do quản trị viên cấp (vai trò Quản trị hoặc Vận hành). Quên mật khẩu thì nhờ quản trị viên đặt lại.</p>
-            <p>Sai 5 lần trong 5 phút thì bị tạm khóa 5 phút trên máy này; máy khác vẫn đăng nhập được.</p>
-            <p>Phiên làm việc hết hạn sau 60 phút hoặc khi đóng tab.</p>
-          </div>
-        )}
-        <footer className="login-footer">
-          <button type="button" className="link-btn" aria-expanded={help} onClick={() => setHelp((v) => !v)}>Trợ giúp</button>
-          <span aria-hidden="true">·</span>
-          <span>© 2026 Nhóm N4.7 – UTH × VNPT</span>
-          {BG_CREDIT && <span className="login-credit">{BG_CREDIT}</span>}
-        </footer>
       </div>
     </main>
   );
