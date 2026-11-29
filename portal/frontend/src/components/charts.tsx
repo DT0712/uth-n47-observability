@@ -45,9 +45,11 @@ function axisValue(unit: string, v: number): string {
 /**
  * Biểu đồ đường dùng chung cho mọi trang (cùng một kiểu):
  * nét 1,5 px, làm mượt nhẹ, lấy mẫu LTTB; màu cố định theo máy; tooltip có đường dọc và giá trị mọi đường;
- * chú thích gọn ở góc trên phải, bấm để ẩn/hiện; trục Y tự chọn khoảng đẹp; lưới rất nhạt; đường ngưỡng nét đứt.
+ * chú thích chỉ hiện khi có từ hai đường trở lên; trục Y tự chọn khoảng đẹp; lưới rất nhạt; đường ngưỡng nét đứt.
  */
-export function LineChartCard({ series, unit, label }: { series: MetricSeries[]; unit: string; label: string }) {
+export function LineChartCard({ series, unit, label, tall = false }: {
+  series: MetricSeries[]; unit: string; label: string; tall?: boolean;
+}) {
   const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
   const option = useMemo<EChartsOption>(() => {
     const muted = token("--text-muted", "#6b7280");
@@ -56,13 +58,14 @@ export function LineChartCard({ series, unit, label }: { series: MetricSeries[];
     const maxValue = Math.max(0, ...series.flatMap((s) => s.points.map(([, v]) => v ?? 0)));
     // Chỉ vẽ đường ngưỡng khi nó nằm gần vùng dữ liệu, để không ép trục Y lên tận ngưỡng (vd 85 % khi CPU chỉ 3 %)
     const showThreshold = threshold !== null && maxValue >= threshold * 0.5;
+    const multi = series.length > 1;
     return {
       animation: false,
-      grid: { left: 8, right: 12, top: 34, bottom: 8, containLabel: true },
-      legend: {
+      grid: { left: 8, right: 12, top: multi ? 34 : 6, bottom: 8, containLabel: true },
+      legend: multi ? {
         top: 0, right: 0, icon: "roundRect", itemWidth: 12, itemHeight: 3, itemGap: 12,
         textStyle: { color: muted, fontSize: chartFont(11) }, inactiveColor: "#c9ced6",
-      },
+      } : undefined,
       tooltip: {
         trigger: "axis", axisPointer: { type: "line", lineStyle: { color: "#9aa3ae", width: 1 } },
         backgroundColor: "rgba(255,255,255,0.96)", borderColor: grid, textStyle: { color: token("--text", "#1f2933"), fontSize: chartFont(12) },
@@ -91,34 +94,7 @@ export function LineChartCard({ series, unit, label }: { series: MetricSeries[];
       })),
     };
   }, [series, unit, present]);
-  return <EChart className="chart" option={option} label={label} />;
-}
-
-/** Đồng hồ bán nguyệt: xanh < 50 % ngưỡng, cam < 100 %, đỏ ≥ ngưỡng (giao-dien.md mục 4). */
-export function GaugeCard({ name, value, threshold }: { name: string; value: number | null; threshold: number | null }) {
-  const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
-  const option = useMemo<EChartsOption>(() => {
-    const max = threshold ? threshold * 1.25 : Math.max(1, (value ?? 0) * 2);
-    const ok = token("--status-up", "#2e9e52");
-    const warn = token("--sev-warning", "#e07b1f");
-    const bad = token("--sev-critical", "#d93636");
-    const color = value === null || threshold === null ? token("--status-unknown", "#9aa3ae")
-      : value >= threshold ? bad : value >= threshold / 2 ? warn : ok;
-    return {
-      animation: false,
-      series: [{
-        type: "gauge", startAngle: 180, endAngle: 0, min: 0, max, radius: "100%", center: ["50%", "72%"],
-        progress: { show: true, width: 10, itemStyle: { color } }, pointer: { show: false },
-        axisLine: { lineStyle: { width: 10, color: [[1, token("--line", "#e4e7eb")]] } },
-        axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
-        title: { offsetCenter: [0, "28%"], fontSize: chartFont(11), color: token("--text-muted", "#6b7280") },
-        detail: { offsetCenter: [0, "-8%"], fontSize: chartFont(18), fontWeight: 600, color: token("--text", "#1f2933"),
-                  formatter: () => seconds(value) },
-        data: [{ value: value ?? 0, name }],
-      }],
-    };
-  }, [name, value, threshold, present]);
-  return <EChart className="gauge" option={option} label={`${name}: ${seconds(value)}`} />;
+  return <EChart className={tall ? "chart chart-tall" : "chart"} option={option} label={label} />;
 }
 
 export function DonutCard({ data, total }: { data: { name: string; value: number; color: string }[]; total: number }) {
@@ -126,7 +102,6 @@ export function DonutCard({ data, total }: { data: { name: string; value: number
   const option = useMemo<EChartsOption>(() => ({
     animation: false,
     tooltip: { trigger: "item" },
-    title: undefined,
     series: [{
       type: "pie", radius: ["62%", "86%"], avoidLabelOverlap: false, label: {
         show: true, position: "center", formatter: () => `{n|${total}}\n{l|sự cố}`,

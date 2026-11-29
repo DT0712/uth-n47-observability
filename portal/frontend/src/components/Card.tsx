@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export function Card({ title, sub, children, actions }: { title: string; sub?: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <section className="card" aria-label={title}>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }}>
         <div style={{ flex: 1 }}>
           <h2>{title}</h2>
           {sub && <p className="sub">{sub}</p>}

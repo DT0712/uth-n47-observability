@@ -1,14 +1,17 @@
 /* Bộ màu và chữ của Obslab Portal (docs/02-thiet-ke/giao-dien.md mục 2).
-   Component chỉ dùng biến ở đây, không ghi mã màu trực tiếp. */
+   Component chỉ dùng biến ở đây, không ghi mã màu trực tiếp.
+   Hướng: bảng điều khiển phòng máy — nền xám pha lục lạnh, viền mảnh, một màu nhấn xanh ngọc dùng rất ít. */
 :root {
-  --bg-page: #f5f8f8;      /* trắng ngả xanh ngọc rất nhẹ */
-  --bg-dots: rgba(15, 118, 110, 0.13);  /* họa tiết chấm mờ ở góc trang */
-  --bg-card: #f1f3f5;
+  --bg-page: #edf1f0;      /* xám lạnh ngả lục rất nhẹ, không đọc thành màu */
+  --bg-card: #fbfcfc;
   --bg-surface: #ffffff;
-  --text: #1f2933;
-  --text-muted: #6b7280;
-  --line: #e4e7eb;
-  --nav-active: var(--brand-700);  /* menu, tab, mục đang chọn: xanh ngọc đậm như trang đăng nhập */
+  --bg-inset: #f3f6f5;     /* hàng kẻ, đầu bảng, ô lồng bên trong thẻ */
+  --text: #16211f;
+  --text-secondary: #4c5b58;
+  --text-muted: #6d7b78;
+  --line: rgba(20, 40, 37, 0.1);
+  --line-strong: rgba(20, 40, 37, 0.18);
+  --nav-active: var(--brand-700);  /* menu, tab, mục đang chọn */
 
   /* Màu chủ đạo: xanh ngọc (đồng bộ ảnh nền và trang đăng nhập) */
   --brand-50: #f0faf8;
@@ -20,21 +23,21 @@
   --brand-900: #134e4a;
 
   /* Nút: chính (xanh ngọc đặc), phụ (viền xám), nguy hiểm (viền + chữ đỏ, nền đỏ nhạt khi rê chuột) */
-  --btn-border: #d3d9df;
-  --btn-hover-bg: #f1f5f5;
+  --btn-border: var(--line-strong);
+  --btn-hover-bg: var(--bg-inset);
   --danger: #c0392b;
   --danger-border: #eab3ad;
   --danger-bg: #fdeeec;
 
   /* Bảng */
-  --table-head-bg: #e8f5f2;
-  --table-head-fg: #3b5757;   /* xám xanh, tương phản 7,9 : 1 trên nền tiêu đề */
-  --table-row-alt: #fafcfc;
-  --table-row-hover: #eef8f6;
-  --table-bg: #ffffff;
+  --table-head-bg: transparent;
+  --table-head-fg: var(--text-muted);
+  --table-row-alt: transparent;
+  --table-row-hover: var(--bg-inset);
+  --table-bg: var(--bg-surface);
 
   /* Chip / badge phụ */
-  --chip-mono-bg: #eef2f4;    --chip-mono-fg: #34434f;
+  --chip-mono-bg: var(--bg-inset);  --chip-mono-fg: #34434f;
   --chip-off-bg: #eceff2;     --chip-off-fg: #5b6570;
   --chip-auth-bg: #e3eefb;    --chip-auth-fg: #2457a8;
   --chip-danger-bg: #fde4e4;  --chip-danger-fg: #b42828;
@@ -42,10 +45,14 @@
   --chip-update-bg: #fff0d9;  --chip-update-fg: #9a5a0c;
   --chip-incident-bg: #f1e3fb; --chip-incident-fg: #7a3cb0;
   --chip-fault-bg: #d5f2ec;   --chip-fault-fg: #115e59;
-  --radius-card: 12px;
+  --radius-card: 14px;
+  --radius-control: 9px;
   --radius-pill: 999px;
 
-  /* Ô KPI pastel: nền / icon */
+  /* Ô KPI: nền trung tính, icon màu theo nghĩa (chỉ dùng khi số liệu cần cảnh báo) */
+  --kpi-surface: var(--bg-card);
+  --kpi-icon: var(--text-muted);
+  /* Bảng màu pastel còn dùng cho chip loại đối tượng ở trang Quản trị */
   --kpi-peach-bg: #fdebdd;  --kpi-peach-fg: #d9692f;
   --kpi-lavender-bg: #eeeafb; --kpi-lavender-fg: #7356d6;
   --kpi-pink-bg: #fce8ef;   --kpi-pink-fg: #c9416f;
@@ -73,7 +80,7 @@
   --series-db: #e8650c;        /* cam đậm */
   --series-demo-app: #7356d6;  /* tím */
   --series-probe: #d6336c;     /* hồng */
-  --chart-grid: #eef0f3;
+  --chart-grid: rgba(20, 40, 37, 0.08);
 
   /* Đường biểu đồ (đối tượng chưa có màu riêng) */
   --chart-1: #2d6cd2;
@@ -83,11 +90,14 @@
   --chart-threshold: #e59a9a;
 
   --font: "Inter", system-ui, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   /* Cỡ chữ theo rem: chế độ Trình chiếu chỉ cần đổi cỡ chữ gốc của <html> là mọi chữ to theo (khoảng cách giữ nguyên) */
   --fs-small: 0.8125rem;  /* 13px */
   --fs-body: 0.875rem;    /* 14px */
   --fs-card-title: 1rem;  /* 16px */
-  --fs-kpi: 1.625rem;     /* 26px */
+  --fs-title: 1.125rem;   /* 18px */
+  --fs-page-title: 1.375rem; /* 22px */
+  --fs-kpi: 1.75rem;      /* 28px */
   --gap: 16px;
 }
 
@@ -95,23 +105,19 @@
    Máy chiếu làm mất màu nhạt và chữ nhỏ: chữ to hơn 15 %, chữ và đường kẻ đậm hơn, thẻ nền trắng có viền rõ. */
 html[data-present] {
   font-size: 18.4px;
-  --table-head-bg: #d5ece7;
-  --table-head-fg: #1f3a3a;
-  --table-row-alt: #f4f7f8;
+  --table-head-fg: var(--text-secondary);
   --btn-border: #9aa8b2;
-  --bg-dots: rgba(15, 118, 110, 0.18);
   --bg-page: #e6eaef;
   --bg-card: #ffffff;
+  --bg-inset: #f1f4f3;
   --text: #0b1218;
+  --text-secondary: #33413e;
   --text-muted: #3b4550;
-  --line: #c3cbd4;
-  --chart-grid: #d3d9e0;
+  --line: rgba(11, 18, 24, 0.2);
+  --line-strong: rgba(11, 18, 24, 0.32);
+  --chart-grid: rgba(11, 18, 24, 0.14);
   --status-unknown: #6b7480;
   --chart-threshold: #d26b6b;
-  --kpi-peach-bg: #fbdcc4;  --kpi-peach-fg: #b4521c;
-  --kpi-lavender-bg: #e1dbf8; --kpi-lavender-fg: #5a3fc0;
-  --kpi-pink-bg: #f9d5e2;   --kpi-pink-fg: #a92d58;
-  --kpi-blue-bg: #d3e3f8;   --kpi-blue-fg: #1f56b0;
-  --kpi-mint-bg: #c9ecdd;   --kpi-mint-fg: #157252;
+  --kpi-surface: #ffffff;
 }
 

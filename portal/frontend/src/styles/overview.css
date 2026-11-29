@@ -1,0 +1,81 @@
+/* Trang tổng quan: dải KPI, lưới biểu đồ chính + cột phải, tab chỉ số, danh sách độ trễ và cảnh báo. */
+
+.overview-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: var(--gap); }
+.overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: var(--gap); align-items: start; }
+.overview-main { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.overview-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--gap); align-items: stretch; }
+.overview-rail { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+
+/* Tab chọn chỉ số: một dải segmented nhỏ nằm cạnh tiêu đề thẻ, không phải tab cấp trang */
+.chart-tabs {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px;
+  background: var(--bg-inset); border: 1px solid var(--line); border-radius: var(--radius-control);
+}
+.chart-tabs button {
+  border: 0; background: transparent; color: var(--text-secondary);
+  font-size: var(--fs-small); font-weight: 500; padding: 5px 10px; border-radius: 6px; line-height: 1.2;
+}
+.chart-tabs button:hover { color: var(--text); }
+.chart-tabs button.active { background: var(--bg-surface); color: var(--brand-900); box-shadow: 0 0 0 1px var(--line); }
+
+.chart-tall { height: 320px; }
+
+/* Hàng có hai dòng: tên chính + meta mờ (máy, thời điểm, đĩa, uptime) */
+.row-title { font-size: var(--fs-small); font-weight: 500; color: var(--text); }
+.row-meta {
+  margin-top: 2px; font-size: 0.75rem; color: var(--text-muted);
+  font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Dịch vụ: ô chữ cái trung tính, trạng thái do chấm màu lo */
+.svc-icon {
+  width: 34px; height: 34px; border-radius: 8px;
+  background: var(--bg-inset); border: 1px solid var(--line);
+  color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600;
+}
+
+/* Độ trễ hiện tại: số bên phải, thanh mảnh so với ngưỡng */
+.latency-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.latency-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.latency-name { font-size: var(--fs-small); color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.latency-value { font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; }
+.latency-bar { height: 4px; margin: 6px 0 4px; background: var(--bg-inset); border-radius: 2px; overflow: hidden; }
+.latency-bar span { display: block; height: 100%; border-radius: 2px; background: var(--status-up); }
+.latency-bar span.warn { background: var(--sev-warning); }
+.latency-bar span.bad { background: var(--sev-critical); }
+.latency-threshold { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* Donut gọn hơn trong cột phải */
+.overview-rail .donut-wrap { grid-template-columns: 128px minmax(0, 1fr); }
+.overview-rail .donut { height: 128px; }
+.overview-rail .legend-list li { padding: 4px 0; }
+
+/* Cảnh báo: danh sách thay cho bảng 4 cột trong cột hẹp */
+.alert-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.alert-feed li { display: flex; align-items: flex-start; gap: 10px; }
+.alert-feed .badge { flex: none; min-width: 68px; text-align: center; margin-top: 1px; }
+
+@media (max-width: 1279px) {
+  .overview-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1199px) {
+  .overview-grid { grid-template-columns: 1fr; }
+  .overview-rail { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+@media (max-width: 899px) {
+  .overview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-split, .overview-rail { grid-template-columns: 1fr; }
+  .chart-tabs button { padding: 4px 8px; }
+}
+@media (max-width: 720px) {
+  .hide-sm { display: none; }
+}
+
+/* Trình chiếu: chữ to nên dùng 3 ô KPI một hàng, biểu đồ chính chiếm hết chiều ngang, cột phải xuống dưới 2 cột */
+@media (max-width: 1599px) {
+  html[data-present] .overview-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-present] .overview-grid { grid-template-columns: 1fr; }
+  html[data-present] .overview-rail { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+  html[data-present] .overview-split { grid-template-columns: 1fr 1fr; }
+  html[data-present] .chart-tall { height: 360px; }
+}

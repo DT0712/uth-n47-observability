@@ -173,7 +173,8 @@ describe("tổng quan", () => {
     mockFetch(overviewRoutes(ADMIN, false));
     sessionStorage.setItem("obslab.token", "tok");
     openAt("/tong-quan");
-    expect((await screen.findAllByText(/Không đọc được Prometheus/)).length).toBeGreaterThan(3);
+    // Ba chỗ cần Prometheus: biểu đồ chính, thẻ Độ trễ, bảng máy chủ — mỗi chỗ nói rõ một lần
+    expect((await screen.findAllByText(/Không đọc được Prometheus/)).length).toBeGreaterThan(2);
     const servers = screen.getByRole("region", { name: "Tình trạng máy chủ" });
     expect(within(servers).getAllByText("Không rõ")).toHaveLength(2);
     expect(within(servers).queryByText("DOWN")).toBeNull();
