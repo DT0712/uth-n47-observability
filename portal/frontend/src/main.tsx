@@ -8,6 +8,7 @@ import "./styles/app.css";
 import "./styles/incidents.css";
 import "./styles/pages.css";
 import "./styles/login.css";
+import "./styles/noc.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

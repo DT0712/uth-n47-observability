@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
+import { useFlashClass } from "../display";
 import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { SkeletonTable } from "../components/Skeleton";
@@ -43,6 +44,7 @@ export function IncidentListPage() {
     setParams(p, { replace: true });
   };
   const open = (id: number) => navigate(`/su-co/${id}`);
+  const flash = useFlashClass();
 
   return (
     <div className="page">
@@ -102,7 +104,7 @@ export function IncidentListPage() {
             </thead>
             <tbody>
               {list.data.items.map((i) => (
-                <tr key={i.id} className="link" tabIndex={0} onClick={() => open(i.id)} onKeyDown={(e) => e.key === "Enter" && open(i.id)}>
+                <tr key={i.id} className={`link${flash(i.id)}`} tabIndex={0} onClick={() => open(i.id)} onKeyDown={(e) => e.key === "Enter" && open(i.id)}>
                   <td><SeverityBadge severity={i.severity} /></td>
                   <td><b>{i.alertname}</b>{i.is_false_positive && <span className="badge-sm st-firing" style={{ marginLeft: 6 }}>báo giả</span>}
                     <TestBadge runId={i.fault_run_id} inline /></td>

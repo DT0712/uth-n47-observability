@@ -156,6 +156,22 @@ Thư viện biểu đồ chốt ở GĐ6 (ứng viên: Recharts); tiêu chí: đ
   - tương phản cao hơn: chữ phụ `#3b4550`, đường kẻ `#c3cbd4`, thẻ nền trắng có viền, nền ô KPI đậm hơn;
   - biểu đồ vẽ lại với chữ to hơn, nét 2,5 px;
   - dưới 1600 px Tổng quan chuyển 2 cột, cột sự cố/máy chủ xuống dưới và trải hết chiều ngang.
+- **Màn hình NOC** (`components/NocLayer.tsx`, `styles/noc.css`), chỉ có trong chế độ Trình chiếu:
+  - bật chế độ thì xin toàn màn hình (Fullscreen API; bị chặn thì vẫn ở chế độ, bấm F để thử lại); thanh menu ẩn
+    lên mép trên, rê chuột (hoặc Tab tới) mới trượt xuống;
+  - dải trạng thái nền xanh đậm: chấm LIVE nhấp nháy (xám khi mất kết nối), "HỆ THỐNG ỔN ĐỊNH" xanh hoặc
+    "ĐANG CÓ SỰ CỐ: N" đỏ (đếm sự cố chưa đóng, hỏi mỗi 5 s), đồng hồ lớn, nút Tự xoay, Âm báo, Toàn màn hình, Thoát;
+  - sự cố **mới** (id chưa thấy kể từ lúc bật chế độ; sự cố có sẵn không báo): viền màn hình phát sáng đỏ 3 nhịp
+    (~3,6 s), thẻ thông báo giữa màn hình (tên cảnh báo, máy, mức độ, nhãn "THỬ NGHIỆM · kịch bản #N") tự ẩn sau 6 s,
+    bấm để ẩn sớm; mọi dữ liệu trên trang tải lại ngay và dòng mới trong bảng sự cố nháy nền đỏ nhạt ~7 s;
+    âm báo hai nốt ngắn (Web Audio) nếu bật — mặc định tắt;
+  - số trong ô KPI đếm từ giá trị cũ tới giá trị mới (0,7 s); biểu đồ gộp option theo `id` đường nên chuyển động mượt
+    thay vì vẽ lại;
+  - Tự xoay (mặc định tắt): Tổng quan → Máy & dịch vụ → Sự cố mỗi 20 s, thanh tiến trình mảnh dưới dải trạng thái;
+    đổi trang bằng tay thì đếm lại;
+  - phím: F toàn màn hình, ←/→ trang trước/sau trong vòng xoay, Esc thoát chế độ (Esc trong hộp thoại vẫn chỉ đóng hộp
+    thoại; trình duyệt thoát toàn màn hình bằng Esc cũng được hiểu là thoát chế độ);
+  - `prefers-reduced-motion`: không đếm số, không nhấp nháy, không chuyển động biểu đồ; viền đỏ và dòng mới hiện tĩnh.
 
 ## 8. API cần bổ sung cho bố cục này
 

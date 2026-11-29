@@ -1,0 +1,115 @@
+/* Màn hình trung tâm giám sát (NOC) — components/NocLayer.tsx. Chỉ có hiệu lực khi html[data-present].
+   Hiệu ứng nhẹ, không che số liệu lâu; tắt chuyển động khi người dùng chọn prefers-reduced-motion. */
+
+/* ----- menu thu gọn: ẩn trên mép trên, rê chuột (hoặc Tab tới) thì trượt xuống */
+.header-shell { display: contents; }
+html[data-present] .header-shell {
+  display: block; position: fixed; top: 0; left: 0; right: 0; height: 10px; z-index: 50;
+}
+html[data-present] .header-shell .app-header {
+  position: absolute; top: 0; left: 0; right: 0;
+  transform: translateY(-100%); transition: transform 0.2s ease;
+  box-shadow: 0 6px 18px rgba(16, 48, 45, 0.18);
+}
+html[data-present] .header-shell:hover .app-header,
+html[data-present] .header-shell:focus-within .app-header { transform: none; }
+
+/* ----- dải trạng thái */
+.noc-strip {
+  position: sticky; top: 0; z-index: 9;
+  display: flex; align-items: center; gap: 16px;
+  min-height: 58px; padding: 6px 24px;
+  background: var(--noc-strip-bg); color: var(--noc-strip-fg);
+}
+.noc-live { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 1.5px; font-size: 0.85rem; }
+.noc-live .dot {
+  width: 10px; height: 10px; border-radius: 50%; background: var(--noc-live);
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); animation: noc-live 1.6s ease-out infinite;
+}
+.noc-live.off .dot { background: var(--noc-lost-bg); animation: none; }
+@keyframes noc-live {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); opacity: 1; }
+  70% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); opacity: 0.75; }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); opacity: 1; }
+}
+.noc-status {
+  padding: 6px 14px; border-radius: var(--radius-pill);
+  font-weight: 700; letter-spacing: 1px; font-size: 0.9rem; white-space: nowrap;
+}
+.noc-status.ok { background: var(--noc-ok-bg); color: var(--noc-ok-fg); }
+.noc-status.bad { background: var(--noc-bad-bg); color: var(--noc-bad-fg); }
+.noc-status.lost, .noc-status.wait { background: var(--noc-lost-bg); color: var(--noc-lost-fg); }
+.noc-hint { flex: 1; min-width: 0; color: var(--noc-strip-muted); font-size: 0.72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.noc-controls { display: flex; gap: 6px; }
+.noc-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: var(--radius-pill);
+  border: 1px solid var(--noc-btn-border); background: transparent; color: var(--noc-strip-fg);
+  font: inherit; font-size: 0.78rem; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.noc-btn.icon { padding: 6px 8px; }
+.noc-btn:hover { background: rgba(255, 255, 255, 0.08); }
+.noc-btn.on { background: var(--noc-btn-on-bg); border-color: var(--noc-btn-on-bg); color: #04201d; }
+.noc-btn:focus-visible { outline: 2px solid var(--noc-btn-on-bg); outline-offset: 2px; }
+.noc-clock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+.noc-clock b { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
+.noc-clock small { color: var(--noc-strip-muted); font-size: 0.68rem; text-transform: capitalize; }
+.noc-rotate-bar {
+  position: absolute; left: 0; bottom: 0; height: 3px; width: 100%;
+  background: var(--noc-btn-on-bg); transform-origin: left; animation: noc-rotate 20s linear forwards;
+}
+@keyframes noc-rotate { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (max-width: 1500px) { .noc-hint { display: none; } .noc-controls { margin-left: auto; } }
+
+/* ----- sự cố mới: viền phát sáng (3 nhịp rồi tắt) */
+.noc-glow {
+  position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0;
+  box-shadow: inset 0 0 0 3px rgba(var(--noc-glow), 0.9), inset 0 0 60px 12px rgba(var(--noc-glow), 0.45);
+  animation: noc-glow 1.2s ease-in-out 3;
+}
+@keyframes noc-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+
+/* ----- thông báo lớn giữa màn hình, tự ẩn (thanh thời gian ở đáy) */
+.noc-alert {
+  position: fixed; top: 50%; left: 50%; z-index: 61; transform: translate(-50%, -50%);
+  width: min(560px, 90vw); padding: 20px 28px 24px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.97); color: var(--text);
+  border-radius: 16px; border-top: 6px solid var(--sev-critical);
+  box-shadow: 0 24px 60px rgba(16, 24, 32, 0.35); cursor: pointer;
+  animation: noc-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.noc-alert.sev-warning { border-top-color: var(--sev-warning); }
+.noc-alert.sev-info { border-top-color: var(--sev-info); }
+@keyframes noc-pop { from { opacity: 0; transform: translate(-50%, -46%) scale(0.96); } }
+.noc-alert-head {
+  display: flex; align-items: center; gap: 8px;
+  color: var(--sev-critical); font-weight: 800; letter-spacing: 2px; font-size: 0.85rem;
+}
+.noc-alert.sev-warning .noc-alert-head { color: var(--sev-warning); }
+.noc-alert.sev-info .noc-alert-head { color: var(--sev-info); }
+.noc-alert-name { font-size: 2rem; font-weight: 800; margin: 6px 0 10px; word-break: break-word; }
+.noc-alert-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 1rem; }
+.sev-pill, .test-pill { padding: 3px 12px; border-radius: var(--radius-pill); font-weight: 700; font-size: 0.85rem; }
+.sev-pill.sev-critical { background: var(--sev-critical); color: #fff; }
+.sev-pill.sev-warning { background: var(--sev-warning); color: #fff; }
+.sev-pill.sev-info { background: var(--sev-info); color: #fff; }
+.test-pill { background: var(--noc-test-bg); color: var(--noc-test-fg); }
+.noc-alert-more { margin-top: 10px; color: var(--text-muted); font-size: 0.9rem; }
+.noc-alert-timer {
+  position: absolute; left: 0; bottom: 0; height: 4px; width: 100%;
+  background: rgba(var(--noc-glow), 0.6); transform-origin: left; animation: noc-timer 6s linear forwards;
+}
+@keyframes noc-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ----- dòng sự cố mới nháy sáng trong bảng */
+html[data-present] .table tr.row-flash td { animation: noc-row 0.9s ease-in-out 8; }
+@keyframes noc-row { 0%, 100% { background: transparent; } 50% { background: var(--noc-flash-bg); } }
+
+/* ----- giảm chuyển động: giữ thông tin, bỏ nhấp nháy */
+@media (prefers-reduced-motion: reduce) {
+  html[data-present] .header-shell .app-header { transition: none; }
+  .noc-live .dot, .noc-rotate-bar, .noc-alert, .noc-alert-timer { animation: none; }
+  .noc-rotate-bar { display: none; }
+  .noc-glow { animation: none; opacity: 1; box-shadow: inset 0 0 0 3px rgba(var(--noc-glow), 0.9); }
+  html[data-present] .table tr.row-flash td { animation: none; background: var(--noc-flash-bg); }
+}

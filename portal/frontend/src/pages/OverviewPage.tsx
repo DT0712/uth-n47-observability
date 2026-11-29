@@ -14,6 +14,7 @@ import { token } from "../components/EChart";
 import { KpiTile } from "../components/KpiTile";
 import { SkeletonChart, SkeletonTable } from "../components/Skeleton";
 import { PageToolbar } from "../components/PageToolbar";
+import { useFlashClass } from "../display";
 import { duration, pct, seconds, SEVERITY_LABEL, time } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import type { IncidentSummary, MetricSeriesSet, Overview, OverviewSeries } from "../types";
@@ -183,6 +184,7 @@ function SeverityDonut({ items, total, loading }: { items: IncidentSummary[]; to
 }
 
 function CurrentIncidents({ items, onOpen }: { items: IncidentSummary[] | null; onOpen: (id: number) => void }) {
+  const flash = useFlashClass();
   return (
     <Card title="Sự cố hiện tại" sub="Chưa đóng, mới nhất trước">
       {!items ? <SkeletonTable rows={3} cols={5} label="Đang tải sự cố" />
@@ -191,7 +193,7 @@ function CurrentIncidents({ items, onOpen }: { items: IncidentSummary[] | null; 
           <thead><tr><th>Mức độ</th><th>Cảnh báo</th><th>Máy</th><th>Trạng thái</th><th>Mở lúc</th></tr></thead>
           <tbody>
             {items.map((i) => (
-              <tr key={i.id} className="link" onClick={() => onOpen(i.id)} tabIndex={0}
+              <tr key={i.id} className={`link${flash(i.id)}`} onClick={() => onOpen(i.id)} tabIndex={0}
                   onKeyDown={(e) => e.key === "Enter" && onOpen(i.id)}>
                 <td><SeverityBadge severity={i.severity} /></td>
                 <td>{i.alertname}<TestBadge runId={i.fault_run_id} inline /></td>

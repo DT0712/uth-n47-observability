@@ -9,7 +9,11 @@ echarts.use([LineChart, PieChart, GaugeChart, GridComponent, TooltipComponent, L
 
 export type EChartsOption = echarts.EChartsCoreOption;
 
-export function EChart({ option, className, label }: { option: EChartsOption; className?: string; label: string }) {
+/** `smooth`: gộp option mới vào biểu đồ cũ (giữ đường theo tên) để ECharts chuyển động từ giá trị cũ sang mới
+ *  thay vì vẽ lại từ đầu — dùng trong chế độ Trình chiếu. */
+export function EChart({ option, className, label, smooth = false }: {
+  option: EChartsOption; className?: string; label: string; smooth?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
 
@@ -26,8 +30,8 @@ export function EChart({ option, className, label }: { option: EChartsOption; cl
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption(option, { notMerge: true });
-  }, [option]);
+    chart.current?.setOption(option, smooth ? { replaceMerge: ["series"] } : { notMerge: true });
+  }, [option, smooth]);
 
   return <div ref={ref} className={className} role="img" aria-label={label} />;
 }

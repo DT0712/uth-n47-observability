@@ -115,3 +115,19 @@ html[data-present] {
   --kpi-mint-bg: #c9ecdd;   --kpi-mint-fg: #157252;
 }
 
+/* Màn hình NOC (NocLayer, noc.css) — chỉ dùng trong chế độ Trình chiếu */
+:root {
+  --noc-strip-bg: #10302d;
+  --noc-strip-fg: #e6f4f1;
+  --noc-strip-muted: #9cc3bd;
+  --noc-btn-border: rgba(230, 244, 241, 0.28);
+  --noc-btn-on-bg: #14b8a6;
+  --noc-ok-bg: #1f9d55;   --noc-ok-fg: #ffffff;
+  --noc-bad-bg: #dc2626;  --noc-bad-fg: #ffffff;
+  --noc-lost-bg: #6b7480; --noc-lost-fg: #ffffff;
+  --noc-live: #22c55e;
+  --noc-glow: 220, 38, 38;   /* r, g, b — dùng trong rgba() */
+  --noc-flash-bg: #fde2e2;
+  --noc-test-bg: #ede9fe; --noc-test-fg: #5b21b6;
+}
+

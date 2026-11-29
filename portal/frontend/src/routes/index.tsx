@@ -5,6 +5,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { AppHeader } from "../components/AppHeader";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { NocLayer } from "../components/NocLayer";
 import { SkeletonText } from "../components/Skeleton";
 import { AdminPage } from "../pages/AdminPage";
 import { ChangePasswordPage } from "../pages/ChangePasswordPage";
@@ -17,16 +18,19 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 import { OverviewPage } from "../pages/OverviewPage";
 import { RunbookPage } from "../pages/RunbookPage";
 import { ThresholdsPage } from "../pages/ThresholdsPage";
+import { usePresent } from "../display";
 import type { Role } from "../types";
 
 function RequireAuth() {
   const { user, ready } = useAuth();
   const location = useLocation();
+  const present = usePresent();
   if (!ready) return <div className="page"><SkeletonText lines={4} label="Đang tải" /></div>;
   if (!user) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname + location.search }} />;
   return (
     <>
-      <AppHeader />
+      <div className="header-shell"><AppHeader /></div>
+      {present && <NocLayer />}
       <ErrorBoundary resetKey={location.pathname}>
         <Outlet />
       </ErrorBoundary>
