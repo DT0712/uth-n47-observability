@@ -36,6 +36,15 @@
 - Accessibility: tương phản đủ, focus thấy rõ, nút icon có nhãn, vùng chạm ≥ 40px.
 - Trạng thái đầy đủ: loading (skeleton), rỗng, lỗi; tránh layout shift.
 
+## Unslop (chỉ khi được yêu cầu "unslop"/làm đẹp giao diện)
+
+- Hướng đã chốt cho portal: công cụ giám sát cho operator; tính cách `điềm tĩnh, chính xác, kỹ thuật`; thế giới: phòng trực ca đêm, đồng hồ đo. Không hỏi lại hướng trừ khi đổi lớn.
+- Chrome yên tĩnh: neutral + 1 màu nhấn (`--brand-*`); mỗi màn chỉ 1 điểm nhấn (biểu đồ/số liệu chính).
+- Dấu hiệu "AI" phải bỏ: gradient tím, glow, chữ gradient, emoji làm nhãn, badge "New ✨", chữ hoa giãn cách, phần tử nhấp nháy, spacing không đều.
+- Sửa theo thứ tự: spacing → màu → icon → chữ (copy) → font → bố cục → chi tiết; chỉ thêm visual/motion khi màn đã ổn.
+- Copy ngắn, cụ thể, tiếng Việt; tránh chữ chung chung kiểu "hiện đại, mượt mà".
+- Báo cáo: mỗi bước 1 dòng thay đổi; không dựng story video trừ khi được yêu cầu.
+
 ## Quy trình làm việc
 
 - Sửa xong phải tự kiểm: frontend `npm run typecheck` + `npm test` (trong `portal/frontend`); backend chạy pytest phần liên quan. Chỉ báo kết quả pass/fail + lỗi chính.
@@ -69,6 +78,23 @@
 - Container/dịch vụ: chỉ mở cổng cần thiết, bind `127.0.0.1` khi chỉ dùng nội bộ; mount chỉ đọc khi có thể; không chạy root nếu tránh được.
 - Thêm dependency mới phải hỏi trước; ưu tiên gói phổ biến, ghim phiên bản.
 - Thấy lỗ hổng/bí mật lộ trong repo → báo ngay, không tự xóa lịch sử git.
+
+## Bản đồ repo (tra ở đây trước khi quét)
+
+- `portal/frontend/src/` — React + Vite + TS: `pages/` (trang + sub-component), `components/`, `api/`, `auth/`, `hooks/`, `routes/`, `styles/` (tokens.css, app.css), `test/`.
+- `portal/backend/app/` — FastAPI: `api/` (route), `schemas/` (Pydantic), `services/` (nghiệp vụ), `db/` (model ORM), `core/` (cấu hình, bảo mật); `migrations/` (Alembic), `tests/` (pytest).
+- `monitor/` — stack giám sát trên VM monitor: `prometheus/` (rule, scrape), `alertmanager/`, `grafana/`, `blackbox/`, `alert-recorder/`, `docker-compose.yml`.
+- `provision/` — script dựng VM (`common.sh`, `monitor.sh`, `web.sh`, `db.sh`, `lib.sh`); `Vagrantfile` ở gốc.
+- `apps/demo-web/` — ứng dụng mẫu trên VM web. `faults/` — kịch bản tạo lỗi. `runbooks/` — hướng dẫn xử lý sự cố.
+- `tools/` — CLI đo đạc (detection_time, reload…); `data/` (alerts, events), `results/` (baseline, detection).
+- `docs/` — tài liệu: `01-phan-tich`, `02-thiet-ke`, `05-thu-nghiem`, `lo-trinh.md`.
+
+## Cách làm việc với agent (cho người dùng)
+
+- Mỗi nhiệm vụ 1 phiên chat mới; phiên dài thì `/compact`.
+- Nêu đúng tên file/dòng lỗi; dán text thay ảnh chụp (ảnh tốn ~1–2k token).
+- Chỉ cần kết quả thì ghi "chỉ sửa, không giải thích".
+- Việc nhỏ (CSS, tra lệnh, sửa lặt vặt) dùng model Flash; việc khó (thiết kế, debug sâu) mới dùng Opus/Pro.
 
 ## Chung
 
