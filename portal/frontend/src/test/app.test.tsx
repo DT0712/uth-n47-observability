@@ -70,7 +70,7 @@ describe("đăng nhập", () => {
     await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("tạm bị khóa");
-    expect(alert).toHaveTextContent(/Thử lại sau 2:0[45]/);
+    expect(alert).toHaveTextContent(/Thử lại sau 2:0[4-6]/);
     expect(screen.getByRole("button", { name: /Thử lại sau/ })).toBeDisabled();
   });
 

@@ -14,6 +14,18 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 
+// Đồng bộ theme ngay khi khởi động
+try {
+  const savedTheme = localStorage.getItem("obslab_theme");
+  if (savedTheme === "dark" || (!savedTheme && typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+    document.documentElement.setAttribute("data-theme", "dark");
+  } else {
+    document.documentElement.setAttribute("data-theme", "light");
+  }
+} catch {
+  // Dự phòng môi trường không hỗ trợ localStorage
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

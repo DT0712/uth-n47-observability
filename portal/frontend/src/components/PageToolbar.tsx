@@ -33,10 +33,39 @@ function freshness(asOf: string | null | undefined) {
 export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, service, onFilter, asOf }: ToolbarProps) {
   const services = [...new Set(hosts.flatMap((h) => h.services.map((s) => s.name)))].sort();
   const [, setTick] = useState(0);
+  const [autoRefresh, setAutoRefresh] = useState<string>(() => {
+    return localStorage.getItem("obslab_auto_refresh") || "0";
+  });
+
   useEffect(() => {
     const t = window.setInterval(() => setTick((n) => n + 1), 5000);
     return () => window.clearInterval(t);
   }, []);
+
+  // Tự động làm mới theo chu kỳ được chọn
+  useEffect(() => {
+    const seconds = Number(autoRefresh);
+    if (!seconds || seconds <= 0) return;
+    const t = window.setInterval(() => {
+      onRefresh();
+    }, seconds * 1000);
+    return () => window.clearInterval(t);
+  }, [autoRefresh, onRefresh]);
+
+  // Phím tắt toàn cục R kích hoạt sự kiện obslab:refresh
+  useEffect(() => {
+    const handleGlobalRefresh = () => {
+      onRefresh();
+    };
+    window.addEventListener("obslab:refresh", handleGlobalRefresh);
+    return () => window.removeEventListener("obslab:refresh", handleGlobalRefresh);
+  }, [onRefresh]);
+
+  const handleAutoRefreshChange = (val: string) => {
+    setAutoRefresh(val);
+    localStorage.setItem("obslab_auto_refresh", val);
+  };
+
   const fresh = freshness(asOf);
   return (
     <>
@@ -52,9 +81,21 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
               {fresh.text}
             </span>
           )}
-          <button className="icon-btn" onClick={onRefresh} aria-label="Làm mới">
+          <button className="icon-btn" onClick={onRefresh} aria-label="Làm mới (R)" title="Làm mới (phím R)">
             <RefreshCw size={16} strokeWidth={1.5} />
           </button>
+          <CustomSelect
+            className="range-select auto-refresh-select"
+            value={autoRefresh}
+            onChange={handleAutoRefreshChange}
+            aria-label="Tự động làm mới"
+            options={[
+              { value: "0", label: "Tự động: Tắt" },
+              { value: "15", label: "Tự động: 15s" },
+              { value: "30", label: "Tự động: 30s" },
+              { value: "60", label: "Tự động: 60s" },
+            ]}
+          />
           <CustomSelect
             className="range-select"
             value={range}

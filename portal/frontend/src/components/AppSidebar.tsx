@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Server, AlertOctagon, BookOpen, Flame, Sliders, Shield,
-  ChevronLeft, ChevronRight, LogOut, KeyRound
+  ChevronLeft, ChevronRight, LogOut, KeyRound, Sun, Moon, Keyboard
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { Brand } from "./Logo";
@@ -22,9 +22,15 @@ const ITEMS = [
 export function AppSidebar({
   collapsed,
   onToggle,
+  theme = "light",
+  onToggleTheme,
+  onOpenShortcuts,
 }: {
   collapsed: boolean;
   onToggle: () => void;
+  theme?: "light" | "dark";
+  onToggleTheme?: () => void;
+  onOpenShortcuts?: () => void;
 }) {
   const { user, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -81,8 +87,31 @@ export function AppSidebar({
         })}
       </nav>
 
-      {/* Đáy Sidebar: Tài khoản người dùng */}
+      {/* Đáy Sidebar: Tiện ích + Tài khoản người dùng */}
       <div className="sidebar-footer">
+        <div className="sidebar-tools">
+          <button
+            type="button"
+            className="sidebar-tool-btn"
+            onClick={onToggleTheme}
+            title={theme === "dark" ? "Chuyển sang giao diện sáng (T)" : "Chuyển sang giao diện tối (T)"}
+            aria-label="Đổi giao diện"
+          >
+            {theme === "dark" ? <Sun size={17} strokeWidth={1.5} /> : <Moon size={17} strokeWidth={1.5} />}
+            {!collapsed && <span>{theme === "dark" ? "Sáng" : "Tối"}</span>}
+          </button>
+          <button
+            type="button"
+            className="sidebar-tool-btn"
+            onClick={onOpenShortcuts}
+            title="Bảng phím tắt (?)"
+            aria-label="Phím tắt"
+          >
+            <Keyboard size={17} strokeWidth={1.5} />
+            {!collapsed && <span>Phím tắt</span>}
+          </button>
+        </div>
+
         <div className="sidebar-user" ref={dropdownRef}>
           <button
             type="button"
@@ -107,6 +136,31 @@ export function AppSidebar({
                 <div className="dropdown-username">{user?.username}</div>
                 <div className="dropdown-role">{user?.role === "admin" ? "Quản trị viên" : "Vận hành"}</div>
               </div>
+              <div className="dropdown-divider" />
+              <button
+                type="button"
+                role="menuitem"
+                className="user-dropdown-item"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  onToggleTheme?.();
+                }}
+              >
+                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+                <span>{theme === "dark" ? "Giao diện sáng" : "Giao diện tối"}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="user-dropdown-item"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  onOpenShortcuts?.();
+                }}
+              >
+                <Keyboard size={15} />
+                <span>Phím tắt nhanh (?)</span>
+              </button>
               <div className="dropdown-divider" />
               <button
                 type="button"

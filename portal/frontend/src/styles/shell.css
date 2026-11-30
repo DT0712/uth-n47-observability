@@ -101,42 +101,120 @@ button { cursor: pointer; }
 }
 
 .sidebar-footer {
-  padding: 12px; border-top: 1px solid var(--line); position: relative;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .app-sidebar.is-collapsed .sidebar-footer {
-  padding: 12px 8px; display: flex; justify-content: center;
+  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
 }
-.sidebar-user { position: relative; width: 100%; }
+.sidebar-user {
+  position: relative;
+  width: 100%;
+}
+.app-sidebar.is-collapsed .sidebar-user {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
 .sidebar-user-btn {
-  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px;
-  background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
-  cursor: pointer; text-align: left; transition: background var(--dur-fast) var(--ease);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 .app-sidebar.is-collapsed .sidebar-user-btn {
-  justify-content: center; padding: 4px; width: auto;
+  justify-content: center;
+  padding: 0;
+  width: 44px;
+  height: 44px;
 }
 .sidebar-user-btn:hover {
-  background: var(--bg-inset); border-color: var(--line);
+  background: var(--bg-inset);
+  border-color: var(--line);
+}
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--bg-inset);
+  color: var(--text);
+  font-weight: 600;
+  font-size: var(--fs-small);
+  user-select: none;
+  flex: none;
+  flex-shrink: 0;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 .avatar-sm {
-  width: 32px; height: 32px; font-size: 0.75rem; flex: none;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  flex: none;
+  flex-shrink: 0;
 }
 .sidebar-user-info {
-  display: flex; flex-direction: column; flex: 1; min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
 }
 .sidebar-username {
-  font-size: var(--fs-small); font-weight: 600; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sidebar-user-role {
-  font-size: 0.6875rem; color: var(--text-muted);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sidebar-user-dropdown {
-  position: absolute; bottom: calc(100% + 8px); left: 0; min-width: 200px;
-  background: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-card);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  min-width: 200px;
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  padding: 6px; z-index: 100;
-  display: flex; flex-direction: column; gap: 2px;
+  padding: 6px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .app-sidebar.is-collapsed .sidebar-user-dropdown {
   left: 60px; bottom: 0;
@@ -389,6 +467,10 @@ select option:checked {
   outline: none;
   border-color: var(--brand-600);
 }
+.auto-refresh-select .custom-select-trigger {
+  min-width: 135px;
+}
+
 .custom-select-trigger.chip.add::after {
   display: none;
 }
@@ -468,4 +550,137 @@ select option:checked {
   color: var(--brand-600);
   flex-shrink: 0;
 }
+
+/* Sidebar action tools (Dark mode + Phím tắt) */
+.sidebar-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.sidebar-tool-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  height: 32px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  text-align: center;
+  white-space: nowrap;
+}
+.sidebar-tool-btn:hover {
+  background: var(--bg-inset);
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+.app-sidebar.is-collapsed .sidebar-tools {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin-bottom: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.app-sidebar.is-collapsed .sidebar-tool-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: none;
+  padding: 0;
+}
+
+/* Modal bảng phím tắt nhanh */
+.shortcuts-dialog {
+  max-width: 480px;
+}
+.dialog-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.dialog-title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dialog-title-with-icon h2 {
+  margin: 0;
+  font-size: var(--fs-title);
+  color: var(--text);
+}
+.dialog-icon {
+  color: var(--brand-700);
+}
+.icon-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.icon-btn-ghost:hover {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+.dialog-desc {
+  margin: 0 0 16px;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.shortcut-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--bg-inset);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+}
+.shortcut-item span {
+  font-size: var(--fs-small);
+  color: var(--text);
+}
+.kbd-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg-surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
 

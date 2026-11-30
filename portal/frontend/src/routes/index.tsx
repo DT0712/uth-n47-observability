@@ -7,6 +7,9 @@ import { useAuth } from "../auth/AuthContext";
 import { AppSidebar } from "../components/AppSidebar";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { SkeletonText } from "../components/Skeleton";
+import { ShortcutsModal } from "../components/ShortcutsModal";
+import { useTheme } from "../hooks/useTheme";
+import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
 import { AdminPage } from "../pages/AdminPage";
 import { ChangePasswordPage } from "../pages/ChangePasswordPage";
 import { FaultRunPage, FaultsPage } from "../pages/FaultsPage";
@@ -23,6 +26,8 @@ import type { Role } from "../types";
 function RequireAuth() {
   const { user, ready } = useAuth();
   const location = useLocation();
+  const { theme, toggleTheme } = useTheme();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     return localStorage.getItem("obslab_sidebar_collapsed") === "true";
   });
@@ -35,16 +40,29 @@ function RequireAuth() {
     });
   };
 
+  useGlobalShortcuts({
+    onToggleTheme: toggleTheme,
+    onToggleSidebar: toggleSidebar,
+    onOpenShortcuts: () => setShortcutsOpen(true),
+  });
+
   if (!ready) return <div className="page"><SkeletonText lines={4} label="Đang tải" /></div>;
   if (!user) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname + location.search }} />;
   return (
     <div className="app-layout">
-      <AppSidebar collapsed={collapsed} onToggle={toggleSidebar} />
+      <AppSidebar
+        collapsed={collapsed}
+        onToggle={toggleSidebar}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
       <div className="app-content">
         <ErrorBoundary resetKey={location.pathname}>
           <Outlet />
         </ErrorBoundary>
       </div>
+      <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }

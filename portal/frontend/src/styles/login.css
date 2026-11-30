@@ -7,7 +7,7 @@
 
 .login-card {
   width: 100%; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden;
-  background: #ffffff; border: 1px solid var(--line); border-radius: 20px;
+  background: var(--bg-card); border: 1px solid var(--line); border-radius: 20px;
   /* shadow: neutral, không glow màu */
   box-shadow: 0 1px 2px rgba(20, 40, 37, 0.06), 0 10px 28px rgba(20, 40, 37, 0.1);
   animation: login-in 0.35s var(--ease);
@@ -36,7 +36,7 @@
 .login-form h1 { font-size: 1.5rem; margin: 14px 0 6px; letter-spacing: -0.2px; font-weight: 500; }
 .login-form .sub { color: var(--text-muted); margin: 0 0 24px; font-size: var(--fs-body); }
 .login-form .field input {
-  border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding: 11px 12px; font: inherit; background: #fff; width: 100%;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding: 11px 12px; font: inherit; background: var(--bg-surface); color: var(--text); width: 100%;
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 /* Focus: hairline màu accent, không glow */
