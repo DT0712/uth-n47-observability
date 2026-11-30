@@ -11,7 +11,11 @@ body {
 }
 #root { position: relative; z-index: 1; }
 a { color: inherit; }
-button { font: inherit; cursor: pointer; }
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+}
+button { cursor: pointer; }
 /* Focus ring: hairline 2 px, không glow — dùng cho mọi phần tử tương tác */
 :focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }
 
