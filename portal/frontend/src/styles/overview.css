@@ -5,7 +5,7 @@
 .overview-kpis {
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
   background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius-card);
-  margin-bottom: var(--gap); overflow: hidden;
+  margin-top: 16px; margin-bottom: var(--gap); overflow: hidden;
 }
 .overview-kpis .kpi {
   border: 0; border-left: 1px solid var(--line); border-radius: 0; background: transparent;
@@ -49,7 +49,64 @@
   font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* Dịch vụ: ô chữ cái trung tính (dùng .svc-icon chung), trạng thái do chấm màu lo */
+/* Dịch vụ: Danh sách thẻ hiện đại */
+.svc-list-modern { display: flex; flex-direction: column; gap: 8px; }
+.svc-card-item {
+  padding: 10px 12px; background: var(--bg-surface); border: 1px solid var(--line);
+  border-radius: var(--radius-control); display: flex; flex-direction: column; gap: 8px;
+}
+.svc-card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.svc-icon-box {
+  width: 28px; height: 28px; border-radius: 6px; background: var(--bg-inset);
+  display: flex; align-items: center; justify-content: center; font-weight: 600;
+  font-size: 0.8125rem; color: var(--text-secondary); border: 1px solid var(--line); flex: none;
+}
+.svc-card-info { flex: 1; min-width: 0; }
+.svc-card-name { font-weight: 600; font-size: var(--fs-small); color: var(--text); }
+.svc-card-sub { display: flex; align-items: center; gap: 6px; font-size: 0.6875rem; color: var(--text-muted); margin-top: 1px; }
+.svc-card-uptime { text-align: right; flex: none; }
+.uptime-val { font-weight: 600; font-size: var(--fs-small); color: var(--text); font-variant-numeric: tabular-nums; display: block; }
+.uptime-lbl { font-size: 0.6875rem; color: var(--text-muted); text-transform: uppercase; }
+.svc-card-bar-track { height: 3px; background: var(--bg-inset); border-radius: 2px; overflow: hidden; }
+.svc-card-bar-fill { height: 100%; border-radius: 2px; }
+
+/* Thước đo tài nguyên cho ServerTable */
+.table-gauges { width: 100%; border-collapse: collapse; }
+.table-gauges td { vertical-align: middle; }
+.gauge-cell { padding: 10px 12px; }
+.gauge-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 90px; }
+.gauge-val { font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; }
+.gauge-track { height: 5px; width: 100%; background: var(--bg-inset); border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
+.gauge-bar { height: 100%; border-radius: 3px; transition: width 0.3s ease; }
+.server-name { font-weight: 600; font-size: var(--fs-body); }
+.server-uptime { font-variant-numeric: tabular-nums; font-size: var(--fs-small); color: var(--text-muted); }
+
+/* System Health Hero Banner */
+.health-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 20px; border-radius: var(--radius-card); border: 1px solid var(--line);
+  margin-bottom: var(--gap); background: var(--bg-surface);
+}
+.health-banner.is-healthy {
+  border-left: 4px solid var(--status-up);
+}
+.health-banner.is-degraded {
+  border-left: 4px solid var(--sev-critical);
+  background: var(--st-open-bg);
+}
+.health-banner-left { display: flex; align-items: center; gap: 14px; }
+.health-banner-icon { flex: none; display: flex; align-items: center; }
+.health-banner-title { font-weight: 600; font-size: 1rem; color: var(--text); }
+.health-banner-sub { font-size: var(--fs-small); color: var(--text-secondary); margin-top: 2px; }
+.health-banner-right { flex: none; }
+.health-live-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  background: var(--bg-inset); border: 1px solid var(--line); border-radius: 999px;
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.5px; color: var(--text-secondary);
+}
+.health-live-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--status-up);
+}
 
 /* Độ trễ hiện tại: số bên phải, thanh mảnh so với ngưỡng */
 .latency-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }

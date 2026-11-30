@@ -10,6 +10,7 @@ import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
 import { KpiStrip } from "./overview/KpiStrip";
 import { TopologyMap } from "./overview/TopologyMap";
+import { SystemHealthBanner } from "./overview/SystemHealthBanner";
 import { MainChart } from "./overview/MainChart";
 import type { MetricKey } from "./overview/MainChart";
 import { ServicesCard, LatencyCard } from "./overview/ServiceCards";
@@ -55,13 +56,15 @@ export function OverviewPage() {
       />
       {overview.error && !o && <ErrorBox>Không tải được tổng quan: {overview.error.message}</ErrorBox>}
 
-      <KpiStrip o={o} />
+      <SystemHealthBanner o={o} />
 
       <TopologyMap
         o={o}
         selectedHost={host}
         onSelectHost={(nextHost) => update({ host: nextHost })}
       />
+
+      <KpiStrip o={o} />
 
       <div className="overview-grid">
         <div className="overview-main">
