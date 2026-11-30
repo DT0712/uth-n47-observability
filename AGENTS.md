@@ -13,6 +13,63 @@
 - **Spacing**: tuân thủ 4px grid. Tránh giá trị lẻ như `mt-[13px]`; dùng bội số 4.
 - **Icons**: lucide, 16–18px, strokeWidth 1.5, màu theo text role (secondary/muted).
 
+## Trả lời & tiết kiệm token (ưu tiên cao)
+
+- Trả lời ngắn gọn, đi thẳng vào việc; không mở bài, không tóm tắt lại, không giải thích sâu trừ khi được hỏi.
+- Giải thích tối đa vài gạch đầu dòng; chỉ đưa lệnh/code cần thiết.
+- Không đọc cả file lớn hay quét toàn repo khi không cần; đọc đúng dòng, grep đúng chỗ.
+- Hạn chế chạy lệnh in output dài; lọc/giới hạn output (`Select-String`, `-Tail`).
+- Không hỏi lại điều có thể tự kiểm trong 1 bước; nếu mơ hồ thật thì hỏi 1 câu ngắn.
+- Kết thúc bằng tối đa 1–2 dòng: đã bỏ qua gì / rủi ro cần biết.
+
+## Code tối giản (ponytail)
+
+- Thay đổi nhỏ nhất mà giải quyết trọn vấn đề. Thứ tự chọn: không cần làm → dùng cái có sẵn trong repo → thư viện chuẩn → dependency đã cài → code tối thiểu.
+- Không thêm abstraction, wrapper, option, config, code "để sau" khi không ai yêu cầu. Xóa tốt hơn thêm.
+- Sửa bug: grep mọi chỗ gọi, sửa gốc 1 lần. Giữ cấu trúc/quy ước sẵn có.
+- Logic mới không tầm thường (nhánh, vòng lặp, parser, bảo mật) để lại 1 test nhỏ.
+- Không bao giờ cắt: validate ở biên tin cậy, xử lý lỗi chống mất dữ liệu, bảo mật, accessibility.
+
+## UI/UX (ui-ux-pro-max, chỉ khi làm giao diện)
+
+- Ưu tiên quy tắc Frontend ở trên và design token có sẵn; chỉ tra cứu skill khi cần quyết định style/màu/font mới, mỗi truy vấn 1 ý.
+- Accessibility: tương phản đủ, focus thấy rõ, nút icon có nhãn, vùng chạm ≥ 40px.
+- Trạng thái đầy đủ: loading (skeleton), rỗng, lỗi; tránh layout shift.
+
+## Quy trình làm việc
+
+- Sửa xong phải tự kiểm: frontend `npm run typecheck` + `npm test` (trong `portal/frontend`); backend chạy pytest phần liên quan. Chỉ báo kết quả pass/fail + lỗi chính.
+- Không tự commit/push; chỉ commit khi được yêu cầu. Commit message tiếng Việt, theo kiểu sẵn có: `<Phạm vi>: <mô tả ngắn>` (vd: `Giao diện: ...`, `Lab: ...`).
+- Không sửa file ngoài phạm vi yêu cầu; không format lại cả file.
+- Không xóa/ghi đè `.env`, dữ liệu, volume, VM (`vagrant destroy`, `docker volume rm`, `git reset --hard`) khi chưa hỏi.
+- Lệnh chạy lâu (vagrant, build ảnh) chạy nền, báo khi xong; không chờ/poll liên tục.
+
+## Môi trường & lệnh
+
+- Windows + PowerShell; lệnh viết theo PowerShell (không dùng cú pháp bash trên host).
+- Lab 3 VM Vagrant: `monitor` (192.168.56.10), `web`, `db`. Vào VM: `vagrant ssh <tên>`; trong VM dùng bash.
+- Portal: `http://127.0.0.1:18080`, Grafana `:3000`, Prometheus `:9090`, Alertmanager `:9093`.
+- Cấu hình đọc từ `.env` > `.env.example`; không ghi bí mật vào git.
+
+## Khi báo lỗi / debug
+
+- Tìm nguyên nhân gốc trước, đưa ra 1 cách sửa chính; chỉ nêu phương án khác khi cách chính có rủi ro.
+- Trích tối đa 5–10 dòng log liên quan, không dán cả log.
+- Nếu bị chặn (quyền, mạng, thiếu tool) → báo ngắn và dừng, không vòng lặp thử mù.
+
+## Bảo mật
+
+- Không ghi bí mật (mật khẩu, JWT secret, token webhook, khóa SSH) vào code, log, commit, docs; chỉ đọc từ `.env`/biến môi trường. `.env`, `.lab-keys/`, `private_key` luôn nằm trong `.gitignore`.
+- Không in giá trị bí mật ra terminal/chat; khi cần kiểm chỉ báo "có/không" hoặc che (`abc***`).
+- Backend: validate mọi input ở API (Pydantic); query DB qua ORM/tham số hóa, không nối chuỗi SQL.
+- Không chạy lệnh shell từ input người dùng; SSH/fault chỉ dùng danh sách lệnh cố định (allowlist).
+- Endpoint mới mặc định yêu cầu đăng nhập + kiểm quyền (role); webhook phải kiểm token Bearer.
+- Mật khẩu chỉ lưu dạng hash (bcrypt/argon2); không trả hash hay thông tin nhạy cảm trong response.
+- Frontend: không dùng `dangerouslySetInnerHTML`/`eval`; không lưu bí mật trong code client.
+- Container/dịch vụ: chỉ mở cổng cần thiết, bind `127.0.0.1` khi chỉ dùng nội bộ; mount chỉ đọc khi có thể; không chạy root nếu tránh được.
+- Thêm dependency mới phải hỏi trước; ưu tiên gói phổ biến, ghim phiên bản.
+- Thấy lỗ hổng/bí mật lộ trong repo → báo ngay, không tự xóa lịch sử git.
+
 ## Chung
 
 - Viết comment bằng tiếng Việt trong code, nhất là giải thích nghiệp vụ.
