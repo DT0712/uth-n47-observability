@@ -81,6 +81,7 @@
 
 ## Bản đồ repo (tra ở đây trước khi quét)
 
+Xem bản đồ chi tiết tại: `docs/BAN_DO_REPO.md`.
 - `portal/frontend/src/` — React + Vite + TS: `pages/` (trang + sub-component), `components/`, `api/`, `auth/`, `hooks/`, `routes/`, `styles/` (tokens.css, app.css), `test/`.
 - `portal/backend/app/` — FastAPI: `api/` (route), `schemas/` (Pydantic), `services/` (nghiệp vụ), `db/` (model ORM), `core/` (cấu hình, bảo mật); `migrations/` (Alembic), `tests/` (pytest).
 - `monitor/` — stack giám sát trên VM monitor: `prometheus/` (rule, scrape), `alertmanager/`, `grafana/`, `blackbox/`, `alert-recorder/`, `docker-compose.yml`.
