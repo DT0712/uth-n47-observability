@@ -128,18 +128,31 @@ button { font: inherit; cursor: pointer; }
   font-size: 0.6875rem; color: var(--text-muted);
 }
 .sidebar-user-dropdown {
-  position: absolute; bottom: 100%; left: 0; min-width: 180px; margin-bottom: 8px;
+  position: absolute; bottom: calc(100% + 8px); left: 0; min-width: 200px;
   background: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-card);
-  box-shadow: 0 8px 24px rgba(15, 30, 27, 0.1); padding: 6px; z-index: 50;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  padding: 6px; z-index: 100;
   display: flex; flex-direction: column; gap: 2px;
 }
 .app-sidebar.is-collapsed .sidebar-user-dropdown {
-  left: 60px; bottom: 10px;
+  left: 60px; bottom: 0;
+}
+.dropdown-user-header {
+  padding: 8px 10px 6px;
+}
+.dropdown-username {
+  font-weight: 600; font-size: var(--fs-small); color: var(--text);
+}
+.dropdown-role {
+  font-size: 0.6875rem; color: var(--text-muted); margin-top: 1px;
+}
+.dropdown-divider {
+  height: 1px; background: var(--line); margin: 4px 0;
 }
 .user-dropdown-item {
-  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px;
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-control);
   border: none; background: transparent; color: var(--text); font-size: var(--fs-small);
-  cursor: pointer; width: 100%; text-align: left;
+  cursor: pointer; width: 100%; text-align: left; transition: background var(--dur-fast) var(--ease);
 }
 .user-dropdown-item:hover { background: var(--bg-inset); }
 .user-dropdown-item.danger { color: var(--danger); }
@@ -199,13 +212,19 @@ button { font: inherit; cursor: pointer; }
   .user-menu { margin-left: 8px; }
 }
 
-/* ---- page wrapper ---- */
-.page { padding: 24px 32px 48px; max-width: 1600px; margin: 0 auto; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+/* ---- page wrapper: mở rộng linh hoạt theo màn hình, không bị bóp nghẽn ---- */
+.page {
+  padding: 24px 36px 48px;
+  width: 100%;
+  max-width: 1720px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .page-head-text { min-width: 0; }
 .page-head h1 { margin: 0; font-size: var(--fs-page-title); font-weight: 600; letter-spacing: -0.2px; }
 .page-head p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--fs-small); }
-.page-head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.page-head-actions { display: flex; align-items: center; gap: 10px; flex: none; }
 
 /* Mốc cập nhật: im lặng khi mới, chỉ đổi màu khi cũ */
 .freshness {

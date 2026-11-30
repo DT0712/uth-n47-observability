@@ -1,10 +1,10 @@
 // Sidebar điều hướng bên trái dạng Datadog / Grafana Cloud.
 // Hỗ trợ thu gọn (collapsed: chỉ hiện icon) và mở rộng (expanded: hiện icon + nhãn).
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Server, AlertOctagon, BookOpen, Flame, Sliders, Shield,
-  ChevronLeft, ChevronRight, LogOut, KeyRound
+  ChevronLeft, ChevronRight, LogOut, KeyRound, User as UserIcon
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { Brand } from "./Logo";
@@ -28,8 +28,22 @@ export function AppSidebar({
 }) {
   const { user, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const initials = (user?.username ?? "?").slice(0, 2).toUpperCase();
+
+  // Đóng dropdown khi click ra ngoài
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    }
+    if (userMenuOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [userMenuOpen]);
 
   return (
     <aside className={`app-sidebar ${collapsed ? "is-collapsed" : ""}`}>
@@ -69,7 +83,7 @@ export function AppSidebar({
 
       {/* Đáy Sidebar: Tài khoản người dùng */}
       <div className="sidebar-footer">
-        <div className="sidebar-user">
+        <div className="sidebar-user" ref={dropdownRef}>
           <button
             type="button"
             className="sidebar-user-btn"
@@ -89,6 +103,11 @@ export function AppSidebar({
 
           {userMenuOpen && (
             <div className="sidebar-user-dropdown" role="menu">
+              <div className="dropdown-user-header">
+                <div className="dropdown-username">{user?.username}</div>
+                <div className="dropdown-role">{user?.role === "admin" ? "Quản trị viên" : "Vận hành"}</div>
+              </div>
+              <div className="dropdown-divider" />
               <button
                 type="button"
                 role="menuitem"
