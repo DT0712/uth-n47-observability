@@ -7,6 +7,9 @@
   background: linear-gradient(90deg, #e9eeed 0%, #f4f7f6 40%, #e9eeed 80%) 0 0 / 300% 100%;
   animation: skeleton-shimmer 1.8s ease-in-out infinite;
 }
+[data-theme="dark"] .skeleton {
+  background: linear-gradient(90deg, #182623 0%, #223531 40%, #182623 80%) 0 0 / 300% 100%;
+}
 @keyframes skeleton-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 .skeleton-text  { display: grid; gap: 10px; padding: 4px 0; }
@@ -15,6 +18,7 @@
 .skeleton-row.head { padding: 8px; }
 .skeleton-row:last-child { border-bottom: none; }
 .kpi .skeleton { margin-top: 6px; background-color: rgba(255, 255, 255, 0.5); }
+[data-theme="dark"] .kpi .skeleton { background-color: rgba(255, 255, 255, 0.08); }
 
 /* Toast: góc dưới phải, trượt nhẹ khi hiện */
 .toast-stack  { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }

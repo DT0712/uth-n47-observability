@@ -2,9 +2,11 @@
    Component chỉ dùng biến ở đây, không ghi mã màu trực tiếp.
    Hướng: bảng điều khiển phòng máy — nền xám pha lục lạnh, viền mảnh, một màu nhấn xanh ngọc dùng rất ít. */
 :root {
+  color-scheme: light;
   --bg-page: #f1f4f3;      /* xám sáng nhẹ, tương phản rõ rệt với thẻ trắng */
   --bg-card: #ffffff;
   --bg-surface: #ffffff;
+  --bg-sidebar: var(--bg-surface);
   --bg-inset: #f4f7f6;     /* hàng kẻ, đầu bảng, ô lồng bên trong thẻ */
   --text: #0f1716;         /* chữ đậm kỹ thuật, sắc nét trên font Lexend */
   --text-secondary: #3f4e4b;
@@ -102,22 +104,25 @@
   --dur: 200ms;
 }
 
-/* Chế độ ca đêm (Dark Mode) kỹ thuật cho phòng trực NOC: nền than chì dịu mắt, độ tương phản cao */
+/* Chế độ ca đêm (Dark Mode) kỹ thuật cho phòng trực NOC: nền than chì sâu, thẻ nổi tách bạch, độ tương phản cao */
 [data-theme="dark"] {
-  --bg-page: #0b1110;
-  --bg-card: #131b19;
-  --bg-surface: #131b19;
-  --bg-inset: #1a2523;
-  --text: #e5efed;
-  --text-secondary: #9cb2ad;
-  --text-muted: #6f8682;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.16);
+  color-scheme: dark;
+
+  --bg-page: #090e0d;
+  --bg-card: #141f1c;
+  --bg-surface: #141f1c;
+  --bg-sidebar: #0e1614;
+  --bg-inset: #1c2b28;
+  --text: #f0f5f4;
+  --text-secondary: #a3b8b4;
+  --text-muted: #728a85;
+  --line: rgba(255, 255, 255, 0.10);
+  --line-strong: rgba(255, 255, 255, 0.18);
 
   /* Màu chủ đạo: xanh ngọc sáng nét trên nền tối */
-  --brand-50: #122824;
-  --brand-100: #173832;
-  --brand-200: #1c4b43;
+  --brand-50: #132d27;
+  --brand-100: #183e36;
+  --brand-200: #1d5045;
   --brand-600: #14b8a6;
   --brand-700: #2dd4bf;
   --brand-800: #5eead4;
@@ -126,7 +131,7 @@
   /* Nút */
   --btn-border: var(--line-strong);
   --btn-hover-bg: var(--bg-inset);
-  --danger: #ef4444;
+  --danger: #f87171;
   --danger-border: #7f1d1d;
   --danger-bg: #2d1212;
 
@@ -145,7 +150,7 @@
   --chip-create-bg: #064e3b;  --chip-create-fg: #6ee7b7;
   --chip-update-bg: #451a03;  --chip-update-fg: #fcd34d;
   --chip-incident-bg: #3b0764; --chip-incident-fg: #d8b4fe;
-  --chip-fault-bg: #122824;   --chip-fault-fg: #5eead4;
+  --chip-fault-bg: #132d27;   --chip-fault-fg: #5eead4;
 
   /* Ô KPI */
   --kpi-surface: var(--bg-card);
@@ -155,21 +160,22 @@
   --kpi-blue-bg: #1e3a8a;   --kpi-blue-fg: #60a5fa;
 
   /* Trạng thái */
-  --sev-critical: #ef4444;
-  --sev-warning: #f59e0b;
+  --sev-critical: #f87171;
+  --sev-warning: #fbbf24;
   --sev-info: #38bdf8;
-  --status-up: #22c55e;
-  --status-down: #ef4444;
-  --status-unknown: #64748b;
+  --status-up: #4ade80;
+  --status-down: #f87171;
+  --status-unknown: #94a3b8;
 
   /* Trạng thái xử lý sự cố */
-  --st-open-bg: #3c1212;  --st-open-fg: #fca5a5;
-  --st-ack-bg: #3d2b07;   --st-ack-fg: #fde68a;
-  --st-closed-bg: #0f351e; --st-closed-fg: #86efac;
-  --st-firing-bg: #36144d; --st-firing-fg: #e9d5ff;
-  --st-test-bg: #13294b;   --st-test-fg: #bfdbfe;
+  --st-open-bg: #331313;  --st-open-fg: #fca5a5;
+  --st-ack-bg: #352508;   --st-ack-fg: #fde68a;
+  --st-closed-bg: #0c2b18; --st-closed-fg: #86efac;
+  --st-firing-bg: #301344; --st-firing-fg: #e9d5ff;
+  --st-test-bg: #102642;   --st-test-fg: #bfdbfe;
 
   --chart-grid: rgba(255, 255, 255, 0.08);
+  --chart-threshold: #f87171;
 }
 
 

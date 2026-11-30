@@ -15,17 +15,34 @@ function getInitialTheme(): Theme {
   return "light";
 }
 
+let currentTheme: Theme = getInitialTheme();
+const listeners = new Set<(t: Theme) => void>();
+
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [theme, setThemeState] = useState<Theme>(currentTheme);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("obslab_theme", theme);
-  }, [theme]);
+    const handler = (t: Theme) => setThemeState(t);
+    listeners.add(handler);
+    return () => {
+      listeners.delete(handler);
+    };
+  }, []);
+
+  const setTheme = useCallback((t: Theme) => {
+    currentTheme = t;
+    try {
+      document.documentElement.setAttribute("data-theme", t);
+      localStorage.setItem("obslab_theme", t);
+    } catch {
+      // Bỏ qua lỗi truy cập storage
+    }
+    listeners.forEach((l) => l(t));
+  }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
-  }, []);
+    setTheme(currentTheme === "dark" ? "light" : "dark");
+  }, [setTheme]);
 
   return { theme, toggleTheme, setTheme };
 }

@@ -1,6 +1,7 @@
 // Thẻ biểu đồ dùng trên trang tổng quan: đường mảnh, đồng hồ bán nguyệt, donut.
 import { useMemo } from "react";
 import { metricAxis, metricValue } from "../format";
+import { useTheme } from "../hooks/useTheme";
 import type { MetricSeries } from "../types";
 import { EChart, token, type EChartsOption } from "./EChart";
 
@@ -43,26 +44,33 @@ function axisValue(unit: string, v: number): string {
 export function LineChartCard({ series, unit, label, tall = false }: {
   series: MetricSeries[]; unit: string; label: string; tall?: boolean;
 }) {
+  const { theme } = useTheme();
   const threshold = series.find((s) => s.threshold !== null)?.threshold ?? null;
   const maxValue = Math.max(0, ...series.flatMap((s) => s.points.map(([, v]) => v ?? 0)));
   // Chỉ vẽ đường ngưỡng khi nó nằm gần vùng dữ liệu, để không ép trục Y lên tận ngưỡng (vd 85 % khi CPU chỉ 3 %)
   const showThreshold = threshold !== null && maxValue >= threshold * 0.5;
   const option = useMemo<EChartsOption>(() => {
-    const muted = token("--text-muted", "#6b7280");
-    const grid = token("--chart-grid", "#eef0f3");
+    const isDark = theme === "dark";
+    const muted = token("--text-muted", isDark ? "#728a85" : "#6b7280");
+    const grid = token("--chart-grid", isDark ? "rgba(255,255,255,0.08)" : "#eef0f3");
+    const textColor = token("--text", isDark ? "#f0f5f4" : "#1f2933");
+    const bgSurface = token("--bg-surface", isDark ? "#141f1c" : "#ffffff");
+    const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.12)" : "#e4e7eb");
     const multi = series.length > 1;
     return {
       animation: false,
       grid: { left: 8, right: multi ? 12 : 52, top: multi ? 34 : 6, bottom: 8, containLabel: true },
       legend: multi ? {
         top: 0, right: 0, icon: "roundRect", itemWidth: 12, itemHeight: 3, itemGap: 12,
-        textStyle: { color: muted, fontSize: 11 }, inactiveColor: "#c9ced6",
+        textStyle: { color: muted, fontSize: 11 }, inactiveColor: isDark ? "#3f4e4b" : "#c9ced6",
       } : undefined,
       tooltip: {
         trigger: "axis", axisPointer: { type: "line", lineStyle: { color: "#9aa3ae", width: 1 } },
-        backgroundColor: "rgba(255,255,255,0.97)", borderColor: grid, borderWidth: 1,
-        extraCssText: "box-shadow: 0 8px 24px rgba(20,40,37,0.10); border-radius: 8px;",
-        textStyle: { color: token("--text", "#1f2933"), fontSize: 12 },
+        backgroundColor: bgSurface, borderColor: lineBorder, borderWidth: 1,
+        extraCssText: isDark
+          ? "box-shadow: 0 10px 28px rgba(0,0,0,0.45); border-radius: 8px;"
+          : "box-shadow: 0 8px 24px rgba(20,40,37,0.10); border-radius: 8px;",
+        textStyle: { color: textColor, fontSize: 12 },
         valueFormatter: (v: number) => fmtValue(unit, v),
       },
       xAxis: {
@@ -88,11 +96,11 @@ export function LineChartCard({ series, unit, label, tall = false }: {
         markLine: i === 0 && showThreshold ? {
           silent: true, symbol: "none", label: { show: true, position: "insideEndTop", color: muted, fontSize: 10,
                                                    formatter: `ngưỡng ${fmtValue(unit, threshold)}` },
-          lineStyle: { type: "dashed", color: token("--chart-threshold", "#d8a3a3"), width: 1 }, data: [{ yAxis: threshold }],
+          lineStyle: { type: "dashed", color: token("--chart-threshold", isDark ? "#f87171" : "#d8a3a3"), width: 1 }, data: [{ yAxis: threshold }],
         } : undefined,
       })),
     };
-  }, [series, unit, showThreshold, threshold]);
+  }, [series, unit, showThreshold, threshold, theme]);
   return (
     <div className="chart-holder">
       <EChart className={tall ? "chart chart-tall" : "chart"} option={option} label={label} />
@@ -104,18 +112,36 @@ export function LineChartCard({ series, unit, label, tall = false }: {
 }
 
 export function DonutCard({ data, total }: { data: { name: string; value: number; color: string }[]; total: number }) {
-  const option = useMemo<EChartsOption>(() => ({
-    animation: false,
-    tooltip: { trigger: "item" },
-    series: [{
-      type: "pie", radius: ["62%", "86%"], avoidLabelOverlap: false, label: {
-        show: true, position: "center", formatter: () => `{n|${total}}\n{l|sự cố}`,
-        rich: { n: { fontSize: 26, fontWeight: 500, color: token("--text", "#1f2933") }, l: { fontSize: 11, color: token("--text-muted", "#6b7280") } },
+  const { theme } = useTheme();
+  const option = useMemo<EChartsOption>(() => {
+    const isDark = theme === "dark";
+    const textColor = token("--text", isDark ? "#f0f5f4" : "#1f2933");
+    const muted = token("--text-muted", isDark ? "#728a85" : "#6b7280");
+    const bgSurface = token("--bg-surface", isDark ? "#141f1c" : "#ffffff");
+    const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.12)" : "#e4e7eb");
+
+    return {
+      animation: false,
+      tooltip: {
+        trigger: "item",
+        backgroundColor: bgSurface,
+        borderColor: lineBorder,
+        borderWidth: 1,
+        textStyle: { color: textColor, fontSize: 12 },
+        extraCssText: isDark
+          ? "box-shadow: 0 10px 28px rgba(0,0,0,0.45); border-radius: 8px;"
+          : "box-shadow: 0 8px 24px rgba(20,40,37,0.10); border-radius: 8px;",
       },
-      labelLine: { show: false },
-      data: total ? data.map((d) => ({ name: d.name, value: d.value, itemStyle: { color: d.color } }))
-        : [{ name: "Không có", value: 1, itemStyle: { color: token("--line", "#e4e7eb") } }],
-    }],
-  }), [data, total]);
+      series: [{
+        type: "pie", radius: ["62%", "86%"], avoidLabelOverlap: false, label: {
+          show: true, position: "center", formatter: () => `{n|${total}}\n{l|sự cố}`,
+          rich: { n: { fontSize: 26, fontWeight: 500, color: textColor }, l: { fontSize: 11, color: muted } },
+        },
+        labelLine: { show: false },
+        data: total ? data.map((d) => ({ name: d.name, value: d.value, itemStyle: { color: d.color } }))
+          : [{ name: "Không có", value: 1, itemStyle: { color: lineBorder } }],
+      }],
+    };
+  }, [data, total, theme]);
   return <EChart className="donut" option={option} label={`Sự cố theo mức độ: tổng ${total}`} />;
 }

@@ -22,10 +22,10 @@ export function TopologyMap({ o, selectedHost, onSelectHost }: TopologyMapProps)
 
   const getNodeStatus = (h?: OverviewHost) => {
     if (!h) return { color: "var(--text-muted)", bg: "var(--bg-inset)", text: "Chưa nối" };
-    if (h.open_incidents > 0) return { color: "var(--color-critical)", bg: "var(--st-open-bg)", text: `${h.open_incidents} sự cố` };
-    if (h.up === false) return { color: "var(--color-critical)", bg: "var(--st-open-bg)", text: "Mất kết nối" };
-    if (h.cpu_percent && h.cpu_percent > 80) return { color: "var(--color-warning)", bg: "var(--st-ack-bg)", text: "Tải cao" };
-    return { color: "var(--color-ok)", bg: "var(--st-closed-bg)", text: "Bình thường" };
+    if (h.open_incidents > 0) return { color: "var(--st-open-fg)", bg: "var(--st-open-bg)", text: `${h.open_incidents} sự cố` };
+    if (h.up === false) return { color: "var(--st-open-fg)", bg: "var(--st-open-bg)", text: "Mất kết nối" };
+    if (h.cpu_percent && h.cpu_percent > 80) return { color: "var(--st-ack-fg)", bg: "var(--st-ack-bg)", text: "Tải cao" };
+    return { color: "var(--st-closed-fg)", bg: "var(--st-closed-bg)", text: "Bình thường" };
   };
 
   const renderCard = (
