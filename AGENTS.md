@@ -10,6 +10,7 @@
 - **Không gradient màu** trên surface, background, button, text. Gradient chỉ được phép là tone shift neutral nhẹ bên trong cùng một màu trung tính.
 - **Page component**: được phép dài hơn 300 dòng code nếu trang có cấu trúc liền mạch, không nhất thiết phải tách nhỏ thành quá nhiều file gây phân mảnh trừ khi logic thực sự phức tạp.
 - **Spacing**: tuân thủ 4px grid. Tránh giá trị lẻ như `mt-[13px]`; dùng bội số 4.
+- **Bố cục khung (Shell)**: Dùng **Sidebar bên trái** (`AppSidebar.tsx`), hỗ trợ thu gọn (collapsed 68px) và mở rộng (240px); lưu trạng thái vào `localStorage('obslab_sidebar_collapsed')`.
 - **Icons**: lucide, 16–18px, strokeWidth 1.5, màu theo text role (secondary/muted).
 
 ## Trả lời & tiết kiệm token (ưu tiên cao)
