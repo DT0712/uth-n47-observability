@@ -4,6 +4,7 @@ import { RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { dateTime } from "../format";
 import type { OverviewHost } from "../types";
+import { CustomSelect } from "./CustomSelect";
 
 export interface ToolbarProps {
   crumbs: string[];
@@ -54,11 +55,17 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
           <button className="icon-btn" onClick={onRefresh} aria-label="Làm mới">
             <RefreshCw size={16} strokeWidth={1.5} />
           </button>
-          <select className="range-select" value={range} onChange={(e) => onRange(e.target.value)} aria-label="Khoảng thời gian">
-            <option value="1h">1 giờ</option>
-            <option value="6h">6 giờ</option>
-            <option value="24h">24 giờ</option>
-          </select>
+          <CustomSelect
+            className="range-select"
+            value={range}
+            onChange={onRange}
+            aria-label="Khoảng thời gian"
+            options={[
+              { value: "1h", label: "1 giờ" },
+              { value: "6h", label: "6 giờ" },
+              { value: "24h", label: "24 giờ" },
+            ]}
+          />
         </div>
       </header>
       <div className="chips" aria-label="Bộ lọc">
@@ -73,22 +80,24 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
           </button>
         )}
         {!host && (
-          <label className="chip add" title="Lọc theo máy chủ">
-            + Máy
-            <select value="" onChange={(e) => onFilter({ host: e.target.value, service })} aria-label="Lọc theo máy">
-              <option value="" disabled hidden>Chọn máy...</option>
-              {hosts.map((h) => <option key={h.id} value={h.name}>{h.name}</option>)}
-            </select>
-          </label>
+          <CustomSelect
+            className="chip add"
+            value=""
+            placeholder="+ Máy"
+            aria-label="Lọc theo máy"
+            options={hosts.map((h) => ({ value: h.name, label: h.name }))}
+            onChange={(val) => onFilter({ host: val, service })}
+          />
         )}
         {!service && (
-          <label className="chip add" title="Lọc theo dịch vụ">
-            + Dịch vụ
-            <select value="" onChange={(e) => onFilter({ host, service: e.target.value })} aria-label="Lọc theo dịch vụ">
-              <option value="" disabled hidden>Chọn dịch vụ...</option>
-              {services.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
+          <CustomSelect
+            className="chip add"
+            value=""
+            placeholder="+ Dịch vụ"
+            aria-label="Lọc theo dịch vụ"
+            options={services.map((s) => ({ value: s, label: s }))}
+            onChange={(val) => onFilter({ host, service: val })}
+          />
         )}
       </div>
     </>

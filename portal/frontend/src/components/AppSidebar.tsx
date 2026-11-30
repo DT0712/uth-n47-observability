@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Server, AlertOctagon, BookOpen, Flame, Sliders, Shield,
-  ChevronLeft, ChevronRight, LogOut, KeyRound, User as UserIcon
+  ChevronLeft, ChevronRight, LogOut, KeyRound
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { Brand } from "./Logo";

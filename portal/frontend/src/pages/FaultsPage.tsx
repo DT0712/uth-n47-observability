@@ -12,6 +12,7 @@ import { useToast } from "../components/Toast";
 import { SkeletonTable, SkeletonText } from "../components/Skeleton";
 import { LoadFailed } from "../components/StatusPanel";
 import { Pagination } from "../components/Pagination";
+import { CustomSelect } from "../components/CustomSelect";
 import { ago, dateTime, num1, ROLE_LABEL, RUN_STATUS_LABEL, STOP_REASON_LABEL } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import type { FaultRun, FaultRunDetail, FaultScenario } from "../types";
@@ -198,18 +199,27 @@ function RunForm({ scenarios, onStarted }: { scenarios: FaultScenario[] | null; 
         <div className="form-row">
           <div className="field">
             <label htmlFor="f-scenario">Kịch bản</label>
-            <select id="f-scenario" className="range-select" value={scenario} onChange={(e) => setScenario(e.target.value)}>
-              {scenarios.map((s) => <option key={s.scenario} value={s.scenario}>{s.title}</option>)}
-            </select>
+            <CustomSelect
+              id="f-scenario"
+              className="range-select"
+              value={scenario}
+              onChange={setScenario}
+              options={scenarios.map((s) => ({ value: s.scenario, label: s.title }))}
+              aria-label="Kịch bản"
+            />
           </div>
           {sc?.params.map((p) => (
             <div className="field" key={p.name}>
               <label htmlFor={`f-${p.name}`}>{p.name}{p.type === "integer" ? ` (${p.min}–${p.max})` : ""}</label>
               {p.type === "enum" ? (
-                <select id={`f-${p.name}`} className="range-select" value={params[p.name] ?? ""}
-                        onChange={(e) => setParams({ ...params, [p.name]: e.target.value })}>
-                  {p.choices.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <CustomSelect
+                  id={`f-${p.name}`}
+                  className="range-select"
+                  value={params[p.name] ?? ""}
+                  onChange={(val) => setParams({ ...params, [p.name]: val })}
+                  options={p.choices.map((c) => ({ value: c, label: c }))}
+                  aria-label={p.name}
+                />
               ) : (
                 <input id={`f-${p.name}`} type="number" min={p.min ?? undefined} max={p.max ?? undefined} value={params[p.name] ?? ""}
                        onChange={(e) => setParams({ ...params, [p.name]: e.target.value })} />
@@ -218,9 +228,14 @@ function RunForm({ scenarios, onStarted }: { scenarios: FaultScenario[] | null; 
           ))}
           <div className="field">
             <label htmlFor="f-host">Máy</label>
-            <select id="f-host" className="range-select" value={host} onChange={(e) => setHost(e.target.value)}>
-              {hostsAllowed.map((h) => <option key={h} value={h}>{h}</option>)}
-            </select>
+            <CustomSelect
+              id="f-host"
+              className="range-select"
+              value={host}
+              onChange={setHost}
+              options={hostsAllowed.map((h) => ({ value: h, label: h }))}
+              aria-label="Máy"
+            />
           </div>
         </div>
         <div className="form-row">

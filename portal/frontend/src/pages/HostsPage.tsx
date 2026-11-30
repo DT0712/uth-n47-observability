@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { IncidentStatusBadge, SeverityBadge, StatusBadge, StatusDot } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { CustomSelect } from "../components/CustomSelect";
 import { SkeletonChart, SkeletonText } from "../components/Skeleton";
 import { LoadFailed } from "../components/StatusPanel";
 import { LineChartCard } from "../components/charts";
@@ -38,9 +39,13 @@ function useRange(): [ep.MetricRange, (r: string) => void] {
 
 function RangeSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <select className="range-select" aria-label="Khoảng thời gian" value={value} onChange={(e) => onChange(e.target.value)}>
-      {RANGES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-    </select>
+    <CustomSelect
+      className="range-select"
+      aria-label="Khoảng thời gian"
+      value={value}
+      onChange={onChange}
+      options={RANGES}
+    />
   );
 }
 
