@@ -46,16 +46,27 @@ Chạy bằng Docker Compose trên VM `monitor`:
 ### Frontend (`portal/frontend/`)
 React + Vite + TypeScript:
 * `src/pages/`: Các trang chức năng chính và component con tương ứng:
-  * `overview/`: Trang Dashboard tổng quan tình trạng hệ thống.
-  * `incidents/`: Danh sách & xử lý sự cố / cảnh báo.
-  * `hosts/`: Quản lý danh sách máy chủ, dịch vụ.
-  * `runbooks/`: Hướng dẫn vận hành và khắc phục sự cố.
-* `src/components/`: UI components dùng chung (Buttons, Cards, Badges, Modals...).
+  * `overview/`: Dashboard Bento tổng quan (`TopologyMap.tsx`, `ServerTable.tsx`, `SystemHealthBanner.tsx`).
+  * `incidents/`: Danh sách & xử lý sự cố / cảnh báo, dòng thời gian, runbook hỗ trợ.
+  * `hosts/`: Quản lý danh sách máy chủ, dịch vụ, biểu đồ chỉ số, liên kết Grafana.
+  * `faults/`: Quản lý kịch bản lỗi, chạy thử, đo lường và xuất báo cáo CSV/Markdown.
+  * `runbooks/`: Hướng dẫn vận hành chuẩn (SOP) theo từng loại cảnh báo.
+  * `admin/`: Quản trị máy, dịch vụ, tài khoản người dùng và nhật ký audit log.
+* `src/components/`: UI components dùng chung:
+  * `AppSidebar.tsx`: Sidebar điều hướng bên trái (thu gọn 68px / mở rộng 240px, lưu `localStorage`, phím tắt `S`).
+  * `PageToolbar.tsx`: Thanh công cụ trên cùng (chọn khoảng thời gian, nút làm mới `R`, bộ tự động làm mới `AutoRefreshSelector`).
+  * `CustomSelect.tsx`: Dropdown tùy biến đồng bộ chuẩn 34px, bo góc 8px.
+  * `ShortcutsHelpModal.tsx`: Hộp thoại hướng dẫn phím tắt nhanh (`?`).
+  * `Card.tsx`, `charts.tsx`, `states.tsx`, `Toast.tsx`...
+* `src/hooks/`: Custom hooks:
+  * `useTheme.ts`: Quản lý giao diện Sáng / Tối (Dark Mode chuẩn Vercel / Geist, phím tắt `T`).
+  * `useKeyboardShortcuts.ts`: Lắng nghe phím tắt toàn cục (`R`, `T`, `S`, `Esc`, `?`).
+  * `usePolling.ts`: Tự động đồng bộ dữ liệu API theo chu kỳ cấu hình.
 * `src/styles/`:
-  * [tokens.css](file:///D:/Trifuu/Subjects/HKDN/Project/uth-n47-observability/portal/frontend/src/styles/tokens.css): Hệ thống biến màu, khoảng cách (4px grid), font IBM Plex.
-  * `app.css`, `shell.css`, `data.css`, `feedback.css`: Quy tắc CSS theo từng vùng.
+  * [tokens.css](file:///D:/Trifuu/Subjects/HKDN/Project/uth-n47-observability/portal/frontend/src/styles/tokens.css): Hệ thống biến màu (Light + Dark Vercel), khoảng cách (4px grid), font Lexend / IBM Plex Mono.
+  * `app.css`, `shell.css`, `data.css`, `feedback.css`, `overview.css`, `login.css`, `incidents.css`, `pages.css`: Quy tắc CSS module hóa từng vùng.
 * `src/api/`: Client gọi REST API tới backend.
-* `src/auth/`: Context đăng nhập, lưu token JWT.
+* `src/auth/`: Context đăng nhập, lưu token JWT và quyền người dùng (admin/operator).
 
 ### Backend (`portal/backend/`)
 FastAPI + SQLAlchemy + PostgreSQL + Alembic:

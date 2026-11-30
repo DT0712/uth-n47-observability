@@ -7,80 +7,83 @@ Tên sản phẩm hiển thị: **Obslab Portal**. Giao diện tiếng Việt, t
 
 ## 1. Phong cách chung
 
-- **Nền sáng:** nền trang xám lạnh ngả lục rất nhẹ; nội dung nằm trong các **thẻ (card)** nền gần trắng, viền mảnh, bo góc
-  vừa; khoảng trắng đều theo lưới 4 px.
-- **Ít màu, màu có nghĩa:** giao diện chỉ dùng một thang xám pha lục và **một màu nhấn xanh ngọc**. Màu đậm chỉ dành cho
-  trạng thái (UP/DOWN, mức độ sự cố), đường biểu đồ và một hành động chính. Ô KPI để nền trung tính: số là thứ nổi bật,
-  không tô pastel.
-- **Font không chân**, chữ xám đậm; tiêu đề thẻ cỡ vừa đậm 600, nhãn phụ nhỏ và xám nhạt hơn; số liệu quan trọng cỡ to,
-  dùng chữ số tabular.
-- **Icon nét mảnh** (bộ `lucide-react`, nét 1,5 px, 16–18 px), một màu theo chữ; chỉ giữ icon khi nó giải thích nghĩa.
-- Chỉ có giao diện sáng ở phiên bản này.
+- **Hai chế độ hiển thị (Light / Dark Mode):**
+  - **Chế độ sáng (Light Mode):** nền trang xám lạnh ngả lục nhẹ (`#f1f4f3`); nội dung nằm trong các **thẻ (card)** nền trắng (`#ffffff`), viền mảnh, bo góc 14 px; khoảng trắng đều theo lưới 4 px.
+  - **Chế độ ca đêm (Dark Mode - phong cách Vercel / Geist):** nền pitch-black (`#000000`), thẻ và bề mặt tối than chì (`#0a0a0a`), viền hairline tinh xảo (`rgba(255, 255, 255, 0.08)` đến `0.16`), chữ trắng trung tính sắc nét (`#ededed`, `#a1a1a1`, `#707070`), badge translucent mờ không chói mắt. Hỗ trợ phím tắt `T` chuyển đổi nhanh.
+- **Ít màu, màu có nghĩa:** giao diện chỉ dùng thang trung tính và **một màu nhấn xanh ngọc kỹ thuật** (`--brand-600` đến `--brand-800`). Màu đậm chỉ dành cho trạng thái (UP/DOWN, mức độ sự cố), đường biểu đồ và một hành động chính. Ô KPI để nền trung tính: số là thứ nổi bật, không tô pastel.
+- **Font chữ:** Font không chân hiện đại **Lexend** cho toàn bộ giao diện (tiêu đề, nhãn, nút bấm, bảng biểu); **IBM Plex Mono** cho số liệu kỹ thuật, thời gian, nhãn máy/IP (đóng gói sẵn, chạy offline). Số liệu dùng chữ số tabular (`tabular-nums`).
+- **Icon nét mảnh:** Bộ `lucide-react`, nét 1,5 px, kích thước 16–18 px, màu theo vai trò ngữ nghĩa (secondary/muted).
 
 ## 2. Bộ màu và chữ (design tokens)
 
 Khai báo thành biến CSS trong một file duy nhất (`src/styles/tokens.css`); component không ghi mã màu trực tiếp.
 
-| Token | Giá trị | Dùng cho |
-|---|---|---|
-| `--bg-page` | `#EDF1F0` | Nền trang: xám lạnh ngả lục rất nhẹ |
-| `--bg-card` | `#FBFCFC` | Nền thẻ |
-| `--bg-surface` | `#FFFFFF` | Thanh menu, ô nhập, bảng bên trong thẻ |
-| `--bg-inset` | `#F3F6F5` | Hàng kẻ, đầu bảng, ô lồng bên trong thẻ |
-| `--text` | `#16211F` | Chữ chính |
-| `--text-secondary` | `#4C5B58` | Chữ phụ, nhãn điều hướng |
-| `--text-muted` | `#6D7B78` | Nhãn phụ, chú thích, trục biểu đồ |
-| `--line` / `--line-strong` | `rgba(20,40,37,.10)` / `18%` | Đường kẻ mảnh / viền rõ hơn khi rê chuột |
-| `--brand-50` … `--brand-900` | `#F0FAF8` … `#134E4A` | Màu nhấn xanh ngọc: hành động chính, mục đang chọn, nét biểu đồ |
-| `--radius-card` / `--radius-control` / `--radius-pill` | `14px` / `9px` / `999px` | Bo góc thẻ / ô điều khiển / avatar |
+| Token | Giá trị (Light) | Giá trị (Dark - Vercel) | Dùng cho |
+|---|---|---|---|
+| `--bg-page` | `#f1f4f3` | `#000000` | Nền trang toàn hệ thống |
+| `--bg-card` | `#ffffff` | `#0a0a0a` | Nền thẻ dữ liệu |
+| `--bg-surface` | `#ffffff` | `#0a0a0a` | Bề mặt menu, ô nhập, bảng trong thẻ |
+| `--bg-sidebar` | `#ffffff` | `#000000` | Nền sidebar điều hướng bên trái |
+| `--bg-inset` | `#f4f7f6` | `#171717` | Hàng kẻ, đầu bảng, ô lồng bên trong thẻ |
+| `--text` | `#0f1716` | `#ededed` | Chữ chính |
+| `--text-secondary` | `#3f4e4b` | `#a1a1a1` | Chữ phụ, nhãn điều hướng |
+| `--text-muted` | `#647471` | `#707070` | Nhãn phụ, chú thích, trục biểu đồ |
+| `--line` / `--line-strong` | `rgba(20,40,37,.10)` / `18%` | `rgba(255,255,255,.08)` / `16%` | Đường kẻ mảnh / viền rõ hơn khi hover hoặc focus |
+| `--brand-50` … `--brand-900` | `#f0fdf9` … `#134e4a` | `#171717` … `#99f6e4` | Điểm nhấn xanh ngọc: hành động chính, mục đang chọn, nét biểu đồ |
+| `--radius-card` / `--radius-control` | `14px` / `8px` | `14px` / `8px` | Bo góc thẻ / ô điều khiển, dropdown, nút |
 
-**Màu nhận diện đối tượng** (máy, dịch vụ) không tô kín chip nữa: chip loại đối tượng ở trang Quản trị dùng nền trung tính
-và một **chấm 6 px** màu tương ứng (database cam đào `#D9692F`, app tím `#7356D6`, web xanh dương `#2D6CD2`).
+**Màu nhận diện đối tượng** (máy, dịch vụ): chip loại đối tượng ở trang Quản trị dùng nền trung tính và một **chấm 6 px** màu tương ứng (database cam đào `#D9692F`, app tím `#7356D6`, web xanh dương `#2D6CD2`).
 
-**Trạng thái và mức độ** (badge nhỏ nền nhạt, chữ đậm cùng tông, luôn kèm chữ chứ không chỉ màu):
+**Trạng thái và mức độ** (badge nhỏ nền nhạt hoặc translucent, chữ đậm cùng tông, luôn kèm chữ):
 
-| Nhãn hiển thị | Giá trị dữ liệu | Tông màu |
-|---|---|---|
-| Nghiêm trọng | `severity=critical` | đỏ `#D93636` |
-| Cao | `severity=warning` | cam `#E07B1F` |
-| Thấp | `severity=info` | xanh ngọc `#12A39A` |
-| UP / Online | `up=true` | xanh lá `#2E9E52` |
-| DOWN | `up=false` | đỏ `#D93636` |
-| Không rõ | `null` (mất dữ liệu) | xám `#9AA3AE` |
+| Nhãn hiển thị | Giá trị dữ liệu | Tông màu Light | Tông màu Dark (Translucent) |
+|---|---|---|---|
+| Nghiêm trọng | `severity=critical` | đỏ `#dc2626` / nền `#fee2e2` | đỏ `#f87171` / `rgba(239, 68, 68, 0.12)` |
+| Cao | `severity=warning` | cam `#d97706` / nền `#fef3c7` | vàng cam `#fbbf24` / `rgba(245, 158, 11, 0.12)` |
+| Thấp | `severity=info` | xanh `#0284c7` / nền `#e3edfb` | xanh trời `#38bdf8` / `rgba(56, 189, 248, 0.12)` |
+| UP / Online | `up=true` | xanh lá `#16a34a` / nền `#dcfce7` | xanh lá `#34d399` / `rgba(16, 185, 129, 0.12)` |
+| DOWN | `up=false` | đỏ `#dc2626` / nền `#fee2e2` | đỏ `#f87171` / `rgba(239, 68, 68, 0.12)` |
+| Không rõ | `null` (mất dữ liệu) | xám `#94a3b8` / nền `#f4f7f6` | xám `#a3a3a3` / `#171717` |
 
-Các luật hiện có chỉ dùng `critical` và `warning`; `info` để sẵn.
+**Màu đường biểu đồ:** mỗi đối tượng một màu cố định — monitor `#0f9f8f`, web `#2d6cd2`, db `#e8650c`, demo-app `#7356d6`, probe `#d6336c`; đường ngưỡng nét đứt đỏ nhạt. Lưới và nhãn trục dùng màu xám của thang nền.
 
-**Màu đường biểu đồ:** mỗi đối tượng một màu cố định — monitor `#0F9F8F`, web `#2D6CD2`, db `#E8650C`, demo-app `#7356D6`,
-probe `#D6336C`; đường ngưỡng nét đứt đỏ nhạt. Lưới và nhãn trục dùng màu xám của thang nền.
+**Chữ:** `Lexend` cho giao diện, `IBM Plex Mono` cho số liệu phụ/thời gian. Cỡ: 12–13 px nhãn phụ, 14 px nội dung, 16 px tiêu đề thẻ (600), 22 px tiêu đề trang, 28 px số KPI. Số dùng `font-variant-numeric: tabular-nums`.
 
-**Chữ:** `IBM Plex Sans` cho giao diện, `IBM Plex Mono` cho số liệu phụ/thời gian (đóng gói kèm frontend để chạy khi không
-có Internet). Cỡ: 12–13 px nhãn phụ, 14 px nội dung, 16 px tiêu đề thẻ (600), 22 px tiêu đề trang, 28 px số KPI. Số dùng
-`font-variant-numeric: tabular-nums`.
+## 3. Khung trang (Layout Shell)
 
-## 3. Khung trang
+Bố cục chuẩn sử dụng **Sidebar bên trái (`AppSidebar.tsx`)** thay cho thanh menu ngang trên đỉnh:
 
 ```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ Obslab Portal   (Tổng quan) Máy & dịch vụ  Sự cố  Runbook  Kịch bản lỗi  Ngưỡng  Quản trị  [ND] │  thanh menu ngang
-├────────────────────────────────────────────────────────────────────────────────────────┤
-│ Tổng quan › Toàn bộ lab                                                   [ 1 giờ  ▾ ]  │  breadcrumb, khoảng thời gian
-│ (Máy: web ✕) (Dịch vụ: nginx ✕)  (+ Lọc)                                               │  chip lọc
-├──────────────────────────┬───────────────────────────────┬─────────────────────────────┤
-│ cột trái                 │ cột giữa                      │ cột phải                    │  lưới 3 cột
-└──────────────────────────┴───────────────────────────────┴─────────────────────────────┘
+┌──────────────┬────────────────────────────────────────────────────────────────────────┐
+│ [Logo] Obslab│ [Breadcrumb: Tổng quan]           [⟳ Làm mới] [Auto: 30s ▾] [1 giờ ▾]   │
+│              ├────────────────────────────────────────────────────────────────────────┤
+│ (Tổng quan)  │ [Banner: Tình trạng hệ thống & cảnh báo firing]                       │
+│ Máy & dịch vụ│ [Topology Map 3 Node: monitor ── web ── db]                           │
+│ Sự cố        ├──────────────────────────┬───────────────────────────────┬─────────────┤
+│ Runbook      │ Lưới Bento / Cột trái    │ Cột giữa                      │ Cột phải    │
+│ Kịch bản lỗi │                          │                               │             │
+│ Ngưỡng       │                          │                               │             │
+│ Quản trị     │                          │                               │             │
+│ ──────────── │                          │                               │             │
+│ [☼/☽] [Admin]│                          │                               │             │
+└──────────────┴──────────────────────────┴───────────────────────────────┴─────────────┘
 ```
 
-- **Thanh menu ngang** trên cùng, nền trắng, cao 64 px: tên "Obslab Portal" bên trái, các mục ở giữa, mục đang chọn là
-  **mặt phẳng nền `--brand-50`, chữ `--brand-800`, viền `--brand-100`** (không tô kín thanh menu bằng màu đậm). Mục chỉ
-  dành cho admin (Quản trị) ẩn với operator. Góc phải: ô người dùng tròn 36 px (chữ cái đầu của tên, viền mảnh), bấm ra
-  menu: tên, vai trò, đổi mật khẩu, đăng xuất.
-- **Dưới menu:** breadcrumb bên trái; **ô chọn khoảng thời gian** góc phải (1 giờ, 6 giờ, 24 giờ; trang chi tiết thêm 15
-  phút, 7 ngày, tùy chọn); hàng **chip lọc** chọn máy/dịch vụ, chip có nút ✕ để bỏ. Bộ lọc và khoảng thời gian nằm trên URL
-  (`?host=web&range=1h`) để chia sẻ link và giữ khi tải lại.
-- **Lưới nội dung:** trang rộng tối đa 1600 px, đệm hai bên 32 px. Tổng quan dùng cột chính co giãn + cột phải 384 px;
-  dưới 1200 px cột phải xuống dưới. Khoảng cách giữa thẻ 16 px, đệm trong thẻ 20 px.
+- **Sidebar bên trái (`AppSidebar.tsx`):**
+  - Chiều rộng 240 px, hỗ trợ thu gọn xuống 68 px (`is-collapsed`) qua nút toggle hoặc phím tắt `S`. Trạng thái lưu vào `localStorage('obslab_sidebar_collapsed')`.
+  - Icon Lucide 18 px nét 1,5 px, nhãn chữ Lexend. Mục đang chọn có nền `--brand-50`, chữ `--brand-800`, viền hairline `--brand-100`.
+  - Mục "Quản trị" tự động ẩn đối với người dùng vai trò Operator.
+  - Chân sidebar: nút đổi giao diện Sáng / Tối (Dark mode toggle, phím `T`), avatar & menu popup người dùng (đổi mật khẩu, đăng xuất).
+- **Thanh công cụ trên cùng (Page Toolbar):**
+  - Breadcrumb bên trái; cụm điều khiển bên phải gồm: Nút làm mới ngay kèm hiệu ứng xoay (phím `R`), Menu chọn chu kỳ tự động làm mới (`AutoRefreshSelector`: Tắt, 15s, 30s, 60s; lưu `localStorage`), Menu chọn khoảng thời gian (1h, 6h, 24h, 7d).
+  - Phím tắt `?` mở bảng hướng dẫn toàn bộ phím tắt của hệ thống. Phím `Esc` đóng modal/popover.
+- **Hàng chip lọc:** Chọn máy/dịch vụ, chip có nút ✕ để bỏ lọc. Toàn bộ tham số lọc và khoảng thời gian đồng bộ trên URL (`?host=web&range=1h`).
+- **Lưới nội dung:** Max-width 1600 px, padding 32 px. Sử dụng lưới Bento co giãn mượt mà.
 
 ## 4. Màn hình tổng quan
+
+- **Thanh cảnh báo hạ tầng (`SystemHealthBanner`):** Nằm ngay trên cùng, tổng hợp nhanh trạng thái: số sự cố đang mở, cảnh báo đang firing, tình trạng kết nối.
+- **Sơ đồ cấu trúc mạng & sức khỏe (`TopologyMap`):** Trực quan hóa 3 máy ảo lab (`monitor` ── `web` ── `db`) theo hàng ngang 3 khối; thể hiện vai trò, IP, dịch vụ chính và số sự cố thời gian thực. Bấm vào từng node để lọc nhanh toàn bộ dữ liệu trang theo máy đó (hoặc bấm lại để hủy lọc).
 
 | Cột | Thẻ | Nội dung | Dữ liệu |
 |---|---|---|---|
@@ -94,22 +97,21 @@ có Internet). Cỡ: 12–13 px nhãn phụ, 14 px nội dung, 16 px tiêu đề
 | Trái | **Chỉ số theo thời gian** | Một biểu đồ chính, tab CPU/RAM/Request/Độ trễ; nét 2 px, ghi giá trị mới nhất ở cuối đường; trục và lưới nhạt; đường ngưỡng nét đứt, chú thích khi ngưỡng nằm ngoài khung | `GET /api/overview/series` |
 | | **Dịch vụ** | Mỗi dịch vụ một dòng: ô chữ cái trung tính, tên, chấm trạng thái + chữ, uptime % trong khoảng thời gian, máy chạy nó | `hosts[].services[]`, `/series` |
 | | **Độ trễ** | Danh sách thanh mảnh theo ngưỡng hiện hành (xanh < 50 % ngưỡng, cam < 100 %, đỏ ≥ ngưỡng); chưa đo thì rãnh nét đứt | `/series`, `/api/thresholds` |
-| | **Tình trạng máy chủ** | Bảng: máy, badge UP/DOWN, CPU/RAM/đĩa %, uptime; số chạm 90 % ngưỡng chuyển vàng, vượt ngưỡng chuyển đỏ | `hosts[]` |
+| | **Tình trạng máy chủ** | Bảng: máy, badge UP/DOWN, thanh đo CPU/RAM dạng bar trực quan, đĩa %, uptime; số chạm 90 % ngưỡng chuyển vàng, vượt ngưỡng chuyển đỏ | `hosts[]` |
 | Phải | **Sự cố theo mức độ** | Donut (Nghiêm trọng / Cao / Thấp) với tổng ở giữa; bên cạnh là danh sách cảnh báo nhiều sự cố nhất kèm badge và số lượng | `GET /api/incidents` |
 | | **Sự cố hiện tại** | Bảng: badge mức độ, tên cảnh báo, máy, trạng thái xử lý, mở lúc; bấm dòng sang chi tiết | `latest_incidents` |
 | | **Cảnh báo hiện tại** | Danh sách các đợt đang firing: badge, tên, instance, firing từ | `GET /api/alerts?status=firing` |
 
-- Tự làm mới mỗi 15 s (bằng chu kỳ scrape); có nút làm mới tay. Khi `metrics_available=false`: các thẻ biểu đồ và đồng hồ hiện
-  "Không đọc được Prometheus", các thẻ sự cố vẫn hoạt động.
+- Tự động làm mới theo chu kỳ người dùng chọn (mặc định 30 s); có nút làm mới thủ công (phím tắt `R`). Khi `metrics_available=false`: các thẻ biểu đồ và đồng hồ hiện "Không đọc được Prometheus", các thẻ sự cố vẫn hoạt động.
 - Chip lọc máy/dịch vụ lọc mọi thẻ trên trang.
 
 ## 5. Màn hình khác
 
-Dùng cùng khung (menu, breadcrumb, chip, khoảng thời gian) và cùng thẻ:
+Dùng cùng khung (sidebar, breadcrumb, chip lọc, khoảng thời gian) và cùng hệ thống thẻ:
 
 | Màn hình | Bố cục |
 |---|---|
-| Đăng nhập | Thẻ 2 nửa giữa trang: nửa trái nền xanh ngọc với logo và minh họa tủ máy chủ (đèn đứng yên), nửa phải là form; dưới 900 px chỉ còn form |
+| Đăng nhập | Thẻ 2 nửa giữa trang: nửa trái nền than chì/xanh ngọc với logo và minh họa tủ máy chủ (đèn đứng yên), nửa phải là form; dưới 900 px chỉ còn form |
 | Máy & dịch vụ (chi tiết) | Hàng ô KPI của máy (CPU, RAM, đĩa, mạng, uptime); lưới biểu đồ 2 cột; thẻ dịch vụ con; thẻ sự cố liên quan; nút "Mở Grafana" |
 | Sự cố (danh sách) | Chip lọc trạng thái/mức độ/máy/cảnh báo; một thẻ bảng rộng, phân trang |
 | Sự cố (chi tiết) | 2 cột: trái là thông tin + các đợt cảnh báo + dòng thời gian + nút thao tác (Xác nhận, Ghi chú, Báo giả, Đóng); phải là runbook |
@@ -120,18 +122,24 @@ Dùng cùng khung (menu, breadcrumb, chip, khoảng thời gian) và cùng thẻ
 
 ## 6. Thành phần dùng lại
 
-`AppHeader` (menu ngang, ô người dùng), `PageToolbar` (tiêu đề, mốc cập nhật, chip lọc, khoảng thời gian), `Card`, `KpiTile`,
-`StatusBadge`, `SeverityBadge`, `IncidentStatusBadge`, `LineChartCard`, `DonutCard`, `Pagination`, `Toast`, `StatusPanel`.
-Thư viện biểu đồ: **Apache ECharts 5.5** (đóng gói theo nhu cầu: line, pie, markLine), màu đọc từ token CSS.
+- Khung điều hướng & công cụ: `AppSidebar` (hỗ trợ thu gọn 68px/240px), `PageToolbar`, `CustomSelect` (thay thế thẻ `<select>` mặc định, bo góc 8px, đồng bộ 34px), `ShortcutsHelpModal`.
+- Trực quan hóa dữ liệu: `TopologyMap`, `SystemHealthBanner`, `Card`, `KpiTile`, `StatusBadge`, `SeverityBadge`, `IncidentStatusBadge`, `LineChartCard`, `DonutCard`.
+- Tương tác & phản hồi: `Pagination`, `Toast`, `StatusPanel`, `Dialog`, `Modal`, `AutoRefreshSelector`.
+- Thư viện biểu đồ: **Apache ECharts 5.5** (đóng gói theo nhu cầu: line, pie, markLine), màu đọc từ CSS variables của `tokens.css`.
 
-## 7. Khả năng tiếp cận
+## 7. Khả năng tiếp cận & Phím tắt
 
 - Màu không phải kênh duy nhất: badge luôn có chữ, chấm trạng thái kèm chữ "Online"/"DOWN".
-- Tương phản chữ trên nền ≥ 4,5 : 1 (chữ đậm trên nền badge nhạt; chữ `--text` trên nền thẻ).
-- Điều hướng được bằng bàn phím; ô focus có viền rõ.
-- Đang tải: skeleton (`role="status"`, nhãn "Đang tải …") giữ đúng bố cục; tắt nhấp nháy khi người dùng chọn giảm chuyển động.
+- Tương phản chữ trên nền: Đạt chuẩn WCAG AA (≥ 4,5 : 1) trên cả hai theme Sáng và Tối.
+- **Hệ thống phím tắt tiện lợi (Keyboard Shortcuts):**
+  - `R`: Làm mới dữ liệu tức thì (kèm animation xoay icon).
+  - `T`: Chuyển đổi nhanh chế độ Dark Mode / Light Mode.
+  - `S`: Thu gọn hoặc mở rộng Sidebar bên trái.
+  - `Esc`: Đóng nhanh các popover, dropdown hoặc modal đang mở.
+  - `?`: Mở bảng hướng dẫn danh sách phím tắt.
+- **Tự động làm mới thông minh:** Hỗ trợ 4 mức chu kỳ (Tắt, 15s, 30s, 60s); tự động tạm dừng khi chuyển sang tab trình duyệt khác (`visibilitychange`) để tiết kiệm tài nguyên mạng và máy trạm.
+- Đang tải: skeleton (`role="status"`, nhãn "Đang tải …") giữ đúng bố cục; tắt nhấp nháy khi người dùng chọn giảm chuyển động (`prefers-reduced-motion`).
 - Kết quả thao tác: toast góc dưới phải (thành công `aria-live="polite"`, 4 s; lỗi `role="alert"`, 8 s, có nút đóng).
-  Lỗi cần sửa trong form vẫn hiện tại form.
 - Lỗi giao diện: `ErrorBoundary` hiện thông báo và nút tải lại thay vì trắng trang; đường dẫn sai có trang 404.
 - Tiêu đề tab theo trang (`Sự cố #12 NginxDown · Obslab Portal`); favicon cùng hình logo.
 

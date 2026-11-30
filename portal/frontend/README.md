@@ -2,7 +2,8 @@
 
 Giao diện tiếng Việt theo [định hướng giao diện](../../docs/02-thiet-ke/giao-dien.md), gọi API của
 [backend](../backend/README.md) theo [openapi.yaml](../../docs/02-thiet-ke/api/openapi.yaml). Biểu đồ: Apache ECharts.
-Font Inter đóng gói kèm (chạy được không cần Internet).
+Font Lexend và IBM Plex Mono đóng gói kèm (chạy offline). Hỗ trợ Dark Mode chuẩn Vercel / Geist (Carbon Neutral),
+bố cục Sidebar bên trái hỗ trợ thu gọn, hệ thống phím tắt nhanh và tự động làm mới thông minh.
 
 ## Xem thử trên Windows (backend cục bộ, SQLite, dữ liệu mẫu)
 
@@ -53,28 +54,34 @@ npm run build       # kiểm kiểu TypeScript + đóng gói vào dist/
 | `src/auth/AuthContext.tsx` | component | Giữ token (bộ nhớ + sessionStorage) và người đang đăng nhập |
 | `src/api/client.ts` | TypeScript | Hàm gọi API chung: gắn token, đổi lỗi JSON thành `ApiError`, 401 thì đăng xuất |
 | `src/api/endpoints.ts` | TypeScript | Hàm gọi từng API (`getOverview`, `login`, ...) |
-| `src/hooks/usePolling.ts` | hook | Tự gọi lại API mỗi 15 s |
-| `src/pages/LoginPage.tsx`, `OverviewPage.tsx` | component | Trang đăng nhập, trang tổng quan |
+| `src/hooks/usePolling.ts` | hook | Tự gọi lại API theo chu kỳ cấu hình (mặc định 30s) |
+| `src/hooks/useTheme.ts` | hook | Quản trị Dark / Light Mode lưu `localStorage`, phím tắt `T` |
+| `src/hooks/useKeyboardShortcuts.ts` | hook | Bắt phím tắt nhanh (`R`, `T`, `S`, `Esc`, `?`) |
+| `src/pages/LoginPage.tsx`, `OverviewPage.tsx` | component | Trang đăng nhập, trang tổng quan Bento |
+| `src/pages/overview/TopologyMap.tsx` | component | Sơ đồ topo 3 node (`monitor`, `web`, `db`) lọc nhanh theo máy |
 | `src/pages/FaultsPage.tsx` | component | Kịch bản lỗi: form chạy (admin), lần chạy đang hoạt động, lịch sử, chi tiết lần chạy, xuất CSV/Markdown |
 | `src/pages/HostsPage.tsx`, `ThresholdsPage.tsx` | component | Danh sách máy, chi tiết máy, chi tiết dịch vụ (biểu đồ, Grafana, sự cố liên quan); ngưỡng hiện hành |
 | `src/pages/IncidentListPage.tsx`, `IncidentDetailPage.tsx`, `RunbookPage.tsx` | component | Danh sách sự cố (lọc, phân trang), chi tiết sự cố (xác nhận, ghi chú, báo giả, đóng, runbook), trang runbook |
 | `src/pages/AdminPage.tsx`, `ChangePasswordPage.tsx` | component | Quản trị: máy & dịch vụ (thêm/sửa/xóa), người dùng (thêm, vai trò, khóa, đặt lại mật khẩu), nhật ký thao tác; đổi mật khẩu |
+| `src/components/AppSidebar.tsx` | component | Khung Sidebar bên trái thu gọn 68px/240px, lưu `localStorage`, phím tắt `S` |
+| `src/components/CustomSelect.tsx` | component | Dropdown tùy biến đồng bộ chuẩn 34px, bo góc 8px |
 | `src/components/*.tsx` | component | Mảnh giao diện dùng lại: menu, thanh công cụ, thẻ, ô KPI, badge, biểu đồ, hộp thoại (`Dialog`, `Modal`), phân trang, runbook |
-| `src/styles/tokens.css` | CSS | Bộ màu, cỡ chữ (biến CSS); nơi duy nhất ghi mã màu |
-| `src/styles/app.css` | CSS | Kiểu dùng chung: khung trang, lưới 3 cột, thẻ, bảng, badge |
+| `src/styles/tokens.css` | CSS | Bộ màu hai theme (Light / Dark Vercel), cỡ chữ (biến CSS); nơi duy nhất ghi mã màu |
+| `src/styles/app.css` | CSS | Kiểu dùng chung: khung trang, lưới Bento, thẻ, bảng, badge |
 | `src/styles/incidents.css` | CSS | Nút, hộp thoại, phân trang, dòng thời gian, hiển thị Markdown runbook |
 | `src/styles/pages.css` | CSS | Lưới máy, lưới biểu đồ, hàng chỉ số (phần 3–5) |
 | `src/format.ts`, `src/types.ts` | TypeScript | Định dạng số/giờ tiếng Việt; kiểu dữ liệu khớp API |
-| `src/test/` | test | Vitest + Testing Library; `mockApi.ts` giả backend |
+| `src/test/` | test | 67 tests Vitest + Testing Library (8 files passed 100%); `mockApi.ts` giả backend |
 
 ## Tiến độ GĐ6
 
 | Phần | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Khung frontend, đăng nhập, tổng quan | ✅ |
+| 1 | Khung frontend Sidebar thu gọn, đăng nhập, tổng quan Bento (`TopologyMap`, `SystemHealthBanner`) | ✅ |
 | 2 | Sự cố (danh sách, chi tiết, thao tác, runbook) | ✅ |
 | 3 | Máy & dịch vụ (chi tiết, biểu đồ, Grafana), ngưỡng | ✅ |
 | 4 | Kịch bản lỗi, báo cáo | ✅ |
 | 5 | Quản trị (host/service, người dùng, nhật ký), đổi mật khẩu | ✅ |
+| bổ sung | Dark Mode chuẩn Vercel (Carbon Neutral), phím tắt nhanh (`R`, `T`, `S`, `Esc`, `?`), tự động làm mới (`AutoRefreshSelector`) | ✅ |
 | bổ sung | Sự cố thử nghiệm (BR-09): nhãn, link tới lần chạy, ô "Ẩn sự cố thử nghiệm"; thẻ tỉ lệ báo giả ở trang Ngưỡng | ✅ |
 | GĐ7 | Link Grafana theo khoảng thời gian đang chọn; thẻ "Panel Grafana" nhúng `d-solo` ở chi tiết máy/dịch vụ (`src/grafana.ts`) | ✅ |
