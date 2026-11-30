@@ -73,19 +73,19 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
           </button>
         )}
         {!host && (
-          <label className="chip add">
+          <label className="chip add" title="Lọc theo máy chủ">
             + Máy
             <select value="" onChange={(e) => onFilter({ host: e.target.value, service })} aria-label="Lọc theo máy">
-              <option value="" />
+              <option value="" disabled hidden>Chọn máy...</option>
               {hosts.map((h) => <option key={h.id} value={h.name}>{h.name}</option>)}
             </select>
           </label>
         )}
         {!service && (
-          <label className="chip add">
+          <label className="chip add" title="Lọc theo dịch vụ">
             + Dịch vụ
             <select value="" onChange={(e) => onFilter({ host, service: e.target.value })} aria-label="Lọc theo dịch vụ">
-              <option value="" />
+              <option value="" disabled hidden>Chọn dịch vụ...</option>
               {services.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>

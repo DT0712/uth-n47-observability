@@ -277,8 +277,18 @@ label.check input[type="checkbox"] {
 }
 .range-select:hover { border-color: var(--line-strong); }
 .range-select:focus, .filter-select:focus { outline: none; border-color: var(--brand-600); box-shadow: none; }
-select option { background: var(--bg-surface); color: var(--text); padding: 6px; }
-select option:checked { background: var(--brand-100); color: var(--text); font-weight: 500; }
+select option {
+  background-color: var(--bg-surface);
+  color: var(--text);
+  padding: 8px 12px;
+}
+select option:hover,
+select option:focus,
+select option:active,
+select option:checked {
+  background: var(--brand-50) !important;
+  color: var(--brand-900) !important;
+}
 
 .chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
