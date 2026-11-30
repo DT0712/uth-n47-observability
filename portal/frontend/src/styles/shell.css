@@ -15,6 +15,136 @@ button { font: inherit; cursor: pointer; }
 /* Focus ring: hairline 2 px, không glow — dùng cho mọi phần tử tương tác */
 :focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }
 
+/* Layout chung với Sidebar bên trái */
+.app-layout {
+  display: flex; min-height: 100vh; background: var(--bg-page);
+}
+.app-content {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  transition: margin-left var(--dur-fast) var(--ease);
+}
+
+/* Sidebar bên trái */
+.app-sidebar {
+  width: 240px; background: var(--bg-surface); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; flex: none;
+  position: sticky; top: 0; height: 100vh; z-index: 20;
+  transition: width var(--dur-fast) var(--ease);
+}
+.app-sidebar.is-collapsed {
+  width: 68px;
+}
+.sidebar-header {
+  height: 64px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px; border-bottom: 1px solid var(--line);
+}
+.app-sidebar.is-collapsed .sidebar-header {
+  padding: 0 14px; justify-content: center;
+}
+.sidebar-brand-link {
+  text-decoration: none; color: inherit; display: flex; align-items: center;
+  overflow: hidden; white-space: nowrap;
+}
+.app-sidebar.is-collapsed .sidebar-brand-link .brand span {
+  display: none;
+}
+.sidebar-toggle-btn {
+  background: var(--bg-inset); border: 1px solid var(--line); border-radius: 6px;
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-secondary); cursor: pointer; flex: none;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.sidebar-toggle-btn:hover {
+  background: var(--bg-surface); border-color: var(--line-strong); color: var(--text);
+}
+.app-sidebar.is-collapsed .sidebar-toggle-btn {
+  position: absolute; right: -14px; top: 20px; z-index: 30;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08); background: var(--bg-surface);
+}
+
+.sidebar-nav {
+  display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; flex: 1;
+  overflow-y: auto; overflow-x: hidden;
+}
+.app-sidebar.is-collapsed .sidebar-nav {
+  padding: 16px 8px; align-items: center;
+}
+.sidebar-link {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border-radius: var(--radius-control); text-decoration: none;
+  color: var(--text-secondary); font-size: var(--fs-small); font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  white-space: nowrap; width: 100%;
+}
+.app-sidebar.is-collapsed .sidebar-link {
+  justify-content: center; padding: 10px 0; width: 44px; height: 44px;
+}
+.sidebar-link:hover {
+  background: var(--bg-inset); color: var(--text);
+}
+.sidebar-link.active {
+  background: var(--brand-50); color: var(--brand-800); font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--brand-100);
+}
+.sidebar-link.active .sidebar-icon {
+  color: var(--brand-700);
+}
+.sidebar-icon {
+  flex: none;
+}
+.sidebar-label {
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+.sidebar-footer {
+  padding: 12px; border-top: 1px solid var(--line); position: relative;
+}
+.app-sidebar.is-collapsed .sidebar-footer {
+  padding: 12px 8px; display: flex; justify-content: center;
+}
+.sidebar-user { position: relative; width: 100%; }
+.sidebar-user-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px;
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
+  cursor: pointer; text-align: left; transition: background var(--dur-fast) var(--ease);
+}
+.app-sidebar.is-collapsed .sidebar-user-btn {
+  justify-content: center; padding: 4px; width: auto;
+}
+.sidebar-user-btn:hover {
+  background: var(--bg-inset); border-color: var(--line);
+}
+.avatar-sm {
+  width: 32px; height: 32px; font-size: 0.75rem; flex: none;
+}
+.sidebar-user-info {
+  display: flex; flex-direction: column; flex: 1; min-width: 0;
+}
+.sidebar-username {
+  font-size: var(--fs-small); font-weight: 600; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sidebar-user-role {
+  font-size: 0.6875rem; color: var(--text-muted);
+}
+.sidebar-user-dropdown {
+  position: absolute; bottom: 100%; left: 0; min-width: 180px; margin-bottom: 8px;
+  background: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-card);
+  box-shadow: 0 8px 24px rgba(15, 30, 27, 0.1); padding: 6px; z-index: 50;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.app-sidebar.is-collapsed .sidebar-user-dropdown {
+  left: 60px; bottom: 10px;
+}
+.user-dropdown-item {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px;
+  border: none; background: transparent; color: var(--text); font-size: var(--fs-small);
+  cursor: pointer; width: 100%; text-align: left;
+}
+.user-dropdown-item:hover { background: var(--bg-inset); }
+.user-dropdown-item.danger { color: var(--danger); }
+.user-dropdown-item.danger:hover { background: var(--danger-bg); }
+
 /* ---- header ---- */
 .app-header {
   display: flex; align-items: center; gap: 24px;
@@ -91,70 +221,70 @@ button { font: inherit; cursor: pointer; }
 .breadcrumb strong { color: var(--text); font-weight: 600; }
 .toolbar .spacer { flex: 1; }
 
-/* Đồng bộ hóa filter chips và select xuyên suốt các trang */
+/* Dải container bọc các bộ lọc / chips */
 .chips {
   display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center;
-  padding: 8px 12px; background: var(--bg-surface); border: 1px solid var(--line);
-  border-radius: var(--radius-control);
 }
 .filter-select {
   appearance: none; -webkit-appearance: none;
-  background-color: var(--bg-inset); border: 1px solid var(--line); border-radius: var(--radius-control);
-  padding: 5px 26px 5px 10px; font: inherit; font-size: var(--fs-small); color: var(--text);
-  min-height: 32px; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236d7b78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 8px center; background-size: 11px;
-  transition: border-color var(--dur-fast) var(--ease);
+  background-color: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-control);
+  padding: 6px 28px 6px 12px; font: inherit; font-size: var(--fs-small); color: var(--text);
+  min-height: 34px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234c5b58' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 11px;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
-.filter-select:hover { border-color: var(--line-strong); }
+.filter-select:hover { border-color: var(--line-strong); background-color: var(--bg-inset); }
 .filter-select:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 1px; }
 
 label.check {
   display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small);
-  color: var(--text-secondary); cursor: pointer; user-select: none; padding: 4px 6px;
-  border-radius: var(--radius-control); transition: background var(--dur-fast) var(--ease);
+  color: var(--text-secondary); cursor: pointer; user-select: none; padding: 6px 10px;
+  border-radius: var(--radius-control); border: 1px solid transparent;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
-label.check:hover { background: var(--bg-inset); }
+label.check:hover { background: var(--bg-surface); border-color: var(--line); }
 label.check input[type="checkbox"] {
   accent-color: var(--brand-600); cursor: pointer;
 }
 .range-select {
   appearance: none; -webkit-appearance: none;
   background-color: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-control);
-  padding: 6px 30px 6px 10px; font: inherit; font-size: var(--fs-small); color: var(--text);
-  min-width: 120px; min-height: 32px; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236d7b78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 10px center; background-size: 12px;
+  padding: 6px 28px 6px 12px; font: inherit; font-size: var(--fs-small); color: var(--text);
+  min-width: 110px; min-height: 34px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234c5b58' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 11px;
+  transition: border-color var(--dur-fast) var(--ease);
 }
-.range-select:hover, .filter-select:hover { border-color: var(--line-strong); }
-/* Focus: hairline màu accent, không glow */
+.range-select:hover { border-color: var(--line-strong); }
 .range-select:focus, .filter-select:focus { outline: none; border-color: var(--brand-600); box-shadow: none; }
-select option { background: var(--bg-surface); color: var(--text); }
-select option:checked { background: var(--brand-100); color: var(--text); }
+select option { background: var(--bg-surface); color: var(--text); padding: 6px; }
+select option:checked { background: var(--brand-100); color: var(--text); font-weight: 500; }
 
-.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
 .chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
-  background: var(--bg-inset); color: var(--text); border-radius: var(--radius-control);
-  padding: 5px 10px; border: 1px solid var(--line); font-size: var(--fs-small);
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
+  background: var(--bg-surface); color: var(--text); border-radius: var(--radius-control);
+  padding: 5px 12px; border: 1px solid var(--line); font-size: var(--fs-small);
+  cursor: pointer; transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
-.chip b { font-weight: 600; }
-.chip.add { position: relative; padding-right: 30px; background: var(--bg-surface); color: var(--text-muted); }
-.chip:hover { border-color: var(--line-strong); }
+.chip b { font-weight: 600; color: var(--brand-800); }
+.chip:hover { border-color: var(--line-strong); background: var(--bg-inset); }
+.chip.add {
+  position: relative; padding-right: 32px; background: var(--bg-surface); color: var(--text-muted);
+  border-style: dashed;
+}
+.chip.add:hover { border-style: solid; color: var(--text); }
 .chip select {
-  appearance: none; -webkit-appearance: none;
-  border: 0; background: transparent; font: inherit; font-size: var(--fs-small); color: var(--text);
-  padding: 0; margin: 0; min-height: 0; cursor: pointer;
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+  cursor: pointer;
 }
-.chip.add select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .chip.add::after {
   content: ""; position: absolute; right: 10px; top: 50%; width: 12px; height: 12px;
   transform: translateY(-50%); pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236d7b78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / 12px;
 }
 .chip select:focus-visible { outline: none; }
-/* Focus chip: hairline, không glow */
-.chip:focus-within { border-color: var(--brand-600); box-shadow: none; }
+.chip:focus-within { border-color: var(--brand-600); border-style: solid; }
 
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .field label { font-size: var(--fs-small); font-weight: 500; }

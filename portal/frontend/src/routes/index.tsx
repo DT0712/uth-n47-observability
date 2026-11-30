@@ -1,9 +1,10 @@
 // Bảng đường dẫn -> màn hình. RequireAuth chặn người chưa đăng nhập; RequireRole ẩn trang admin với operator
 // (chỉ để ẩn giao diện — quyền thật luôn được kiểm ở backend).
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { AppHeader } from "../components/AppHeader";
+import { AppSidebar } from "../components/AppSidebar";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { SkeletonText } from "../components/Skeleton";
 import { AdminPage } from "../pages/AdminPage";
@@ -22,15 +23,29 @@ import type { Role } from "../types";
 function RequireAuth() {
   const { user, ready } = useAuth();
   const location = useLocation();
+  const [collapsed, setCollapsed] = useState(() => {
+    return localStorage.getItem("obslab_sidebar_collapsed") === "true";
+  });
+
+  const toggleSidebar = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem("obslab_sidebar_collapsed", String(next));
+      return next;
+    });
+  };
+
   if (!ready) return <div className="page"><SkeletonText lines={4} label="Đang tải" /></div>;
   if (!user) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname + location.search }} />;
   return (
-    <>
-      <AppHeader />
-      <ErrorBoundary resetKey={location.pathname}>
-        <Outlet />
-      </ErrorBoundary>
-    </>
+    <div className="app-layout">
+      <AppSidebar collapsed={collapsed} onToggle={toggleSidebar} />
+      <div className="app-content">
+        <ErrorBoundary resetKey={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
+      </div>
+    </div>
   );
 }
 
