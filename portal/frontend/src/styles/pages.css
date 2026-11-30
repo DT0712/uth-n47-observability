@@ -13,7 +13,10 @@ code { font-size: 0.7812rem; }
 /* ---------------------------------------------------------- kịch bản lỗi */
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .run-form input:not([type="checkbox"]), .run-form select { width: 100%; }
-.run-form .field input { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font: inherit; background: var(--bg-surface); }
+.run-form .field input {
+  border: 1px solid var(--line); border-radius: var(--radius-control); padding: 7px 12px;
+  font: inherit; font-size: var(--fs-small); background: var(--bg-surface); min-height: 34px; box-sizing: border-box;
+}
 .active-run { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .active-run:last-child { border-bottom: none; }
 .timer { font-variant-numeric: tabular-nums; font-weight: 600; margin-left: auto; }
@@ -27,6 +30,12 @@ code { font-size: 0.7812rem; }
 
 /* ---------------------------------------------------------- quản trị */
 .form-dialog .field input, .form-dialog .field select { width: 100%; }
-.form-dialog .field input { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; background: var(--bg-surface); }
+.form-dialog .field input {
+  border: 1px solid var(--line); border-radius: var(--radius-control); padding: 7px 12px;
+  font: inherit; font-size: var(--fs-small); background: var(--bg-surface); min-height: 34px; box-sizing: border-box;
+}
 code.detail { display: block; max-width: 420px; white-space: normal; word-break: break-word; font-size: 0.75rem; background: none; }
-.page form .field input[type="password"] { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; }
+.page form .field input[type="password"] {
+  border: 1px solid var(--line); border-radius: var(--radius-control); padding: 7px 12px;
+  font: inherit; font-size: var(--fs-small); min-height: 34px; box-sizing: border-box;
+}
