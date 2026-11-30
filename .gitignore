@@ -30,6 +30,8 @@ htmlcov/
 # Node / frontend
 node_modules/
 portal/frontend/dist/
+portal/frontend/.vite/
+.vite/
 
 # Editor / OS
 .vscode/

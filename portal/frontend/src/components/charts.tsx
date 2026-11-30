@@ -51,10 +51,10 @@ export function LineChartCard({ series, unit, label, tall = false }: {
   const showThreshold = threshold !== null && maxValue >= threshold * 0.5;
   const option = useMemo<EChartsOption>(() => {
     const isDark = theme === "dark";
-    const muted = token("--text-muted", isDark ? "#728a85" : "#6b7280");
-    const grid = token("--chart-grid", isDark ? "rgba(255,255,255,0.08)" : "#eef0f3");
-    const textColor = token("--text", isDark ? "#f0f5f4" : "#1f2933");
-    const bgSurface = token("--bg-surface", isDark ? "#141f1c" : "#ffffff");
+    const muted = token("--text-muted", isDark ? "#707070" : "#6b7280");
+    const grid = token("--chart-grid", isDark ? "rgba(255,255,255,0.06)" : "#eef0f3");
+    const textColor = token("--text", isDark ? "#ededed" : "#1f2933");
+    const bgSurface = token("--bg-surface", isDark ? "#0a0a0a" : "#ffffff");
     const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.12)" : "#e4e7eb");
     const multi = series.length > 1;
     return {
@@ -62,13 +62,13 @@ export function LineChartCard({ series, unit, label, tall = false }: {
       grid: { left: 8, right: multi ? 12 : 52, top: multi ? 34 : 6, bottom: 8, containLabel: true },
       legend: multi ? {
         top: 0, right: 0, icon: "roundRect", itemWidth: 12, itemHeight: 3, itemGap: 12,
-        textStyle: { color: muted, fontSize: 11 }, inactiveColor: isDark ? "#3f4e4b" : "#c9ced6",
+        textStyle: { color: muted, fontSize: 11 }, inactiveColor: isDark ? "#404040" : "#c9ced6",
       } : undefined,
       tooltip: {
         trigger: "axis", axisPointer: { type: "line", lineStyle: { color: "#9aa3ae", width: 1 } },
         backgroundColor: bgSurface, borderColor: lineBorder, borderWidth: 1,
         extraCssText: isDark
-          ? "box-shadow: 0 10px 28px rgba(0,0,0,0.45); border-radius: 8px;"
+          ? "box-shadow: 0 8px 24px rgba(0,0,0,0.6); border-radius: 6px;"
           : "box-shadow: 0 8px 24px rgba(20,40,37,0.10); border-radius: 8px;",
         textStyle: { color: textColor, fontSize: 12 },
         valueFormatter: (v: number) => fmtValue(unit, v),
@@ -115,9 +115,9 @@ export function DonutCard({ data, total }: { data: { name: string; value: number
   const { theme } = useTheme();
   const option = useMemo<EChartsOption>(() => {
     const isDark = theme === "dark";
-    const textColor = token("--text", isDark ? "#f0f5f4" : "#1f2933");
-    const muted = token("--text-muted", isDark ? "#728a85" : "#6b7280");
-    const bgSurface = token("--bg-surface", isDark ? "#141f1c" : "#ffffff");
+    const textColor = token("--text", isDark ? "#ededed" : "#1f2933");
+    const muted = token("--text-muted", isDark ? "#707070" : "#6b7280");
+    const bgSurface = token("--bg-surface", isDark ? "#0a0a0a" : "#ffffff");
     const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.12)" : "#e4e7eb");
 
     return {
@@ -129,7 +129,7 @@ export function DonutCard({ data, total }: { data: { name: string; value: number
         borderWidth: 1,
         textStyle: { color: textColor, fontSize: 12 },
         extraCssText: isDark
-          ? "box-shadow: 0 10px 28px rgba(0,0,0,0.45); border-radius: 8px;"
+          ? "box-shadow: 0 8px 24px rgba(0,0,0,0.6); border-radius: 6px;"
           : "box-shadow: 0 8px 24px rgba(20,40,37,0.10); border-radius: 8px;",
       },
       series: [{

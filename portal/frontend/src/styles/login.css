@@ -14,11 +14,10 @@
 }
 @keyframes login-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-/* ---- nửa trái: tối trung tính pha ngọc rất nhẹ, không phải tô màu accent đặc */
+/* ---- nửa trái: tối trung tính chuẩn carbon, logo nổi bật điểm nhấn */
 .login-hero {
   display: flex; flex-direction: column; justify-content: space-between; gap: 20px; padding: 32px 34px;
-  color: #e8f0ee; background: var(--bg-page, #16221f);
-  background: #192620;
+  color: #ededed; background: #0a0a0a;
 }
 .login-hero > * { position: relative; z-index: 1; }
 .login-hero-brand { display: flex; align-items: center; gap: 12px; font-size: 1.375rem; font-weight: 500; letter-spacing: -0.2px; }
@@ -27,8 +26,8 @@
 .login-hero-brand .logo-mark rect { fill: rgba(255, 255, 255, 0.12); }
 .login-hero-brand .logo-mark path { stroke: #2dd4bf; }
 .login-illus { width: 100%; height: auto; max-height: 250px; }
-.login-slogan { margin: 0 0 6px; font-weight: 600; font-size: 0.9375rem; letter-spacing: 0; color: #d4e8e4; }
-.login-tagline { margin: 0; font-size: 0.8125rem; color: rgba(212, 232, 228, 0.7); line-height: 1.45; }
+.login-slogan { margin: 0 0 6px; font-weight: 600; font-size: 0.9375rem; letter-spacing: 0; color: #ededed; }
+.login-tagline { margin: 0; font-size: 0.8125rem; color: #a1a1a1; line-height: 1.45; }
 /* Đèn trạng thái đứng yên: hình minh hoạ, không phải dữ liệu sống. */
 
 /* ---- nửa phải */
@@ -74,8 +73,8 @@
 .login-credit { flex-basis: 100%; text-align: center; font-size: 0.75rem; opacity: 0.8; }
 .link-btn { border: none; background: none; padding: 0; color: var(--brand-700); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 .login-help {
-  width: min(560px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
-  box-shadow: 0 8px 24px rgba(20, 40, 37, 0.10); font-size: var(--fs-small); line-height: 1.5;
+  width: min(560px, 100%); background: var(--bg-surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); font-size: var(--fs-small); line-height: 1.5;
 }
 .login-help p { margin: 4px 0; }
 

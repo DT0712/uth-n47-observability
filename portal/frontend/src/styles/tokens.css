@@ -104,25 +104,25 @@
   --dur: 200ms;
 }
 
-/* Chế độ ca đêm (Dark Mode) kỹ thuật cho phòng trực NOC: nền than chì sâu, thẻ nổi tách bạch, độ tương phản cao */
+/* Chế độ ca đêm (Dark Mode) chuẩn phong cách Vercel / Geist: nền carbon pitch-black, viền hairline tinh xảo, độ tương phản sắc nét */
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-page: #090e0d;
-  --bg-card: #141f1c;
-  --bg-surface: #141f1c;
-  --bg-sidebar: #0e1614;
-  --bg-inset: #1c2b28;
-  --text: #f0f5f4;
-  --text-secondary: #a3b8b4;
-  --text-muted: #728a85;
-  --line: rgba(255, 255, 255, 0.10);
-  --line-strong: rgba(255, 255, 255, 0.18);
+  --bg-page: #000000;
+  --bg-card: #0a0a0a;
+  --bg-surface: #0a0a0a;
+  --bg-sidebar: #000000;
+  --bg-inset: #171717;
+  --text: #ededed;
+  --text-secondary: #a1a1a1;
+  --text-muted: #707070;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
 
-  /* Màu chủ đạo: xanh ngọc sáng nét trên nền tối */
-  --brand-50: #132d27;
-  --brand-100: #183e36;
-  --brand-200: #1d5045;
+  /* Màu chủ đạo: trung tính kết hợp điểm nhấn cyan kỹ thuật sắc nét */
+  --brand-50: #171717;
+  --brand-100: #262626;
+  --brand-200: #404040;
   --brand-600: #14b8a6;
   --brand-700: #2dd4bf;
   --brand-800: #5eead4;
@@ -130,34 +130,34 @@
 
   /* Nút */
   --btn-border: var(--line-strong);
-  --btn-hover-bg: var(--bg-inset);
+  --btn-hover-bg: #1c1c1c;
   --danger: #f87171;
-  --danger-border: #7f1d1d;
-  --danger-bg: #2d1212;
+  --danger-border: rgba(239, 68, 68, 0.35);
+  --danger-bg: rgba(239, 68, 68, 0.10);
 
   /* Bảng */
   --table-head-bg: transparent;
   --table-head-fg: var(--text-muted);
   --table-row-alt: transparent;
-  --table-row-hover: var(--bg-inset);
+  --table-row-hover: #141414;
   --table-bg: var(--bg-surface);
 
-  /* Chip / badge */
-  --chip-mono-bg: var(--bg-inset);  --chip-mono-fg: #cbd5e1;
-  --chip-off-bg: #1e293b;     --chip-off-fg: #94a3b8;
-  --chip-auth-bg: #1e3a5f;    --chip-auth-fg: #93c5fd;
-  --chip-danger-bg: #451a1a;  --chip-danger-fg: #fca5a5;
-  --chip-create-bg: #064e3b;  --chip-create-fg: #6ee7b7;
-  --chip-update-bg: #451a03;  --chip-update-fg: #fcd34d;
-  --chip-incident-bg: #3b0764; --chip-incident-fg: #d8b4fe;
-  --chip-fault-bg: #132d27;   --chip-fault-fg: #5eead4;
+  /* Chip / badge translucent tinh giản */
+  --chip-mono-bg: #171717;                  --chip-mono-fg: #d4d4d4;
+  --chip-off-bg: #171717;                   --chip-off-fg: #a3a3a3;
+  --chip-auth-bg: rgba(59, 130, 246, 0.12); --chip-auth-fg: #93c5fd;
+  --chip-danger-bg: rgba(239, 68, 68, 0.12);--chip-danger-fg: #fca5a5;
+  --chip-create-bg: rgba(16, 185, 129, 0.12);--chip-create-fg: #6ee7b7;
+  --chip-update-bg: rgba(245, 158, 11, 0.12);--chip-update-fg: #fcd34d;
+  --chip-incident-bg: rgba(168, 85, 247, 0.12);--chip-incident-fg: #d8b4fe;
+  --chip-fault-bg: rgba(20, 184, 166, 0.12);--chip-fault-fg: #5eead4;
 
   /* Ô KPI */
   --kpi-surface: var(--bg-card);
   --kpi-icon: var(--text-muted);
   --kpi-peach-fg: #fb923c;
   --kpi-lavender-fg: #a78bfa;
-  --kpi-blue-bg: #1e3a8a;   --kpi-blue-fg: #60a5fa;
+  --kpi-blue-bg: rgba(30, 58, 138, 0.35);   --kpi-blue-fg: #60a5fa;
 
   /* Trạng thái */
   --sev-critical: #f87171;
@@ -165,16 +165,16 @@
   --sev-info: #38bdf8;
   --status-up: #4ade80;
   --status-down: #f87171;
-  --status-unknown: #94a3b8;
+  --status-unknown: #a3a3a3;
 
   /* Trạng thái xử lý sự cố */
-  --st-open-bg: #331313;  --st-open-fg: #fca5a5;
-  --st-ack-bg: #352508;   --st-ack-fg: #fde68a;
-  --st-closed-bg: #0c2b18; --st-closed-fg: #86efac;
-  --st-firing-bg: #301344; --st-firing-fg: #e9d5ff;
-  --st-test-bg: #102642;   --st-test-fg: #bfdbfe;
+  --st-open-bg: rgba(239, 68, 68, 0.12);    --st-open-fg: #f87171;
+  --st-ack-bg: rgba(245, 158, 11, 0.12);     --st-ack-fg: #fbbf24;
+  --st-closed-bg: rgba(16, 185, 129, 0.12);  --st-closed-fg: #34d399;
+  --st-firing-bg: rgba(192, 132, 252, 0.12); --st-firing-fg: #c084fc;
+  --st-test-bg: rgba(56, 189, 248, 0.12);    --st-test-fg: #38bdf8;
 
-  --chart-grid: rgba(255, 255, 255, 0.08);
+  --chart-grid: rgba(255, 255, 255, 0.06);
   --chart-threshold: #f87171;
 }
 
