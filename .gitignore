@@ -50,3 +50,5 @@ __pycache__/
 portal/frontend/dist/
 portal/frontend/*.tsbuildinfo
 .agents/skills/unslop/
+.lcagent
+CLAUDE.md
