@@ -215,6 +215,7 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 2px;
+  animation: menu-pop-in 120ms var(--ease);
 }
 .app-sidebar.is-collapsed .sidebar-user-dropdown {
   left: 60px; bottom: 0;
@@ -517,6 +518,7 @@ select option:checked {
   flex-direction: column;
   gap: 2px;
   box-sizing: border-box;
+  animation: menu-pop-in 120ms var(--ease);
 }
 .custom-select-item {
   display: flex;
@@ -682,5 +684,40 @@ select option:checked {
   border-radius: 4px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
+
+/* Micro-animations chức năng cho hệ thống */
+@keyframes menu-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.icon-btn.is-spinning svg {
+  animation: spin-refresh 450ms var(--ease);
+}
+@keyframes spin-refresh {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Chuyển đổi màu êm khi đổi Dark/Light mode */
+body, .app-sidebar, .card, .dialog, .custom-select-trigger, .custom-select-menu {
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+/* Tôn trọng cài đặt giảm chuyển động của người dùng (Accessibility) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 
 

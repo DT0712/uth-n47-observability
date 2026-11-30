@@ -37,6 +37,14 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
     return localStorage.getItem("obslab_auto_refresh") || "0";
   });
 
+  const [spinning, setSpinning] = useState(false);
+
+  const triggerRefresh = () => {
+    setSpinning(true);
+    onRefresh();
+    window.setTimeout(() => setSpinning(false), 450);
+  };
+
   useEffect(() => {
     const t = window.setInterval(() => setTick((n) => n + 1), 5000);
     return () => window.clearInterval(t);
@@ -47,7 +55,7 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
     const seconds = Number(autoRefresh);
     if (!seconds || seconds <= 0) return;
     const t = window.setInterval(() => {
-      onRefresh();
+      triggerRefresh();
     }, seconds * 1000);
     return () => window.clearInterval(t);
   }, [autoRefresh, onRefresh]);
@@ -55,7 +63,7 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
   // Phím tắt toàn cục R kích hoạt sự kiện obslab:refresh
   useEffect(() => {
     const handleGlobalRefresh = () => {
-      onRefresh();
+      triggerRefresh();
     };
     window.addEventListener("obslab:refresh", handleGlobalRefresh);
     return () => window.removeEventListener("obslab:refresh", handleGlobalRefresh);
@@ -81,7 +89,7 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
               {fresh.text}
             </span>
           )}
-          <button className="icon-btn" onClick={onRefresh} aria-label="Làm mới (R)" title="Làm mới (phím R)">
+          <button className={`icon-btn ${spinning ? "is-spinning" : ""}`} onClick={triggerRefresh} aria-label="Làm mới (R)" title="Làm mới (phím R)">
             <RefreshCw size={16} strokeWidth={1.5} />
           </button>
           <CustomSelect
