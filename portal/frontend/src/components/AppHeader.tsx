@@ -1,17 +1,18 @@
 // Thanh menu ngang: tên portal, các mục (mục đang chọn là nút viên thuốc), ô người dùng ở góc phải.
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { LayoutDashboard, Server, AlertOctagon, BookOpen, Flame, Sliders, Shield } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { Brand } from "./Logo";
 
 const ITEMS = [
-  { to: "/tong-quan", label: "Tổng quan" },
-  { to: "/may-dich-vu", label: "Máy & dịch vụ" },
-  { to: "/su-co", label: "Sự cố" },
-  { to: "/runbook", label: "Runbook" },
-  { to: "/kich-ban-loi", label: "Kịch bản lỗi" },
-  { to: "/nguong", label: "Ngưỡng" },
-  { to: "/quan-tri", label: "Quản trị", admin: true },
+  { to: "/tong-quan", label: "Tổng quan", icon: LayoutDashboard },
+  { to: "/may-dich-vu", label: "Máy & dịch vụ", icon: Server },
+  { to: "/su-co", label: "Sự cố", icon: AlertOctagon },
+  { to: "/runbook", label: "Runbook", icon: BookOpen },
+  { to: "/kich-ban-loi", label: "Kịch bản lỗi", icon: Flame },
+  { to: "/nguong", label: "Ngưỡng", icon: Sliders },
+  { to: "/quan-tri", label: "Quản trị", icon: Shield, admin: true },
 ];
 
 export function AppHeader() {
@@ -23,11 +24,15 @@ export function AppHeader() {
     <header className="app-header">
       <NavLink to="/tong-quan" className="brand-link" aria-label="Obslab Portal, về Tổng quan"><Brand /></NavLink>
       <nav className="nav" aria-label="Menu chính">
-        {ITEMS.filter((i) => !i.admin || user?.role === "admin").map((i) => (
-          <NavLink key={i.to} to={i.to} className={({ isActive }) => (isActive ? "active" : undefined)}>
-            {i.label}
-          </NavLink>
-        ))}
+        {ITEMS.filter((i) => !i.admin || user?.role === "admin").map((i) => {
+          const Icon = i.icon;
+          return (
+            <NavLink key={i.to} to={i.to} className={({ isActive }) => (isActive ? "active" : undefined)}>
+              <Icon size={15} strokeWidth={1.5} className="nav-icon" />
+              <span>{i.label}</span>
+            </NavLink>
+          );
+        })}
       </nav>
       <div className="user-menu">
         <button className="avatar" aria-label="Tài khoản" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

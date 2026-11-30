@@ -2,20 +2,20 @@
    Component chỉ dùng biến ở đây, không ghi mã màu trực tiếp.
    Hướng: bảng điều khiển phòng máy — nền xám pha lục lạnh, viền mảnh, một màu nhấn xanh ngọc dùng rất ít. */
 :root {
-  --bg-page: #edf1f0;      /* xám lạnh ngả lục rất nhẹ, không đọc thành màu */
-  --bg-card: #fbfcfc;
+  --bg-page: #f1f4f3;      /* xám sáng nhẹ, tương phản rõ rệt với thẻ trắng */
+  --bg-card: #ffffff;
   --bg-surface: #ffffff;
-  --bg-inset: #f3f6f5;     /* hàng kẻ, đầu bảng, ô lồng bên trong thẻ */
-  --text: #16211f;
-  --text-secondary: #4c5b58;
-  --text-muted: #6d7b78;
-  --line: rgba(20, 40, 37, 0.1);
-  --line-strong: rgba(20, 40, 37, 0.18);
+  --bg-inset: #f4f7f6;     /* hàng kẻ, đầu bảng, ô lồng bên trong thẻ */
+  --text: #0f1716;         /* chữ đậm kỹ thuật, sắc nét trên font Lexend */
+  --text-secondary: #3f4e4b;
+  --text-muted: #647471;
+  --line: rgba(15, 30, 27, 0.09);
+  --line-strong: rgba(15, 30, 27, 0.16);
 
-  /* Màu chủ đạo: xanh ngọc (đồng bộ ảnh nền và trang đăng nhập) */
-  --brand-50: #f0faf8;
-  --brand-100: #d5f2ec;
-  --brand-200: #a7e3d7;
+  /* Màu chủ đạo: xanh ngọc đậm VNPT tech */
+  --brand-50: #f0fdf9;
+  --brand-100: #ccfbf1;
+  --brand-200: #99f6e4;
   --brand-600: #0d9488;
   --brand-700: #0f766e;
   --brand-800: #115e59;
@@ -24,9 +24,9 @@
   /* Nút: chính (xanh ngọc đặc), phụ (viền xám), nguy hiểm (viền + chữ đỏ, nền đỏ nhạt khi rê chuột) */
   --btn-border: var(--line-strong);
   --btn-hover-bg: var(--bg-inset);
-  --danger: #c0392b;
-  --danger-border: #eab3ad;
-  --danger-bg: #fdeeec;
+  --danger: #dc2626;
+  --danger-border: #fca5a5;
+  --danger-bg: #fef2f2;
 
   /* Bảng */
   --table-head-bg: transparent;
@@ -36,38 +36,37 @@
   --table-bg: var(--bg-surface);
 
   /* Chip / badge phụ */
-  --chip-mono-bg: var(--bg-inset);  --chip-mono-fg: #34434f;
-  --chip-off-bg: #eceff2;     --chip-off-fg: #5b6570;
-  --chip-auth-bg: #e3eefb;    --chip-auth-fg: #2457a8;
-  --chip-danger-bg: #fde4e4;  --chip-danger-fg: #b42828;
-  --chip-create-bg: #e2f3e8;  --chip-create-fg: #1f7a44;
-  --chip-update-bg: #fff0d9;  --chip-update-fg: #9a5a0c;
-  --chip-incident-bg: #f1e3fb; --chip-incident-fg: #7a3cb0;
-  --chip-fault-bg: #d5f2ec;   --chip-fault-fg: #115e59;
-  --radius-card: 14px;
-  --radius-control: 9px;
+  --chip-mono-bg: var(--bg-inset);  --chip-mono-fg: #334155;
+  --chip-off-bg: #f1f5f9;     --chip-off-fg: #475569;
+  --chip-auth-bg: #eff6ff;    --chip-auth-fg: #1d4ed8;
+  --chip-danger-bg: #fee2e2;  --chip-danger-fg: #b91c1c;
+  --chip-create-bg: #ecfdf5;  --chip-create-fg: #047857;
+  --chip-update-bg: #fffbeb;  --chip-update-fg: #b45309;
+  --chip-incident-bg: #faf5ff; --chip-incident-fg: #6b21a8;
+  --chip-fault-bg: #ccfbf1;   --chip-fault-fg: #0f766e;
+  --radius-card: 12px;
+  --radius-control: 8px;
   --radius-pill: 999px;
 
-  /* Ô KPI: nền trung tính, icon màu theo nghĩa (chỉ dùng khi số liệu cần cảnh báo) */
+  /* Ô KPI: thẻ bento gọn, tương phản sắc */
   --kpi-surface: var(--bg-card);
   --kpi-icon: var(--text-muted);
-  /* Màu nhận diện đối tượng: chỉ còn dùng cho chấm nhỏ và chip trạng thái */
-  --kpi-peach-fg: #d9692f;
-  --kpi-lavender-fg: #7356d6;
-  --kpi-blue-bg: #e3eefb;   --kpi-blue-fg: #2d6cd2;
+  --kpi-peach-fg: #ea580c;
+  --kpi-lavender-fg: #7c3aed;
+  --kpi-blue-bg: #eff6ff;   --kpi-blue-fg: #2563eb;
 
   /* Trạng thái và mức độ */
-  --sev-critical: #d93636;
-  --sev-warning: #e07b1f;
-  --sev-info: #12a39a;
-  --status-up: #2e9e52;
-  --status-down: #d93636;
-  --status-unknown: #9aa3ae;
+  --sev-critical: #dc2626;
+  --sev-warning: #d97706;
+  --sev-info: #0284c7;
+  --status-up: #16a34a;
+  --status-down: #dc2626;
+  --status-unknown: #94a3b8;
 
   /* Trạng thái xử lý sự cố (badge nhỏ nền nhạt) */
-  --st-open-bg: #fde4e4;  --st-open-fg: #b42828;
-  --st-ack-bg: #fff0d9;   --st-ack-fg: #9a5a0c;
-  --st-closed-bg: #e2f3e8; --st-closed-fg: #1f7a44;
+  --st-open-bg: #fee2e2;  --st-open-fg: #991b1b;
+  --st-ack-bg: #fef3c7;   --st-ack-fg: #92400e;
+  --st-closed-bg: #dcfce7; --st-closed-fg: #166534;
   --st-firing-bg: #f1e3fb; --st-firing-fg: #7a3cb0;
   --st-test-bg: #e3edfb;   --st-test-fg: #2457a8;  /* sự cố thử nghiệm (BR-09): trung tính, không phải lỗi */
 
@@ -86,7 +85,7 @@
   --chart-4: #7356d6;
   --chart-threshold: #e59a9a;
 
-  --font: "IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
+  --font: "Lexend", system-ui, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   /* Cỡ chữ theo rem để mọi thành phần co giãn cùng nhịp */
   --fs-small: 0.8125rem;  /* 13px */

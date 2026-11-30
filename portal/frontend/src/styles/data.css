@@ -205,3 +205,85 @@
   border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--bg-surface);
   padding: 6px 10px; font: inherit; font-size: var(--fs-small); color: var(--text); min-height: 32px;
 }
+
+/* ---- Sơ đồ Topology (Overview: Hàng ngang 3 khối liền mạch) ---- */
+.topology-row {
+  display: flex; align-items: stretch; justify-content: space-between; gap: 12px;
+}
+.topology-col {
+  flex: 1; min-width: 0; display: flex;
+}
+.topology-box {
+  flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+  padding: 12px 14px; background: var(--bg-surface); border: 1px solid var(--line);
+  border-radius: var(--radius-card); text-align: left; cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease); font: inherit; color: inherit;
+}
+.topology-box:hover {
+  border-color: var(--line-strong);
+}
+.topology-box.is-selected {
+  outline: 2px solid var(--brand-600); border-color: var(--brand-600);
+}
+.topology-box-top {
+  display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px;
+}
+.topology-box-icon {
+  display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border-radius: var(--radius-control); background: var(--bg-inset); border: 2px solid; flex: none;
+}
+.topology-box-info {
+  display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px;
+}
+.topology-box-title {
+  display: flex; align-items: center; gap: 6px;
+}
+.topology-box-name {
+  font-weight: 600; font-size: var(--fs-body); color: var(--text);
+}
+.topology-box-tag {
+  font-size: 0.6875rem; color: var(--text-muted); font-family: monospace;
+}
+.topology-box-desc {
+  font-size: var(--fs-small); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.topology-status-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px;
+  border-radius: 999px; font-size: 0.6875rem; font-weight: 500; flex: none;
+}
+.topology-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+}
+.topology-box-stats {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.topology-stat {
+  display: flex; flex-direction: column; gap: 2px;
+}
+.topology-stat-lbl {
+  font-size: 0.6875rem; color: var(--text-muted);
+}
+.topology-stat-val {
+  font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.topology-link {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; padding: 0 4px; flex: none; min-width: 70px;
+}
+.topology-link-line {
+  width: 100%; height: 1px; background: var(--line-strong);
+}
+.topology-link-line.dashed {
+  background: none; border-top: 1px dashed var(--line-strong);
+}
+.topology-link-badge {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 0.6875rem;
+  font-family: monospace; color: var(--text-muted); white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .topology-row { flex-direction: column; gap: 10px; }
+  .topology-link { display: none; }
+}
+
+

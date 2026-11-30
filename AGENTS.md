@@ -8,8 +8,7 @@
 - **Không ghi mã màu trực tiếp** vào component hay CSS ngoài `tokens.css`; dùng CSS variable `--var-name`.
 - **Không dùng focus glow** (`box-shadow: 0 0 0 Npx color`); thay bằng hairline 2px: `outline: 2px solid var(--brand-600)` hoặc `border-color: var(--brand-600)` không shadow.
 - **Không gradient màu** trên surface, background, button, text. Gradient chỉ được phép là tone shift neutral nhẹ bên trong cùng một màu trung tính.
-- **Page component lớn** (>150 dòng) phải tách sub-component ra folder `pages/<page-name>/`.
-  Ví dụ: `OverviewPage.tsx` chỉ orchestration; sub-component ở `pages/overview/`.
+- **Page component**: được phép dài hơn 300 dòng code nếu trang có cấu trúc liền mạch, không nhất thiết phải tách nhỏ thành quá nhiều file gây phân mảnh trừ khi logic thực sự phức tạp.
 - **Spacing**: tuân thủ 4px grid. Tránh giá trị lẻ như `mt-[13px]`; dùng bội số 4.
 - **Icons**: lucide, 16–18px, strokeWidth 1.5, màu theo text role (secondary/muted).
 
