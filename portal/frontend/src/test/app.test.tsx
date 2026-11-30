@@ -139,7 +139,7 @@ describe("tổng quan", () => {
     openAt("/tong-quan");
     expect(await screen.findByLabelText("Máy đang giám sát: 2")).toBeInTheDocument();
     expect(screen.getByLabelText("Máy DOWN: 1")).toBeInTheDocument();
-    expect(screen.getByLabelText("Sự cố đang mở: 1")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sự cố chưa đóng: 1")).toBeInTheDocument();
     expect(screen.getByLabelText("Kịch bản lỗi đang chạy: 0")).toBeInTheDocument();  // số 0, không phải chữ
     expect(screen.getByText("1/2 dịch vụ đang chạy")).toBeInTheDocument();
     expect(screen.getByLabelText(/Thời gian phát hiện TB: 47,9 s/)).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe("tổng quan", () => {
     mockFetch({ ...overviewRoutes(), "/api/overview": data });
     sessionStorage.setItem("obslab.token", "tok");
     openAt("/tong-quan");
-    expect(await screen.findByLabelText("Sự cố đang mở: 4 (1 thử nghiệm)")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Sự cố chưa đóng: 4 (1 thử nghiệm)")).toBeInTheDocument();
     const incidents = screen.getByRole("region", { name: "Sự cố hiện tại" });
     const row = within(incidents).getByText("HostHighCpu").closest("tr")!;
     expect(within(row).getByText("thử nghiệm")).toHaveClass("badge-sm", "st-test");
@@ -178,7 +178,7 @@ describe("tổng quan", () => {
     const servers = screen.getByRole("region", { name: "Tình trạng máy chủ" });
     expect(within(servers).getAllByText("Không rõ")).toHaveLength(2);
     expect(within(servers).queryByText("DOWN")).toBeNull();
-    expect(screen.getByLabelText("Sự cố đang mở: 1")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sự cố chưa đóng: 1")).toBeInTheDocument();
     expect(screen.getByText("Chưa có dữ liệu")).toBeInTheDocument();  // thẻ Dịch vụ, không phải "0/2"
     expect(screen.queryByText(/dịch vụ đang chạy/)).toBeNull();
   });
@@ -191,7 +191,7 @@ describe("tổng quan", () => {
     const call = calls.find((c) => c.url.pathname === "/api/incidents")!;
     expect(Object.fromEntries(call.url.searchParams)).toEqual({ status: "open,acknowledged", host: "web", service: "nginx",
                                                                 page_size: "200" });
-    expect(screen.getByText("Tất cả sự cố đang mở")).toBeInTheDocument();
+    expect(screen.getByText("Chưa đóng, tính cả sự cố thử nghiệm")).toBeInTheDocument();
   });
 
   it("chip lọc và khoảng thời gian nằm trên URL và được gửi lên API", async () => {

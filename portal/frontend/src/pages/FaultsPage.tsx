@@ -341,12 +341,12 @@ export function FaultRunPage() {
           <div className="col">
             <section className="card" aria-label="Kết quả">
               <div className="incident-head"><h1>#{r.id} {caseName(r)}</h1><RunStatus r={r} /></div>
-              <div className="kpi-grid" style={{ marginTop: 14 }}>
-                <div className="kpi peach"><div className="label" style={{ marginTop: 0 }}>Phát hiện (cảnh báo gốc)</div>
+              <div className="kpi-grid" style={{ marginTop: 16 }}>
+                <div className="kpi"><div className="label" style={{ marginTop: 0 }}>Phát hiện (cảnh báo gốc)</div>
                   <div className="value">{r.status === "completed" && r.root_detection_s === null ? "—" : sec(r.root_detection_s)}</div></div>
-                <div className="kpi lavender"><div className="label" style={{ marginTop: 0 }}>Cảnh báo đầu tiên</div>
+                <div className="kpi"><div className="label" style={{ marginTop: 0 }}>Cảnh báo đầu tiên</div>
                   <div className="value">{sec(r.first_detection_s)}</div></div>
-                <div className="kpi mint"><div className="label" style={{ marginTop: 0 }}>Resolved sau khi gỡ</div>
+                <div className="kpi"><div className="label" style={{ marginTop: 0 }}>Resolved sau khi gỡ</div>
                   <div className="value">{sec(r.root_resolved_s)}</div></div>
               </div>
               {!r.valid && <p className="notice warn">Không hợp lệ: {r.invalid_reasons.join("; ")}</p>}

@@ -1,5 +1,5 @@
 // Hình minh họa nửa trái trang đăng nhập (tự vẽ): màn hình theo dõi có biểu đồ nhịp, tủ máy chủ có đèn trạng thái,
-// chuông cảnh báo. Nét trắng mờ trên nền xanh ngọc; đèn đỏ nhấp nháy nhẹ (tắt khi giảm chuyển động).
+// chuông cảnh báo. Nét trắng mờ trên nền xanh ngọc; đèn đứng yên vì đây là hình, không phải dữ liệu sống.
 export function LoginIllustration() {
   return (
     <svg className="login-illus" viewBox="0 0 320 230" role="img" aria-label="Minh họa: màn hình giám sát và tủ máy chủ">
@@ -45,7 +45,7 @@ export function LoginIllustration() {
       {[56, 92, 128, 164].map((y, i) => (
         <g key={y}>
           <rect x="246" y={y} width="50" height="28" rx="5" fill="#ffffff" fillOpacity="0.16" />
-          <circle cx="256" cy={y + 14} r="3.6" className={i === 3 ? "led-alert" : undefined}
+          <circle cx="256" cy={y + 14} r="3.6"
                   fill={["#4ade80", "#4ade80", "#facc15", "#f87171"][i]} />
           <rect x="266" y={y + 9} width="22" height="3" rx="1.5" fill="#ffffff" fillOpacity="0.5" />
           <rect x="266" y={y + 16} width="14" height="3" rx="1.5" fill="#ffffff" fillOpacity="0.3" />

@@ -114,15 +114,14 @@ export function LoginPage() {
             </div>
             <LoginIllustration />
             <div>
-              <p className="login-slogan">GIÁM SÁT · CẢNH BÁO · XỬ LÝ SỰ CỐ</p>
+              <p className="login-slogan">Giám sát · Cảnh báo · Xử lý sự cố</p>
               <p className="login-tagline">Hệ thống giám sát máy chủ và trung tâm dữ liệu – Đề tài&nbsp;N4.7</p>
             </div>
           </section>
 
           <form className="login-form" onSubmit={submit} aria-label="Đăng nhập" noValidate>
-            <LogoMark size={36} />
             <h1>Đăng nhập</h1>
-            <p className="sub">Đăng nhập để làm việc với Obslab Portal</p>
+            <p className="sub">Dùng tài khoản được cấp để vào bảng điều khiển</p>
 
             <div className="field">
               <label htmlFor="username">Tên đăng nhập</label>

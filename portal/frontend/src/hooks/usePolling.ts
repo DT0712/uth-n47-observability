@@ -5,6 +5,8 @@ export interface Polled<T> {
   data: T | null;
   error: Error | null;
   loading: boolean;
+  /** Thời điểm lần lấy dữ liệu thành công gần nhất (ms, giờ trình duyệt). */
+  updatedAt: number | null;
   refresh: () => void;
 }
 
@@ -12,6 +14,7 @@ export function usePolling<T>(fetcher: () => Promise<T>, deps: unknown[], interv
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const fetchRef = useRef(fetcher);
   fetchRef.current = fetcher;
   const seq = useRef(0);
@@ -24,6 +27,7 @@ export function usePolling<T>(fetcher: () => Promise<T>, deps: unknown[], interv
         if (id === seq.current) {
           setData(d);
           setError(null);
+          setUpdatedAt(Date.now());
         }
       })
       .catch((e: Error) => id === seq.current && setError(e))
@@ -38,5 +42,5 @@ export function usePolling<T>(fetcher: () => Promise<T>, deps: unknown[], interv
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, intervalMs, run]);
 
-  return { data, error, loading, refresh: run };
+  return { data, error, loading, updatedAt, refresh: run };
 }

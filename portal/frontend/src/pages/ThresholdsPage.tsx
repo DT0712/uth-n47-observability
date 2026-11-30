@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { SkeletonText } from "../components/Skeleton";
-import { pct } from "../format";
+import { metricValue, pct } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
 
@@ -16,8 +16,8 @@ const LABEL: Record<string, [string, string]> = {
   filesystem_usage_percent: ["Dung lượng đĩa đã dùng", "%"],
   endpoint_probe_duration_seconds: ["Thời gian probe HTTP", "s"],
   service_latency_p95_seconds: ["Độ trễ p95 của demo app", "s"],
-  service_error_ratio: ["Tỉ lệ lỗi 5xx", "tỉ lệ 0–1"],
-  service_min_request_rate_rps: ["Lưu lượng tối thiểu để xét tỉ lệ lỗi", "req/s"],
+  service_error_ratio: ["Tỉ lệ lỗi 5xx", "ratio"],
+  service_min_request_rate_rps: ["Lưu lượng tối thiểu để xét tỉ lệ lỗi", "rps"],
   postgres_connections_usage_percent: ["% kết nối PostgreSQL", "%"],
 };
 
@@ -44,7 +44,7 @@ export function ThresholdsPage() {
                   <tr key={r.name}>
                     <td>{LABEL[r.name]?.[0] ?? r.name}</td>
                     <td><code>{r.name}</code></td>
-                    <td className="num">{r.value ?? "—"} {LABEL[r.name]?.[1] ?? ""}</td>
+                    <td className="num">{r.value == null ? "—" : metricValue(LABEL[r.name]?.[1] ?? "", r.value)}</td>
                     <td><span className={`badge-sm ${r.status === "baselined" ? "st-closed" : "st-acknowledged"}`}>
                       {r.status === "baselined" ? "Đã chốt" : "Tạm thời"}</span></td>
                     <td className="muted">{r.basis || "—"}</td>

@@ -6,7 +6,7 @@
 .svc-list li:last-child { border-bottom: none; }
 .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--gap); }
 .kpi-row { grid-template-columns: repeat(6, 1fr); margin-bottom: var(--gap); }
-.kpi-row .kpi { min-height: 84px; }
+.kpi-row .kpi { min-height: 88px; }
 @media (max-width: 1365px) { .kpi-row { grid-template-columns: repeat(3, 1fr); } }
 code { font-size: 0.7812rem; }
 
@@ -19,7 +19,7 @@ code { font-size: 0.7812rem; }
 .timer { font-variant-numeric: tabular-nums; font-weight: 600; margin-left: auto; }
 .alert-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: var(--fs-small); }
 .alert-list li { padding: 3px 0; }
-.role { display: inline-block; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 0.6875rem; font-weight: 600; }
+.role { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 500; }
 .role-root { background: var(--st-closed-bg); color: var(--st-closed-fg); }
 .role-expected { background: var(--kpi-blue-bg); color: var(--kpi-blue-fg); }
 .role-extra { background: var(--st-ack-bg); color: var(--st-ack-fg); }
@@ -28,5 +28,5 @@ code { font-size: 0.7812rem; }
 /* ---------------------------------------------------------- quản trị */
 .form-dialog .field input, .form-dialog .field select { width: 100%; }
 .form-dialog .field input { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; background: var(--bg-surface); }
-code.detail { display: block; max-width: 420px; white-space: normal; word-break: break-word; font-size: 0.7188rem; background: none; }
+code.detail { display: block; max-width: 420px; white-space: normal; word-break: break-word; font-size: 0.75rem; background: none; }
 .page form .field input[type="password"] { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; }

@@ -1,6 +1,20 @@
 /* Trang tổng quan: dải KPI, lưới biểu đồ chính + cột phải, tab chỉ số, danh sách độ trễ và cảnh báo. */
 
-.overview-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: var(--gap); }
+/* Dải KPI là một khối đọc số duy nhất: một khung, các ô ngăn bằng đường kẻ mảnh,
+   để mắt đọc số chứ không đọc sáu cái hộp. */
+.overview-kpis {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius-card);
+  margin-bottom: var(--gap); overflow: hidden;
+}
+.overview-kpis .kpi {
+  border: 0; border-left: 1px solid var(--line); border-radius: 0; background: transparent;
+  min-height: 88px; padding: 16px;
+}
+.overview-kpis .kpi:first-child { border-left: 0; }
+.overview-kpis .kpi:hover { background: var(--bg-inset); border-left-color: var(--line); }
+/* Ô nằm trong khung có overflow: hidden nên quầng focus vẽ vào trong. */
+.overview-kpis .kpi:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--brand-600); }
 .overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: var(--gap); align-items: start; }
 .overview-main { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .overview-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--gap); align-items: stretch; }
@@ -8,17 +22,25 @@
 
 /* Tab chọn chỉ số: một dải segmented nhỏ nằm cạnh tiêu đề thẻ, không phải tab cấp trang */
 .chart-tabs {
-  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px;
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px;
   background: var(--bg-inset); border: 1px solid var(--line); border-radius: var(--radius-control);
 }
 .chart-tabs button {
   border: 0; background: transparent; color: var(--text-secondary);
   font-size: var(--fs-small); font-weight: 500; padding: 5px 10px; border-radius: 6px; line-height: 1.2;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .chart-tabs button:hover { color: var(--text); }
-.chart-tabs button.active { background: var(--bg-surface); color: var(--brand-900); box-shadow: 0 0 0 1px var(--line); }
+/* Mục đang chọn là mặt phẳng nhấc lên khỏi rãnh, không phải một viên màu nhấn. */
+.chart-tabs button.active {
+  background: var(--bg-surface); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px rgba(20, 40, 37, 0.08);
+}
 
 .chart-tall { height: 320px; }
+/* Chú thích dưới biểu đồ: nói rõ ngưỡng khi đường ngưỡng không được vẽ. */
+.chart-holder { position: relative; }
+.chart-note { margin: 8px 0 0; font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* Hàng có hai dòng: tên chính + meta mờ (máy, thời điểm, đĩa, uptime) */
 .row-title { font-size: var(--fs-small); font-weight: 500; color: var(--text); }
@@ -27,15 +49,10 @@
   font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* Dịch vụ: ô chữ cái trung tính, trạng thái do chấm màu lo */
-.svc-icon {
-  width: 34px; height: 34px; border-radius: 8px;
-  background: var(--bg-inset); border: 1px solid var(--line);
-  color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600;
-}
+/* Dịch vụ: ô chữ cái trung tính (dùng .svc-icon chung), trạng thái do chấm màu lo */
 
 /* Độ trễ hiện tại: số bên phải, thanh mảnh so với ngưỡng */
-.latency-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.latency-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .latency-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .latency-name { font-size: var(--fs-small); color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .latency-value { font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -43,6 +60,9 @@
 .latency-bar span { display: block; height: 100%; border-radius: 2px; background: var(--status-up); }
 .latency-bar span.warn { background: var(--sev-warning); }
 .latency-bar span.bad { background: var(--sev-critical); }
+/* Chưa đo được: chỉ còn rãnh nét đứt, không vẽ thanh 0 % gây hiểu nhầm. */
+.latency-bar.unknown { background: transparent; border: 1px dashed var(--line-strong); }
+.latency-bar.unknown span { display: none; }
 .latency-threshold { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* Donut gọn hơn trong cột phải */
@@ -57,6 +77,8 @@
 
 @media (max-width: 1279px) {
   .overview-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .overview-kpis .kpi:nth-child(4) { border-left: 0; }
+  .overview-kpis .kpi:nth-child(n + 4) { border-top: 1px solid var(--line); }
 }
 @media (max-width: 1199px) {
   .overview-grid { grid-template-columns: 1fr; }
@@ -64,6 +86,9 @@
 }
 @media (max-width: 899px) {
   .overview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-kpis .kpi:nth-child(4) { border-left: 1px solid var(--line); }
+  .overview-kpis .kpi:nth-child(odd) { border-left: 0; }
+  .overview-kpis .kpi:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .overview-split, .overview-rail { grid-template-columns: 1fr; }
   .chart-tabs button { padding: 4px 8px; }
 }
@@ -71,11 +96,3 @@
   .hide-sm { display: none; }
 }
 
-/* Trình chiếu: chữ to nên dùng 3 ô KPI một hàng, biểu đồ chính chiếm hết chiều ngang, cột phải xuống dưới 2 cột */
-@media (max-width: 1599px) {
-  html[data-present] .overview-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  html[data-present] .overview-grid { grid-template-columns: 1fr; }
-  html[data-present] .overview-rail { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
-  html[data-present] .overview-split { grid-template-columns: 1fr 1fr; }
-  html[data-present] .chart-tall { height: 360px; }
-}

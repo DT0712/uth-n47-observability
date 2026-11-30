@@ -1,7 +1,6 @@
 // Thẻ biểu đồ dùng trên trang tổng quan: đường mảnh, đồng hồ bán nguyệt, donut.
 import { useMemo } from "react";
-import { chartFont, usePresent } from "../display";
-import { seconds } from "../format";
+import { metricAxis, metricValue } from "../format";
 import type { MetricSeries } from "../types";
 import { EChart, token, type EChartsOption } from "./EChart";
 
@@ -17,7 +16,7 @@ const KNOWN: Record<string, [string, string]> = {
 export function seriesColor(label: string, index: number): string {
   if (KNOWN[label]) return token(...KNOWN[label]);
   if (label.startsWith("http") || label.includes(":")) return token("--series-probe", "#d6336c");
-  const [name, fallback] = [FALLBACK[index % FALLBACK.length], ["#2d6cd2", "#7356d6", "#12a39a", "#e07b1f"][index % 4]];
+  const [name, fallback] = [FALLBACK[index % FALLBACK.length], ["#12a39a", "#2d6cd2", "#e07b1f", "#7356d6"][index % 4]];
   return token(name, fallback);
 }
 
@@ -29,17 +28,11 @@ function seriesName(s: MetricSeries): string {
 }
 
 function fmtValue(unit: string, v: number | null | undefined): string {
-  if (v === null || v === undefined || Number.isNaN(v)) return "—";
-  if (unit === "%") return `${v.toFixed(1)}%`;
-  if (unit === "s") return seconds(v);
-  if (unit === "rps") return `${v.toFixed(2)} req/s`;
-  return v.toFixed(2);
+  return metricValue(unit, v);
 }
 
 function axisValue(unit: string, v: number): string {
-  if (unit === "%") return `${v}%`;
-  if (unit === "s") return v < 1 ? `${Math.round(v * 1000)} ms` : `${v} s`;
-  return String(v);
+  return metricAxis(unit, v);
 }
 
 /**
@@ -50,67 +43,79 @@ function axisValue(unit: string, v: number): string {
 export function LineChartCard({ series, unit, label, tall = false }: {
   series: MetricSeries[]; unit: string; label: string; tall?: boolean;
 }) {
-  const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
+  const threshold = series.find((s) => s.threshold !== null)?.threshold ?? null;
+  const maxValue = Math.max(0, ...series.flatMap((s) => s.points.map(([, v]) => v ?? 0)));
+  // Chỉ vẽ đường ngưỡng khi nó nằm gần vùng dữ liệu, để không ép trục Y lên tận ngưỡng (vd 85 % khi CPU chỉ 3 %)
+  const showThreshold = threshold !== null && maxValue >= threshold * 0.5;
   const option = useMemo<EChartsOption>(() => {
     const muted = token("--text-muted", "#6b7280");
     const grid = token("--chart-grid", "#eef0f3");
-    const threshold = series.find((s) => s.threshold !== null)?.threshold ?? null;
-    const maxValue = Math.max(0, ...series.flatMap((s) => s.points.map(([, v]) => v ?? 0)));
-    // Chỉ vẽ đường ngưỡng khi nó nằm gần vùng dữ liệu, để không ép trục Y lên tận ngưỡng (vd 85 % khi CPU chỉ 3 %)
-    const showThreshold = threshold !== null && maxValue >= threshold * 0.5;
     const multi = series.length > 1;
     return {
       animation: false,
-      grid: { left: 8, right: 12, top: multi ? 34 : 6, bottom: 8, containLabel: true },
+      grid: { left: 8, right: multi ? 12 : 52, top: multi ? 34 : 6, bottom: 8, containLabel: true },
       legend: multi ? {
         top: 0, right: 0, icon: "roundRect", itemWidth: 12, itemHeight: 3, itemGap: 12,
-        textStyle: { color: muted, fontSize: chartFont(11) }, inactiveColor: "#c9ced6",
+        textStyle: { color: muted, fontSize: 11 }, inactiveColor: "#c9ced6",
       } : undefined,
       tooltip: {
         trigger: "axis", axisPointer: { type: "line", lineStyle: { color: "#9aa3ae", width: 1 } },
-        backgroundColor: "rgba(255,255,255,0.96)", borderColor: grid, textStyle: { color: token("--text", "#1f2933"), fontSize: chartFont(12) },
+        backgroundColor: "rgba(255,255,255,0.97)", borderColor: grid, borderWidth: 1,
+        extraCssText: "box-shadow: 0 8px 24px rgba(20,40,37,0.10); border-radius: 8px;",
+        textStyle: { color: token("--text", "#1f2933"), fontSize: 12 },
         valueFormatter: (v: number) => fmtValue(unit, v),
       },
       xAxis: {
         type: "time", boundaryGap: false, axisLine: { lineStyle: { color: grid } }, axisTick: { show: false },
-        axisLabel: { color: muted, fontSize: chartFont(11), hideOverlap: true }, splitLine: { show: false },
+        axisLabel: { color: muted, fontSize: 11, hideOverlap: true }, splitLine: { show: false },
       },
       yAxis: {
         type: "value", min: 0, splitNumber: 4, scale: false,
-        axisLabel: { color: muted, fontSize: chartFont(11), formatter: (v: number) => axisValue(unit, v) },
+        axisLabel: { color: muted, fontSize: 11, formatter: (v: number) => axisValue(unit, v) },
         splitLine: { lineStyle: { color: grid, width: 1 } },
       },
       series: series.map((s, i) => ({
         name: seriesName(s), type: "line", showSymbol: false, symbol: "circle", symbolSize: 5,
         smooth: 0.3, sampling: "lttb", connectNulls: false,
-        color: seriesColor(s.label, i), lineStyle: { width: present ? 2.5 : 1.5 },
-        emphasis: { focus: "series", lineStyle: { width: present ? 3 : 2 } },
+        color: seriesColor(s.label, i), lineStyle: { width: multi ? 1.5 : 2 },
+        emphasis: { focus: "series", lineStyle: { width: 2.5 } },
+        // Một đường: ghi giá trị mới nhất ở cuối nét, như kim chỉ số trên mặt đồng hồ.
+        endLabel: !multi ? {
+          show: true, distance: 6, fontSize: 11, fontWeight: 500,
+          color: seriesColor(s.label, i), formatter: (p: { value: [number, number] }) => fmtValue(unit, p.value[1]),
+        } : undefined,
         data: s.points.map(([t, v]) => [t * 1000, v]),
         markLine: i === 0 && showThreshold ? {
-          silent: true, symbol: "none", label: { show: true, position: "insideEndTop", color: muted, fontSize: chartFont(10),
+          silent: true, symbol: "none", label: { show: true, position: "insideEndTop", color: muted, fontSize: 10,
                                                    formatter: `ngưỡng ${fmtValue(unit, threshold)}` },
-          lineStyle: { type: "dashed", color: token("--chart-threshold", "#e59a9a"), width: present ? 1.5 : 1 }, data: [{ yAxis: threshold }],
+          lineStyle: { type: "dashed", color: token("--chart-threshold", "#d8a3a3"), width: 1 }, data: [{ yAxis: threshold }],
         } : undefined,
       })),
     };
-  }, [series, unit, present]);
-  return <EChart className={tall ? "chart chart-tall" : "chart"} option={option} label={label} />;
+  }, [series, unit, showThreshold, threshold]);
+  return (
+    <div className="chart-holder">
+      <EChart className={tall ? "chart chart-tall" : "chart"} option={option} label={label} />
+      {series.length === 1 && threshold !== null && !showThreshold && (
+        <p className="chart-note">Ngưỡng {fmtValue(unit, threshold)} nằm ngoài khung để giữ tỉ lệ dữ liệu</p>
+      )}
+    </div>
+  );
 }
 
 export function DonutCard({ data, total }: { data: { name: string; value: number; color: string }[]; total: number }) {
-  const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
   const option = useMemo<EChartsOption>(() => ({
     animation: false,
     tooltip: { trigger: "item" },
     series: [{
       type: "pie", radius: ["62%", "86%"], avoidLabelOverlap: false, label: {
         show: true, position: "center", formatter: () => `{n|${total}}\n{l|sự cố}`,
-        rich: { n: { fontSize: chartFont(24), fontWeight: 700, color: token("--text", "#1f2933") }, l: { fontSize: chartFont(11), color: token("--text-muted", "#6b7280") } },
+        rich: { n: { fontSize: 26, fontWeight: 500, color: token("--text", "#1f2933") }, l: { fontSize: 11, color: token("--text-muted", "#6b7280") } },
       },
       labelLine: { show: false },
       data: total ? data.map((d) => ({ name: d.name, value: d.value, itemStyle: { color: d.color } }))
         : [{ name: "Không có", value: 1, itemStyle: { color: token("--line", "#e4e7eb") } }],
     }],
-  }), [data, total, present]);
+  }), [data, total]);
   return <EChart className="donut" option={option} label={`Sự cố theo mức độ: tổng ${total}`} />;
 }

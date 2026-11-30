@@ -1,8 +1,9 @@
-// Điểm khởi động: nạp font Inter (đóng gói kèm, không cần Internet), bộ màu, rồi gắn ứng dụng vào index.html.
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/inter/700.css";
+// Điểm khởi động: nạp font IBM Plex Sans/Mono (đóng gói kèm, không cần Internet), bộ màu, rồi gắn ứng dụng vào index.html.
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/incidents.css";

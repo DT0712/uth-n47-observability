@@ -1,8 +1,36 @@
 // Định dạng số và thời gian hiển thị (tiếng Việt, giờ theo trình duyệt).
+// Mọi con số trên giao diện đi qua đây để bảng và biểu đồ không lệch nhau (3,5 % chứ không phải 3.5%).
 const nf1 = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
-export const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${nf1.format(v)} %`);
+export const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${nf1.format(v)} %`);
 export const num1 = (v: number | null | undefined) => (v === null || v === undefined ? "—" : nf1.format(v));
+
+/** Giá trị một điểm dữ liệu theo đơn vị của chỉ số (tooltip, nhãn ngưỡng). */
+export function metricValue(unit: string, v: number | null | undefined): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  switch (unit) {
+    case "%": return `${nf1.format(v)} %`;
+    case "ratio": return `${nf1.format(v * 100)} %`;  // backend trả 0–1, người đọc cần %
+    case "s": return seconds(v);
+    case "rps": return `${nf2.format(v)} req/s`;
+    case "B/s": return bytesPerSec(v);
+    case "0/1": return v ? "1 (up)" : "0 (down)";
+    default: return nf2.format(v);
+  }
+}
+
+/** Nhãn trục Y: ngắn hơn tooltip, cùng đơn vị và cùng dấu thập phân. */
+export function metricAxis(unit: string, v: number): string {
+  switch (unit) {
+    case "%": return `${nf1.format(v)} %`;
+    case "ratio": return `${nf1.format(v * 100)} %`;
+    case "s": return v < 1 ? `${Math.round(v * 1000)} ms` : `${nf1.format(v)} s`;
+    case "B/s": return bytesPerSec(v);
+    case "rps": return nf1.format(v);
+    default: return nf1.format(v);
+  }
+}
 
 export function bytesPerSec(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
@@ -23,7 +51,7 @@ export function duration(seconds: number | null | undefined): string {
 
 export function seconds(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
-  return v < 1 ? `${Math.round(v * 1000)} ms` : `${nf1.format(v)} s`;
+  return v < 1 ? `${Math.round(v * 1000)} ms` : `${nf1.format(v)} s`;
 }
 
 export function time(iso: string | null | undefined): string {

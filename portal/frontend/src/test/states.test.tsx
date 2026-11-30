@@ -2,7 +2,6 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../App";
-import { chartFont, setPresent } from "../display";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ToastProvider, useToast } from "../components/Toast";
 import { ADMIN, mockFetch, overviewRoutes } from "./mockApi";
@@ -57,7 +56,7 @@ describe("skeleton khi đang tải (F1)", () => {
     sessionStorage.setItem("obslab.token", "tok");
     window.history.pushState({}, "", "/tong-quan");
     render(<App />);
-    expect(await screen.findByLabelText("Sự cố đang mở: đang tải")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Sự cố chưa đóng: đang tải")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Đang tải biểu đồ CPU" })).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Đang tải máy chủ" })).toBeInTheDocument();
     expect(screen.queryByText("Không có sự cố đang mở.")).not.toBeInTheDocument();
@@ -89,30 +88,5 @@ describe("toast (F2)", () => {
     act(() => screen.getByRole("button", { name: "Đóng thông báo" }).click());
     expect(screen.queryByText("Không lưu được")).not.toBeInTheDocument();
     vi.useRealTimers();
-  });
-});
-
-describe("chế độ Trình chiếu (F4)", () => {
-  it("bật/tắt từ thanh menu, gắn data-present lên <html> và nhớ qua localStorage", async () => {
-    mockFetch(overviewRoutes());
-    sessionStorage.setItem("obslab.token", "tok");
-    window.history.pushState({}, "", "/tong-quan");
-    render(<App />);
-    const btn = await screen.findByRole("button", { name: "Trình chiếu" });
-    expect(btn).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(btn);
-    expect(btn).toHaveAttribute("aria-pressed", "true");
-    expect(document.documentElement.hasAttribute("data-present")).toBe(true);
-    expect(localStorage.getItem("obslab.present")).toBe("1");
-    await userEvent.click(btn);
-    expect(document.documentElement.hasAttribute("data-present")).toBe(false);
-    expect(localStorage.getItem("obslab.present")).toBe("0");
-  });
-
-  it("biểu đồ tăng cỡ chữ khi bật", () => {
-    expect(chartFont(11)).toBe(11);
-    setPresent(true);
-    expect(chartFont(11)).toBeGreaterThan(13);
-    setPresent(false);
   });
 });

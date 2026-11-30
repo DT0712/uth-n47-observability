@@ -189,12 +189,12 @@ export function HostDetailPage() {
       </div>
       {h && (
         <div className="kpi-grid kpi-row" aria-label="Chỉ số hiện tại">
-          <Stat label="Trạng thái" value={now ? (now.up === null ? "Không rõ" : now.up ? "UP" : "DOWN") : "—"} tone="blue" />
-          <Stat label="CPU" value={pct(now?.cpu_percent)} tone="peach" />
-          <Stat label="RAM" value={pct(now?.memory_percent)} tone="lavender" />
-          <Stat label="Đĩa /" value={pct(now?.disk_percent)} tone="pink" />
-          <Stat label="Mạng nhận / gửi" value={`${bytesPerSec(now?.network_rx_bps)} / ${bytesPerSec(now?.network_tx_bps)}`} tone="mint" />
-          <Stat label="Uptime" value={duration(now?.uptime_s)} tone="blue" />
+          <Stat label="Trạng thái" value={now ? (now.up === null ? "Không rõ" : now.up ? "UP" : "DOWN") : "—"} />
+          <Stat label="CPU" value={pct(now?.cpu_percent)} />
+          <Stat label="RAM" value={pct(now?.memory_percent)} />
+          <Stat label="Đĩa /" value={pct(now?.disk_percent)} />
+          <Stat label="Mạng nhận / gửi" value={`${bytesPerSec(now?.network_rx_bps)} / ${bytesPerSec(now?.network_tx_bps)}`} />
+          <Stat label="Uptime" value={duration(now?.uptime_s)} />
         </div>
       )}
       <div className="grid-2">
@@ -225,9 +225,9 @@ export function HostDetailPage() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone: string }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className={`kpi ${tone}`} aria-label={`${label}: ${value}`}>
+    <div className="kpi" aria-label={`${label}: ${value}`}>
       <div className="label" style={{ marginTop: 0 }}>{label}</div>
       <div className="value text">{value}</div>
     </div>

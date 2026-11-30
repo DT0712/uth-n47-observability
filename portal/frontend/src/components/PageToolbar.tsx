@@ -1,6 +1,8 @@
-// Đầu trang: tên trang + mô tả ngắn bên trái, nút làm mới và khoảng thời gian bên phải; dưới là hàng chip lọc máy/dịch vụ.
-// Bộ lọc nằm trên URL (?host=web&range=1h) để chia sẻ link và giữ khi tải lại trang.
+// Đầu trang: tên trang + mô tả ngắn bên trái, mốc cập nhật + nút làm mới và khoảng thời gian bên phải;
+// dưới là hàng chip lọc máy/dịch vụ. Bộ lọc nằm trên URL (?host=web&range=1h) để chia sẻ link và giữ khi tải lại trang.
 import { RefreshCw, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { dateTime } from "../format";
 import type { OverviewHost } from "../types";
 
 export interface ToolbarProps {
@@ -12,10 +14,29 @@ export interface ToolbarProps {
   host?: string;
   service?: string;
   onFilter: (f: { host?: string; service?: string }) => void;
+  /** Thời điểm dữ liệu được tạo (ISO). Có thì hiện "Cập nhật … trước" và cảnh báo khi cũ. */
+  asOf?: string | null;
 }
 
-export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, service, onFilter }: ToolbarProps) {
+/** Tuổi dữ liệu: dưới 60 s là bình thường, quá 60 s thì coi là cũ (chu kỳ scrape 15 s). */
+function freshness(asOf: string | null | undefined) {
+  if (!asOf) return null;
+  const t = new Date(asOf).getTime();
+  if (Number.isNaN(t)) return null;
+  const age = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (age < 60) return { text: `Cập nhật ${age} giây trước`, stale: false, exact: dateTime(asOf) };
+  if (age < 3600) return { text: `Cập nhật ${Math.floor(age / 60)} phút trước`, stale: true, exact: dateTime(asOf) };
+  return { text: `Cập nhật ${dateTime(asOf)}`, stale: true, exact: dateTime(asOf) };
+}
+
+export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, service, onFilter, asOf }: ToolbarProps) {
   const services = [...new Set(hosts.flatMap((h) => h.services.map((s) => s.name)))].sort();
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setTick((n) => n + 1), 5000);
+    return () => window.clearInterval(t);
+  }, []);
+  const fresh = freshness(asOf);
   return (
     <>
       <header className="page-head">
@@ -24,6 +45,12 @@ export function PageToolbar({ crumbs, range, onRange, onRefresh, hosts, host, se
           {crumbs[1] && <p>{crumbs[1]}</p>}
         </div>
         <div className="page-head-actions">
+          {fresh && (
+            <span className={`freshness ${fresh.stale ? "stale" : ""}`} role="status" title={fresh.exact}>
+              <span className="dot" aria-hidden="true" />
+              {fresh.text}
+            </span>
+          )}
           <button className="icon-btn" onClick={onRefresh} aria-label="Làm mới">
             <RefreshCw size={16} strokeWidth={1.5} />
           </button>

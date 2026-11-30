@@ -1,6 +1,6 @@
 // Quản trị (chỉ admin; UC13, UC14, FR-P07, FR-P16, FR-P17): tab Máy & dịch vụ, Người dùng, Nhật ký thao tác.
 // Tab nằm trên URL (?tab=nguoi-dung). Quy tắc (tự khóa, admin cuối, trùng tên…) do backend kiểm; giao diện hiện nguyên lỗi.
-import { Activity, Boxes, KeyRound, Lock, LockOpen, Pencil, Plus, ScrollText, Server, Settings2, Shield, ShieldCheck,
+import { KeyRound, Lock, LockOpen, Pencil, Plus, ScrollText, Server, Settings2, Shield, ShieldCheck,
          Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -69,12 +69,12 @@ function AdminStats({ hosts, users, actions24h }: {
   const active = users ? users.items.filter((u) => u.is_active).length : null;
   return (
     <div className="kpi-grid kpi-row four">
-      <KpiTile icon={Server} tone="blue" label="Máy" value={hosts?.length ?? "—"} loading={!hosts}
+      <KpiTile label="Máy" value={hosts?.length ?? "—"} loading={!hosts}
                note={hosts ? `${hosts.filter((h) => h.enabled).length} đang bật` : undefined} />
-      <KpiTile icon={Boxes} tone="mint" label="Dịch vụ" value={services ?? "—"} loading={!hosts} />
-      <KpiTile icon={Users} tone="lavender" label="Người dùng đang hoạt động" value={active ?? "—"} loading={!users}
+      <KpiTile label="Dịch vụ" value={services ?? "—"} loading={!hosts} />
+      <KpiTile label="Người dùng đang hoạt động" value={active ?? "—"} loading={!users}
                note={users ? `trên ${users.items.length} tài khoản` : undefined} />
-      <KpiTile icon={Activity} tone="peach" label="Thao tác trong 24 giờ" value={actions24h ?? "—"}
+      <KpiTile label="Thao tác trong 24 giờ" value={actions24h ?? "—"}
                loading={actions24h === null} to="/quan-tri?tab=nhat-ky" />
     </div>
   );
