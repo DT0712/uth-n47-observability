@@ -1,69 +1,63 @@
-/* Trang đăng nhập (LoginPage.tsx). Chỉ áp dụng trong .login-page; chữ dùng rem nên chế độ Trình chiếu vẫn to theo. */
+/* Trang đăng nhập (LoginPage.tsx). Chỉ áp dụng trong .login-page; chữ dùng rem nên co giãn theo cài đặt trình duyệt. */
 .login-page {
   min-height: 100vh; display: grid; place-items: center; padding: 32px 20px;
-  /* Lớp trắng mờ rất nhẹ cho thẻ nổi lên, vẫn thấy rõ họa tiết. WebP trước, JPG dự phòng */
-  background-color: #eef6f3;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.28)), url("/login-bg.jpg");
-  background-image: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.28)),
-                    image-set(url("/login-bg.webp") type("image/webp"), url("/login-bg.jpg") type("image/jpeg"));
-  background-size: cover; background-position: center; background-repeat: no-repeat;
+  background: var(--bg-page);
 }
 .login-shell { width: min(940px, 100%); display: flex; flex-direction: column; align-items: center; gap: 14px; }
 
 .login-card {
   width: 100%; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden;
-  background: #ffffff; border-radius: 20px;
-  box-shadow: 0 24px 60px rgba(4, 47, 46, 0.28), 0 4px 14px rgba(4, 47, 46, 0.12);
-  animation: login-in 0.35s ease-out;
+  background: #ffffff; border: 1px solid var(--line); border-radius: 20px;
+  /* shadow: neutral, không glow màu */
+  box-shadow: 0 1px 2px rgba(20, 40, 37, 0.06), 0 10px 28px rgba(20, 40, 37, 0.1);
+  animation: login-in 0.35s var(--ease);
 }
 @keyframes login-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-/* ---- nửa trái */
+/* ---- nửa trái: tối trung tính pha ngọc rất nhẹ, không phải tô màu accent đặc */
 .login-hero {
   display: flex; flex-direction: column; justify-content: space-between; gap: 20px; padding: 32px 34px;
-  color: #fff; background: linear-gradient(155deg, var(--brand-600) 0%, var(--brand-700) 48%, var(--brand-900) 100%);
-  position: relative;
-}
-.login-hero::after { /* chấm lưới mờ như nền ảnh */
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.12;
-  background-image: radial-gradient(#fff 1px, transparent 1.2px); background-size: 18px 18px;
+  color: #e8f0ee; background: var(--bg-page, #16221f);
+  background: #192620;
 }
 .login-hero > * { position: relative; z-index: 1; }
 .login-hero-brand { display: flex; align-items: center; gap: 12px; font-size: 1.375rem; font-weight: 500; letter-spacing: -0.2px; }
-.login-hero-brand b { font-weight: 700; }
-.login-hero-brand .logo-mark rect { fill: #ffffff; }
-.login-hero-brand .logo-mark path { stroke: var(--brand-700); }
+.login-hero-brand b { font-weight: 600; }
+/* Logo trên nền tối: giữ màu ngọc của path, fill rect trắng mờ để nổi */
+.login-hero-brand .logo-mark rect { fill: rgba(255, 255, 255, 0.12); }
+.login-hero-brand .logo-mark path { stroke: #2dd4bf; }
 .login-illus { width: 100%; height: auto; max-height: 250px; }
-.login-slogan { margin: 0 0 6px; font-weight: 700; font-size: 0.9375rem; letter-spacing: 0.12em; }
-.login-tagline { margin: 0; font-size: 0.8125rem; opacity: 0.85; line-height: 1.45; }
-.led-alert { animation: led-blink 1.6s ease-in-out infinite; }
-@keyframes led-blink { 50% { opacity: 0.25; } }
+.login-slogan { margin: 0 0 6px; font-weight: 600; font-size: 0.9375rem; letter-spacing: 0; color: #d4e8e4; }
+.login-tagline { margin: 0; font-size: 0.8125rem; color: rgba(212, 232, 228, 0.7); line-height: 1.45; }
+/* Đèn trạng thái đứng yên: hình minh hoạ, không phải dữ liệu sống. */
 
 /* ---- nửa phải */
-.login-form { padding: 36px 40px 30px; display: flex; flex-direction: column; }
-.login-form h1 { font-size: 1.5rem; margin: 14px 0 4px; letter-spacing: -0.3px; }
-.login-form .sub { color: var(--text-muted); margin: 0 0 22px; font-size: var(--fs-body); }
+.login-form { padding: 36px 40px 32px; display: flex; flex-direction: column; }
+.login-form h1 { font-size: 1.5rem; margin: 14px 0 6px; letter-spacing: -0.2px; font-weight: 500; }
+.login-form .sub { color: var(--text-muted); margin: 0 0 24px; font-size: var(--fs-body); }
 .login-form .field input {
-  border: 1px solid #cfd8dc; border-radius: 10px; padding: 11px 12px; font: inherit; background: #fff; width: 100%;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding: 11px 12px; font: inherit; background: #fff; width: 100%;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
-.login-form .field input:focus { outline: none; border-color: var(--brand-700); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18); }
+/* Focus: hairline màu accent, không glow */
+.login-form .field input:focus { outline: none; border-color: var(--brand-700); box-shadow: none; }
 .password-wrap { position: relative; }
 .password-wrap input { padding-right: 44px !important; }
 .password-toggle {
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; padding: 7px;
   border: none; background: none; color: var(--text-muted); border-radius: 8px;
 }
-.password-toggle:hover { color: var(--text); background: #f1f5f4; }
+.password-toggle:hover { color: var(--text); background: var(--bg-inset); }
 .caps-warning { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: var(--fs-small); color: #9a5a0c; }
 .login-form .remember { margin: 0 0 16px; }
 .login-form .form-error {
-  margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #fdecec; color: #a12a2a; line-height: 1.45;
+  margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--danger-bg); color: var(--danger); line-height: 1.45;
 }
 .btn-login {
   width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  border: none; border-radius: 10px; padding: 12px 16px; font-weight: 600; font-size: 0.9375rem;
-  background: var(--brand-700); color: #fff; transition: background 0.15s, transform 0.05s;
+  border: none; border-radius: var(--radius-control); padding: 12px 16px; font-weight: 500; font-size: 0.9375rem;
+  background: var(--brand-700); color: #fff;
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 .btn-login:hover:not(:disabled) { background: var(--brand-800); }
 .btn-login:active:not(:disabled) { transform: translateY(1px); }
@@ -75,14 +69,13 @@
 /* ---- dưới thẻ */
 .login-footer {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px;
-  padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.82);
-  font-size: var(--fs-small); color: #33413f;
+  padding: 2px 4px; font-size: var(--fs-small); color: var(--text-muted);
 }
 .login-credit { flex-basis: 100%; text-align: center; font-size: 0.75rem; opacity: 0.8; }
-.link-btn { border: none; background: none; padding: 0; color: var(--brand-700); font-weight: 600; text-decoration: underline; }
+.link-btn { border: none; background: none; padding: 0; color: var(--brand-700); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 .login-help {
-  width: min(560px, 100%); background: #fff; border-radius: 12px; padding: 12px 16px;
-  box-shadow: 0 8px 24px rgba(4, 47, 46, 0.15); font-size: var(--fs-small); line-height: 1.5;
+  width: min(560px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+  box-shadow: 0 8px 24px rgba(20, 40, 37, 0.10); font-size: var(--fs-small); line-height: 1.5;
 }
 .login-help p { margin: 4px 0; }
 
@@ -93,6 +86,5 @@
   .login-form { padding: 30px 26px 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .login-card, .led-alert, .spin { animation: none; }
+  .login-card, .spin { animation: none; }
 }
-html[data-present] .login-form .field input { border-color: #9aa8ad; }

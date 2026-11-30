@@ -1,0 +1,207 @@
+/* Thành phần dữ liệu: thẻ, KPI, badge, bảng, biểu đồ, dịch vụ, trạng thái rỗng.
+   Màu lấy từ tokens.css — không ghi mã màu trực tiếp. */
+
+/* ---- thẻ (card) ---- */
+.card {
+  background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius-card);
+  padding: 20px; min-width: 0;
+}
+.card h2 { font-size: var(--fs-card-title); font-weight: 600; margin: 0 0 4px; letter-spacing: 0; }
+.card .sub { color: var(--text-muted); font-size: var(--fs-small); margin: 0 0 16px; max-width: 68ch; }
+
+/* ---- KPI ---- */
+.kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.kpi {
+  border-radius: var(--radius-card); padding: 16px; min-height: 92px;
+  background: var(--kpi-surface); border: 1px solid var(--line);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  text-decoration: none; color: var(--text);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.kpi:hover { border-color: var(--line-strong); }
+.kpi .label { font-size: var(--fs-small); color: var(--text-muted); margin: 0; }
+.kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kpi-top svg { flex: none; }
+.kpi .value { font-size: var(--fs-kpi); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
+.kpi .value.text { font-size: var(--fs-title); letter-spacing: 0; }
+.kpi .value .note { display: block; font-size: var(--fs-small); font-weight: 400; color: var(--text-muted); line-height: 1.35; letter-spacing: 0; }
+.kpi svg { color: var(--kpi-icon); }
+.kpi.danger svg { color: var(--sev-critical); }
+.kpi.warning svg { color: var(--sev-warning); }
+.kpi.accent svg { color: var(--brand-700); }
+
+/* ---- badge, trạng thái ---- */
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 6px; border: 1px solid transparent;
+  font-size: 0.75rem; font-weight: 500; white-space: nowrap;
+}
+.badge.critical { background: var(--st-open-bg); color: var(--st-open-fg); border-color: #f3c9c9; }
+.badge.warning  { background: var(--st-ack-bg);  color: var(--st-ack-fg);  border-color: #f0dcb6; }
+.badge.info     { background: #e2f6f3; color: #0d6b63; border-color: #c6ebe5; }
+.badge.up       { background: var(--st-closed-bg); color: var(--st-closed-fg); border-color: #c9e8d4; }
+.badge.down     { background: var(--st-open-bg);   color: var(--st-open-fg);   border-color: #f3c9c9; }
+.badge.unknown  { background: var(--bg-inset); color: var(--text-muted); border-color: var(--line); }
+.status-badges  { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.badge-sm { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 0.6875rem; font-weight: 500; white-space: nowrap; }
+.badge-sm.st-open         { background: var(--st-open-bg);    color: var(--st-open-fg); }
+.badge-sm.st-acknowledged { background: var(--st-ack-bg);     color: var(--st-ack-fg); }
+.badge-sm.st-closed       { background: var(--st-closed-bg);  color: var(--st-closed-fg); }
+.badge-sm.st-firing       { background: var(--st-firing-bg);  color: var(--st-firing-fg); }
+.badge-sm.st-test         { background: var(--st-test-bg);    color: var(--st-test-fg); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.dot.up      { background: var(--status-up); }
+.dot.down    { background: var(--status-down); }
+.dot.unknown { background: var(--status-unknown); }
+
+/* ---- bảng ---- */
+.table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.table th { text-align: left; color: var(--text-muted); font-weight: 500; padding: 8px 10px; font-size: 0.75rem; letter-spacing: 0.01em; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.table td.num, .table td.nowrap { white-space: nowrap; }
+.table th.num { text-align: right; }
+.table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table tr:last-child td { border-bottom: none; }
+.table tr.link { cursor: pointer; }
+.table tr.link:hover td { background: var(--bg-inset); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Số chạm ngưỡng: màu để báo trạng thái, không tô nền */
+.table td.num.near { color: var(--sev-warning); }
+.table td.num.over { color: var(--sev-critical); font-weight: 600; }
+.time { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+
+/* ---- dịch vụ ---- */
+.svc-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.svc-row:last-child { border-bottom: none; }
+.svc-icon {
+  width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--bg-inset); border: 1px solid var(--line); color: var(--text-secondary);
+  font-size: var(--fs-small); font-weight: 600; flex: none;
+}
+.svc-row .name { font-weight: 500; }
+.svc-row .meta { color: var(--text-muted); font-size: var(--fs-small); }
+.svc-row .uptime { margin-left: auto; text-align: right; }
+.svc-row .uptime b { display: block; }
+
+/* ---- biểu đồ ---- */
+.chart { width: 100%; height: 200px; }
+.donut-wrap { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; }
+.donut { height: 150px; }
+.legend-list { list-style: none; margin: 0; padding: 0; font-size: var(--fs-small); }
+.legend-list li { display: flex; align-items: center; gap: 6px; padding: 5px 0; min-width: 0; }
+.legend-list li > span:not(.count):not(.badge) { overflow: hidden; text-overflow: ellipsis; }
+.legend-list .count { margin-left: auto; font-weight: 600; }
+
+/* Panel Grafana nhúng */
+.grafana-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; }
+.grafana-panels iframe { width: 100%; height: 240px; border: 0; border-radius: 8px; background: var(--bg-page); }
+
+/* ---- trạng thái rỗng / lỗi ---- */
+.empty, .error-box {
+  color: var(--text-muted); font-size: var(--fs-small); padding: 20px 12px; text-align: center;
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--bg-inset);
+}
+.error-box { color: var(--danger); border-color: var(--danger-border); background: var(--danger-bg); }
+.muted { color: var(--text-muted); }
+.hint { font-size: var(--fs-small); }
+.big-number { font-size: 1.25rem; }
+
+/* ---- dải hero trang (Quản trị) ---- */
+.page-hero {
+  display: flex; align-items: center; gap: 16px; padding: 16px 20px; margin-bottom: var(--gap);
+  border-radius: var(--radius-card); border: 1px solid var(--line);
+  background: var(--bg-card);
+}
+.page-hero-icon {
+  width: 40px; height: 40px; border-radius: var(--radius-control); display: grid; place-items: center; flex: none;
+  background: var(--brand-50); color: var(--brand-800); border: 1px solid var(--brand-100);
+}
+.page-hero h1 { margin: 0; font-size: var(--fs-page-title); font-weight: 600; letter-spacing: -0.2px; }
+.page-hero p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--fs-small); }
+.page-hero .crumb { font-size: var(--fs-small); color: var(--text-muted); font-weight: 500; }
+
+/* ---- tab ---- */
+.tabs { display: flex; gap: 4px; margin-bottom: var(--gap); flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 0; }
+.tabs button {
+  display: inline-flex; align-items: center; gap: 8px; border: 1px solid transparent; background: transparent;
+  color: var(--text-secondary); padding: 8px 12px; border-radius: var(--radius-control) var(--radius-control) 0 0; font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.tabs button:hover { background: var(--bg-inset); color: var(--text); }
+.tabs button.active {
+  background: var(--bg-surface); color: var(--brand-700); border-color: var(--line);
+  border-bottom-color: var(--bg-surface); margin-bottom: -1px; box-shadow: inset 0 -2px 0 var(--brand-600);
+}
+
+/* ---- bảng pro (Quản trị) ---- */
+.table-pro-wrap { background: var(--table-bg); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
+.table-pro { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.table-pro th {
+  background: var(--bg-inset); color: var(--table-head-fg); font-weight: 500; text-align: left;
+  padding: 10px 14px; white-space: nowrap; border-bottom: 1px solid var(--line); font-size: 0.75rem;
+}
+.table-pro td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table-pro tbody tr:nth-child(even) td { background: var(--table-row-alt); }
+.table-pro tbody tr:hover td { background: var(--table-row-hover); }
+.table-pro tbody tr:last-child td { border-bottom: none; }
+.table-pro th.center, .table-pro td.center { text-align: center; }
+.table-pro .row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
+.table-pro .desc { color: var(--text-muted); font-size: 0.75rem; margin-top: 2px; max-width: 240px; }
+.who { display: flex; align-items: center; gap: 10px; }
+.avatar-dot {
+  width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  color: #fff; font-weight: 600; font-size: 0.8125rem; background: var(--chart-2);
+}
+.avatar-dot.monitor { background: var(--series-monitor); }
+.avatar-dot.web     { background: var(--series-web); }
+.avatar-dot.db      { background: var(--series-db); }
+.avatar-dot.user    { background: var(--brand-100); color: var(--brand-900); }
+
+.chip-mono {
+  display: inline-block; font-family: var(--font-mono); font-size: 0.75rem;
+  background: var(--chip-mono-bg); color: var(--chip-mono-fg); padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+}
+/* Chip trong table-pro */
+.table-pro .chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px;
+  border: 0; font-size: 0.75rem; font-weight: 500; white-space: nowrap;
+}
+/* Loại đối tượng: chip trung tính, màu chỉ ở chấm nhỏ */
+.table-pro .chip.kind-database, .table-pro .chip.kind-app,
+.table-pro .chip.kind-web,      .table-pro .chip.kind-other {
+  background: var(--bg-inset); color: var(--text-secondary);
+}
+.table-pro .chip.kind-database::before, .table-pro .chip.kind-app::before,
+.table-pro .chip.kind-web::before,      .table-pro .chip.kind-other::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--text-muted);
+}
+.table-pro .chip.kind-database::before { background: var(--kpi-peach-fg); }
+.table-pro .chip.kind-app::before      { background: var(--kpi-lavender-fg); }
+.table-pro .chip.kind-web::before      { background: var(--kpi-blue-fg); }
+.table-pro .chip.off     { background: var(--chip-off-bg);     color: var(--chip-off-fg); }
+.table-pro .chip.on      { background: var(--st-closed-bg);    color: var(--st-closed-fg); }
+.table-pro .chip.admin   { background: var(--brand-100);       color: var(--brand-900); }
+.table-pro .chip.operator  { background: var(--kpi-blue-bg);   color: var(--kpi-blue-fg); }
+.table-pro .chip.locked    { background: var(--chip-danger-bg);  color: var(--chip-danger-fg); }
+.table-pro .chip.act-auth    { background: var(--chip-auth-bg);    color: var(--chip-auth-fg); }
+.table-pro .chip.act-danger  { background: var(--chip-danger-bg);  color: var(--chip-danger-fg); }
+.table-pro .chip.act-create  { background: var(--chip-create-bg);  color: var(--chip-create-fg); }
+.table-pro .chip.act-update  { background: var(--chip-update-bg);  color: var(--chip-update-fg); }
+.table-pro .chip.act-incident{ background: var(--chip-incident-bg);color: var(--chip-incident-fg); }
+.table-pro .chip.act-fault   { background: var(--chip-fault-bg);   color: var(--chip-fault-fg); }
+.table-pro .chip.act-other   { background: var(--chip-off-bg);     color: var(--chip-off-fg); }
+
+.svc-nested { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 300px; }
+.svc-nested li {
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 8px;
+  background: var(--bg-surface); border: 1px solid var(--line);
+}
+.svc-nested .svc-name { font-weight: 500; }
+.svc-nested .row-actions { margin-left: auto; }
+.svc-add { margin-top: 8px; }
+.kpi-row.four { grid-template-columns: repeat(4, 1fr); }
+.card-head-actions { display: flex; gap: 8px; }
+.audit-detail { display: block; max-width: 380px; white-space: normal; word-break: break-word; font-size: 0.75rem; color: var(--text-muted); }
+.table-pro .row-actions.center { justify-content: center; }
+.chips input[type="datetime-local"] {
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--bg-surface);
+  padding: 6px 10px; font: inherit; font-size: var(--fs-small); color: var(--text); min-height: 32px;
+}
