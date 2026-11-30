@@ -47,7 +47,10 @@
 
 ## Quy trình làm việc
 
-- Sửa xong phải tự kiểm: frontend `npm run typecheck` + `npm test` (trong `portal/frontend`); backend chạy pytest phần liên quan. Chỉ báo kết quả pass/fail + lỗi chính.
+- **Bắt buộc tự kiểm thử sau khi sửa:**
+  - Frontend: chạy `npm run typecheck` + `npm test` (trong `portal/frontend`).
+  - Backend: chạy `pytest` phần liên quan.
+  - **Tiết kiệm token khi kiểm thử:** Chỉ báo tóm tắt 1–2 dòng: kết quả pass/fail + lỗi chính nếu có; không in tràn lan toàn bộ log test vào ngữ cảnh chat.
 - Không tự commit/push; chỉ commit khi được yêu cầu. Commit message tiếng Việt, theo kiểu sẵn có: `<Phạm vi>: <mô tả ngắn>` (vd: `Giao diện: ...`, `Lab: ...`).
 - Không sửa file ngoài phạm vi yêu cầu; không format lại cả file.
 - Không xóa/ghi đè `.env`, dữ liệu, volume, VM (`vagrant destroy`, `docker volume rm`, `git reset --hard`) khi chưa hỏi.
