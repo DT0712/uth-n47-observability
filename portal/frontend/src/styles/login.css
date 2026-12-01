@@ -47,7 +47,7 @@
   border: none; background: none; color: var(--text-muted); border-radius: 8px;
 }
 .password-toggle:hover { color: var(--text); background: var(--bg-inset); }
-.caps-warning { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: var(--fs-small); color: #9a5a0c; }
+.caps-warning { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: var(--fs-small); color: var(--sev-warning); }
 .login-form .remember { margin: 0 0 16px; }
 .login-form .form-error {
   margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--danger-bg); color: var(--danger); line-height: 1.45;
@@ -55,10 +55,10 @@
 .btn-login {
   width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   border: none; border-radius: var(--radius-control); padding: 12px 16px; font-weight: 500; font-size: 0.9375rem;
-  background: var(--brand-700); color: #fff;
+  background: var(--btn-primary-bg); color: var(--btn-primary-fg);
   transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
-.btn-login:hover:not(:disabled) { background: var(--brand-800); }
+.btn-login:hover:not(:disabled) { background: var(--btn-primary-hover); }
 .btn-login:active:not(:disabled) { transform: translateY(1px); }
 .btn-login:disabled { opacity: 0.7; cursor: not-allowed; }
 .spin { animation: spin 0.9s linear infinite; }

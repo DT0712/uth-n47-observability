@@ -12,6 +12,7 @@ import { LineChartCard } from "../components/charts";
 import { ago, bytesPerSec, duration, pct } from "../format";
 import { dashboardUid, GRAFANA_PANELS, soloUrl, withRange } from "../grafana";
 import { usePolling } from "../hooks/usePolling";
+import { useTheme } from "../hooks/useTheme";
 import type { IncidentSummary, MetricSeries, MetricSeriesSet, OverviewHost } from "../types";
 import { useTitle } from "../hooks/useTitle";
 
@@ -59,15 +60,16 @@ function GrafanaButton({ url, range }: { url: string | null | undefined; range?:
   );
 }
 
-/** Panel Grafana nhúng d-solo (FR-P06, ADR-0008): những biểu đồ portal không tự vẽ, cùng khoảng thời gian với trang. */
+/** Panel Grafana nhúng d-solo (FR-P06, ADR-0008): những biểu đồ portal không tự vẽ, cùng khoảng thời gian và theme với trang. */
 function GrafanaPanels({ url, range }: { url: string | null | undefined; range: string }) {
+  const { theme } = useTheme();
   const panels = url ? GRAFANA_PANELS[dashboardUid(url) ?? ""] : undefined;
   if (!url || !panels) return null;
   return (
     <Card title="Panel Grafana" sub="Nhúng từ Grafana (Viewer ẩn danh). Panel trống thì kiểm Grafana ở cổng 3000 hoặc dùng nút Mở Grafana.">
       <div className="grafana-panels">
         {panels.map((p) => (
-          <iframe key={`${p.id}-${range}`} title={`Grafana: ${p.title}`} src={soloUrl(url, p.id, range)} loading="lazy" />
+          <iframe key={`${p.id}-${range}-${theme}`} title={`Grafana: ${p.title}`} src={soloUrl(url, p.id, range, theme)} loading="lazy" />
         ))}
       </div>
     </Card>

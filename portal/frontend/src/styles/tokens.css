@@ -26,6 +26,9 @@
   /* Nút: chính (xanh ngọc đặc), phụ (viền xám), nguy hiểm (viền + chữ đỏ, nền đỏ nhạt khi rê chuột) */
   --btn-border: var(--line-strong);
   --btn-hover-bg: var(--bg-inset);
+  --btn-primary-bg: var(--brand-700);
+  --btn-primary-hover: var(--brand-800);
+  --btn-primary-fg: #ffffff;
   --danger: #dc2626;
   --danger-border: #fca5a5;
   --danger-bg: #fef2f2;
@@ -131,6 +134,9 @@
   /* Nút */
   --btn-border: var(--line-strong);
   --btn-hover-bg: #1c1c1c;
+  --btn-primary-bg: var(--brand-700);
+  --btn-primary-hover: var(--brand-800);
+  --btn-primary-fg: #042f2e;
   --danger: #f87171;
   --danger-border: rgba(239, 68, 68, 0.35);
   --danger-bg: rgba(239, 68, 68, 0.10);

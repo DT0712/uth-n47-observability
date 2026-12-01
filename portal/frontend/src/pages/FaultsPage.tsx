@@ -8,6 +8,7 @@ import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { DetectionBarCard } from "../components/charts";
 import { useToast } from "../components/Toast";
 import { SkeletonTable, SkeletonText } from "../components/Skeleton";
 import { LoadFailed } from "../components/StatusPanel";
@@ -78,6 +79,7 @@ export function FaultsPage() {
           <ActiveRuns runs={active} isAdmin={isAdmin} onChange={runs.refresh} />
         </div>
         <div className="col">
+          <DetectionSummaryCard runs={runs.data?.items ?? null} />
           <Card title="Lịch sử lần chạy" sub={runs.data ? `${runs.data.total} lần` : " "}
                 actions={isAdmin ? (
                   <div className="actions">
@@ -93,6 +95,55 @@ export function FaultsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function DetectionSummaryCard({ runs }: { runs: FaultRun[] | null }) {
+  const rows = useMemo(() => {
+    if (!runs) return [];
+    const groups = new Map<string, number[]>();
+    for (const r of runs) {
+      if (r.status !== "completed" || !r.valid || r.root_detection_s == null) continue;
+      const key = caseName(r);
+      const list = groups.get(key) ?? [];
+      list.push(r.root_detection_s);
+      groups.set(key, list);
+    }
+    return [...groups.entries()]
+      .map(([name, times]) => {
+        const sum = times.reduce((a, b) => a + b, 0);
+        return {
+          name,
+          count: times.length,
+          min: Math.min(...times),
+          mean: sum / times.length,
+          max: Math.max(...times),
+        };
+      })
+      .sort((a, b) => a.mean - b.mean);
+  }, [runs]);
+
+  if (!runs || rows.length === 0) return null;
+  return (
+    <Card title="Tổng hợp thời gian phát hiện" sub="Tính trên các lần chạy hoàn tất và hợp lệ trong trang hiện tại">
+      <DetectionBarCard rows={rows} />
+      <table className="table" style={{ marginTop: 12 }}>
+        <thead>
+          <tr><th>Trường hợp</th><th className="num">Số lần</th><th className="num">Min</th><th className="num">Trung bình</th><th className="num">Max</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name}>
+              <td><b>{r.name}</b></td>
+              <td className="num">{r.count}</td>
+              <td className="num">{sec(r.min)}</td>
+              <td className="num"><b>{sec(r.mean)}</b></td>
+              <td className="num">{sec(r.max)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
   );
 }
 

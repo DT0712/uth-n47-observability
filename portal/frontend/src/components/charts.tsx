@@ -1,6 +1,6 @@
 // Thẻ biểu đồ dùng trên trang tổng quan: đường mảnh, đồng hồ bán nguyệt, donut.
 import { useMemo } from "react";
-import { metricAxis, metricValue } from "../format";
+import { metricAxis, metricValue, num1 } from "../format";
 import { useTheme } from "../hooks/useTheme";
 import type { MetricSeries } from "../types";
 import { EChart, token, type EChartsOption } from "./EChart";
@@ -144,4 +144,66 @@ export function DonutCard({ data, total }: { data: { name: string; value: number
     };
   }, [data, total, theme]);
   return <EChart className="donut" option={option} label={`Sự cố theo mức độ: tổng ${total}`} />;
+}
+
+/** Biểu đồ cột ngang so sánh thời gian phát hiện trung bình (giây) giữa các kịch bản lỗi. */
+export function DetectionBarCard({ rows }: { rows: { name: string; mean: number; min: number; max: number; count: number }[] }) {
+  const { theme } = useTheme();
+  const option = useMemo<EChartsOption>(() => {
+    const isDark = theme === "dark";
+    const textColor = token("--text", isDark ? "#ededed" : "#1f2933");
+    const muted = token("--text-muted", isDark ? "#707070" : "#6b7280");
+    const grid = token("--chart-grid", isDark ? "rgba(255,255,255,0.06)" : "#eef0f3");
+    const bgSurface = token("--bg-surface", isDark ? "#0a0a0a" : "#ffffff");
+    const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.12)" : "#e4e7eb");
+    const barColor = token("--brand-600", "#14b8a6");
+    const ordered = [...rows].reverse();
+
+    return {
+      animation: false,
+      grid: { left: 8, right: 44, top: 8, bottom: 8, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        backgroundColor: bgSurface,
+        borderColor: lineBorder,
+        borderWidth: 1,
+        textStyle: { color: textColor, fontSize: 12 },
+        formatter: (params: unknown) => {
+          const first = Array.isArray(params) ? params[0] as { dataIndex?: number } : undefined;
+          const item = first?.dataIndex != null ? ordered[first.dataIndex] : undefined;
+          if (!item) return "";
+          return `<b>${item.name}</b><br/>Trung bình: ${num1(item.mean)} s<br/>Min / Max: ${num1(item.min)} s – ${num1(item.max)} s (${item.count} lần)`;
+        },
+      },
+      xAxis: {
+        type: "value",
+        min: 0,
+        splitNumber: 4,
+        axisLabel: { color: muted, fontSize: 11, formatter: (v: number) => `${v} s` },
+        splitLine: { lineStyle: { color: grid, width: 1 } },
+      },
+      yAxis: {
+        type: "category",
+        data: ordered.map((r) => r.name),
+        axisLine: { lineStyle: { color: grid } },
+        axisTick: { show: false },
+        axisLabel: { color: textColor, fontSize: 12 },
+      },
+      series: [{
+        type: "bar",
+        data: ordered.map((r) => Number(r.mean.toFixed(1))),
+        barMaxWidth: 18,
+        itemStyle: { color: barColor, borderRadius: [0, 4, 4, 0] },
+        label: {
+          show: true,
+          position: "right",
+          color: muted,
+          fontSize: 11,
+          formatter: (p: { value: number }) => `${num1(p.value)} s`,
+        },
+      }],
+    };
+  }, [rows, theme]);
+  return <EChart className="chart" option={option} label="Thời gian phát hiện trung bình theo kịch bản" />;
 }

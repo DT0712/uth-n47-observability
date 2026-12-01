@@ -25,12 +25,12 @@ export function dashboardUid(url: string): string | null {
 }
 
 /** URL d-solo của một panel: cùng biến với link dashboard, khoảng thời gian theo trang, tự làm mới mỗi phút. */
-export function soloUrl(url: string, panelId: number, range: string): string {
+export function soloUrl(url: string, panelId: number, range: string, theme: "light" | "dark" = "light"): string {
   const u = new URL(withRange(url, range));
   u.pathname = u.pathname.replace(/\/d\//, "/d-solo/");
   u.searchParams.set("orgId", "1");
   u.searchParams.set("panelId", String(panelId));
   u.searchParams.set("refresh", "1m");
-  u.searchParams.set("theme", "light");
+  u.searchParams.set("theme", theme);
   return u.toString();
 }

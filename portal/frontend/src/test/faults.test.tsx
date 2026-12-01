@@ -103,7 +103,9 @@ describe("kịch bản lỗi", () => {
   it("operator chỉ xem lịch sử: không có form, không xuất báo cáo", async () => {
     mockFetch(routes(OPERATOR));
     openAt("/kich-ban-loi");
-    expect(await screen.findByText("dừng nginx")).toBeInTheDocument();
+    const history = await screen.findByRole("region", { name: "Lịch sử lần chạy" });
+    expect(within(history).getByText("dừng nginx")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Tổng hợp thời gian phát hiện" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Chạy kịch bản lỗi" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Xuất CSV" })).toBeNull();
   });

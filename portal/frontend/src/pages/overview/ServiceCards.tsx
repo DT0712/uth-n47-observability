@@ -1,4 +1,5 @@
 // Thẻ dịch vụ + độ trễ hiện tại — thiết kế card hiện đại với thanh tiến trình trực quan.
+import { Link } from "react-router-dom";
 import { Card, Empty } from "../../components/Card";
 import { SkeletonChart, SkeletonTable } from "../../components/Skeleton";
 import { StatusDot } from "../../components/Badges";
@@ -24,7 +25,7 @@ export function ServicesCard({ o, s }: { o: Overview | null; s: OverviewSeries |
           const ratio = uptime.get(svc.id);
           const ratioPct = ratio != null ? ratio * 100 : null;
           return (
-            <div className="svc-card-item" key={svc.id}>
+            <Link className="svc-card-item" key={svc.id} to={`/may-dich-vu/dich-vu/${svc.id}`} style={{ textDecoration: "none", color: "inherit" }}>
               <div className="svc-card-header">
                 <div className="svc-icon-box">{svc.name.slice(0, 1).toUpperCase()}</div>
                 <div className="svc-card-info">
@@ -50,7 +51,7 @@ export function ServicesCard({ o, s }: { o: Overview | null; s: OverviewSeries |
                   />
                 </div>
               )}
-            </div>
+            </Link>
           );
         })}
       </div>

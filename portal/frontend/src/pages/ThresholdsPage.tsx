@@ -75,6 +75,9 @@ function FalsePositiveCard() {
   const [range, setRange] = useState("30");
   const report = usePolling(() => ep.getFalsePositiveReport(fromFor(range)), [range], 60000);
   const r = report.data;
+  const sortedAlerts = r
+    ? [...r.by_alertname].sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.false_positive - a.false_positive)
+    : [];
   return (
     <Card title="Tỉ lệ báo giả" sub="Sự cố đánh dấu báo giả / sự cố thật, theo thời điểm mở. Cảnh báo nhiều báo giả là ứng viên chỉnh ngưỡng hoặc for."
           actions={
@@ -98,18 +101,29 @@ function FalsePositiveCard() {
             Không tính {r.test_excluded} sự cố thử nghiệm do kịch bản lỗi gây ra (phát hiện đúng).{" "}
             {r.test_excluded > 0 && <Link to="/su-co?status=all&test=true">Xem</Link>}
           </p>
-          {r.by_alertname.length === 0 ? <Empty>Chưa có sự cố thật trong khoảng này.</Empty> : (
-            <table className="table" style={{ marginTop: 10 }}>
-              <thead><tr><th>Cảnh báo</th><th className="num">Sự cố thật</th><th className="num">Báo giả</th><th className="num">Tỉ lệ</th></tr></thead>
+          {sortedAlerts.length === 0 ? <Empty>Chưa có sự cố thật trong khoảng này.</Empty> : (
+            <table className="table table-gauges" style={{ marginTop: 10 }}>
+              <thead><tr><th>Cảnh báo</th><th className="num">Sự cố thật</th><th className="num">Báo giả</th><th style={{ width: "28%" }}>Tỉ lệ</th></tr></thead>
               <tbody>
-                {r.by_alertname.map((g) => (
-                  <tr key={g.alertname}>
-                    <td><Link to={`/su-co?status=all&alertname=${g.alertname}&test=false`}>{g.alertname}</Link></td>
-                    <td className="num">{g.total}</td>
-                    <td className="num">{g.false_positive}</td>
-                    <td className="num">{rate(g.rate)}</td>
-                  </tr>
-                ))}
+                {sortedAlerts.map((g) => {
+                  const pctVal = g.rate == null ? 0 : Math.min(100, Math.max(0, g.rate * 100));
+                  const barColor = pctVal >= 20 ? "var(--sev-critical)" : pctVal >= 10 ? "var(--sev-warning)" : "var(--brand-600)";
+                  return (
+                    <tr key={g.alertname}>
+                      <td><Link to={`/su-co?status=all&alertname=${g.alertname}&test=false`}>{g.alertname}</Link></td>
+                      <td className="num">{g.total}</td>
+                      <td className="num">{g.false_positive}</td>
+                      <td className="gauge-cell">
+                        <div className="gauge-wrap">
+                          <span className="gauge-val" style={{ color: pctVal >= 20 ? barColor : undefined }}>{rate(g.rate)}</span>
+                          <div className="gauge-track">
+                            <div className="gauge-bar" style={{ width: `${pctVal}%`, backgroundColor: barColor }} />
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

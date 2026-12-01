@@ -1,4 +1,5 @@
 // Danh sách sự cố (UC05, FR-P09): bộ lọc trên URL, một thẻ bảng rộng, phân trang (giao-dien.md mục 5).
+import { RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
@@ -44,6 +45,10 @@ export function IncidentListPage() {
     setParams(p, { replace: true });
   };
   const open = (id: number) => navigate(`/su-co/${id}`);
+  const hasCustomFilters = status !== "open,acknowledged" || Boolean(
+    get("severity") || get("host") || get("alertname") || get("firing") || get("false_positive") || get("test"),
+  );
+  const resetFilters = () => setParams(new URLSearchParams(), { replace: true });
 
   return (
     <div className="page">
@@ -116,6 +121,12 @@ export function IncidentListPage() {
                  onChange={(e) => update({ test: e.target.checked ? "false" : undefined })} />
           Ẩn sự cố thử nghiệm
         </label>
+        {hasCustomFilters && (
+          <button type="button" className="btn btn-sm" onClick={resetFilters}>
+            <RotateCcw size={13} strokeWidth={1.5} aria-hidden="true" />
+            Đặt lại bộ lọc
+          </button>
+        )}
       </div>
 
       <Card title="Danh sách sự cố" sub={list.data ? `${list.data.total} sự cố` : " "}>

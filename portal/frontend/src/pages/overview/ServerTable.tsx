@@ -1,4 +1,5 @@
 // Bảng tình trạng máy chủ — CPU, RAM, đĩa, uptime với thanh thước đo tài nguyên (Resource Gauge Bars).
+import { Link } from "react-router-dom";
 import { Card } from "../../components/Card";
 import { StatusBadge } from "../../components/Badges";
 import { SkeletonTable } from "../../components/Skeleton";
@@ -63,7 +64,9 @@ export function ServerTable({ o, thresholds }: { o: Overview | null; thresholds:
             {o.hosts.map((h) => (
               <tr key={h.id}>
                 <td className="row-title">
-                  <span className="server-name">{h.name}</span>
+                  <Link to={`/may-dich-vu/${h.id}`} className="server-name" style={{ color: "inherit", textDecoration: "none" }}>
+                    {h.name}
+                  </Link>
                 </td>
                 <td><StatusBadge up={h.up} /></td>
                 {renderGaugeCell(h.cpu_percent, "host_cpu_usage_percent", "CPU")}
