@@ -1,5 +1,5 @@
 /* Kiểu cho trang Máy & dịch vụ, Ngưỡng, Kịch bản lỗi, Quản trị (GĐ6 phần 3–5). Màu lấy từ tokens.css. */
-.host-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
+.host-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .host-card h2 a { text-decoration: none; }
 .svc-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .svc-list li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-small); }
@@ -11,6 +11,41 @@
 code { font-size: 0.7812rem; }
 
 /* ---------------------------------------------------------- kịch bản lỗi */
+.faults-bento-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.faults-bento-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1099px) {
+  .faults-bento-top,
+  .faults-bento-bottom,
+  .thresholds-bento {
+    grid-template-columns: 1fr;
+  }
+}
+.thresholds-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.incidents-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+@media (max-width: 899px) {
+  .incidents-kpis { grid-template-columns: repeat(2, 1fr); }
+}
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .run-form input:not([type="checkbox"]), .run-form select { width: 100%; }
 .run-form .field input {
