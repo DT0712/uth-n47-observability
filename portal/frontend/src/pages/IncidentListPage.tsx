@@ -129,6 +129,31 @@ export function IncidentListPage() {
         )}
       </div>
 
+      {list.data && list.data.total > 0 && (
+        <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(4, 1fr)", marginBottom: 16 }} aria-label="Tóm tắt sự cố">
+          <div className="kpi">
+            <div className="label">Tổng kết quả khớp lọc</div>
+            <div className="val">{list.data.total}</div>
+          </div>
+          <div className="kpi">
+            <div className="label">Đang firing (trang này)</div>
+            <div className="val" style={{ color: list.data.items.some((i) => i.firing) ? "var(--sev-critical)" : undefined }}>
+              {list.data.items.filter((i) => i.firing).length}
+            </div>
+          </div>
+          <div className="kpi">
+            <div className="label">Nghiêm trọng (trang này)</div>
+            <div className="val" style={{ color: list.data.items.some((i) => i.severity === "critical") ? "var(--sev-critical)" : undefined }}>
+              {list.data.items.filter((i) => i.severity === "critical").length}
+            </div>
+          </div>
+          <div className="kpi">
+            <div className="label">Đã xác nhận (trang này)</div>
+            <div className="val">{list.data.items.filter((i) => i.status === "acknowledged").length}</div>
+          </div>
+        </div>
+      )}
+
       <Card title="Danh sách sự cố" sub={list.data ? `${list.data.total} sự cố` : " "}>
         {list.error && <ErrorBox>Không tải được danh sách: {list.error.message}</ErrorBox>}
         {!list.data && !list.error && <SkeletonTable rows={6} cols={7} label="Đang tải danh sách sự cố" />}
