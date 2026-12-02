@@ -8,15 +8,17 @@ import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { Card, Empty, ErrorBox } from "../components/Card";
-import { DetectionBarCard } from "../components/charts";
+import { StatusBadge } from "../components/Badges";
+import { DetectionBarCard, LineChartCard } from "../components/charts";
 import { useToast } from "../components/Toast";
 import { SkeletonTable, SkeletonText } from "../components/Skeleton";
 import { LoadFailed } from "../components/StatusPanel";
 import { Pagination } from "../components/Pagination";
 import { CustomSelect } from "../components/CustomSelect";
-import { ago, dateTime, num1, ROLE_LABEL, RUN_STATUS_LABEL, STOP_REASON_LABEL } from "../format";
+import { ago, dateTime, num1, pct, ROLE_LABEL, RUN_STATUS_LABEL, STOP_REASON_LABEL } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import type { FaultRun, FaultRunDetail, FaultScenario } from "../types";
+import { METRICS, type MetricKey } from "./overview/MainChart";
 import { useTitle } from "../hooks/useTitle";
 
 const ACTIVE = new Set(["pending", "running", "recovering"]);
@@ -44,17 +46,28 @@ function RunStatus({ r }: { r: FaultRun }) {
 
 const sec = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${num1(v)} s`);
 
+function metricForScenario(scenario: string): MetricKey {
+  if (scenario === "memory") return "memory";
+  if (scenario === "latency") return "latency";
+  if (scenario === "errors" || scenario === "service-stop") return "requests";
+  return "cpu";
+}
+
 // ------------------------------------------------------------------ trang chính
 export function FaultsPage() {
   useTitle("Kịch bản lỗi");
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [page, setPage] = useState(1);
+  const [formCtx, setFormCtx] = useState<{ scenario: string; host: string }>({ scenario: "cpu", host: "web" });
   const scenarios = usePolling(() => ep.getScenarios(), [], 300000);
   const runs = usePolling(() => ep.listRuns({ page, page_size: PAGE_SIZE }), [page], 3000);
   const active = (runs.data?.items ?? []).filter((r) => ACTIVE.has(r.status));
   const simulated = scenarios.data?.[0]?.simulated;
   const toast = useToast();
+
+  const focusHost = active[0]?.host ?? formCtx.host;
+  const focusScenario = active[0]?.scenario ?? formCtx.scenario;
 
   async function report(format: "csv" | "md") {
     try {
@@ -75,10 +88,11 @@ export function FaultsPage() {
       </div>
       <div className="grid-2">
         <div className="col">
-          {isAdmin && <RunForm scenarios={scenarios.data} onStarted={runs.refresh} />}
+          {isAdmin && <RunForm scenarios={scenarios.data} onStarted={runs.refresh} onContextChange={setFormCtx} />}
           <ActiveRuns runs={active} isAdmin={isAdmin} onChange={runs.refresh} />
         </div>
         <div className="col">
+          <LiveScenarioCard host={focusHost} scenario={focusScenario} activeRun={active[0] ?? null} />
           <DetectionSummaryCard runs={runs.data?.items ?? null} />
           <Card title="Lịch sử lần chạy" sub={runs.data ? `${runs.data.total} lần` : " "}
                 actions={isAdmin ? (
@@ -95,6 +109,77 @@ export function FaultsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function LiveScenarioCard({ host, scenario, activeRun }: {
+  host: string;
+  scenario: string;
+  activeRun: FaultRun | null;
+}) {
+  const [metric, setMetric] = useState<MetricKey>(() => metricForScenario(scenario));
+  useEffect(() => {
+    setMetric(metricForScenario(scenario));
+  }, [scenario]);
+
+  const pollMs = activeRun ? 5000 : 15000;
+  const overview = usePolling(() => ep.getOverview({ host }), [host], pollMs);
+  const series = usePolling(() => ep.getOverviewSeries("1h", { host }), [host], pollMs);
+
+  const hostInfo = overview.data?.hosts.find((h) => h.name === host);
+  const m = METRICS.find((x) => x.key === metric)!;
+  const set = series.data?.[metric];
+
+  if (overview.error && !overview.data && series.error && !series.data) return null;
+
+  return (
+    <Card
+      title={`Theo dõi trực tiếp · ${host}`}
+      sub={activeRun
+        ? `Đang chạy #${activeRun.id} (${caseName(activeRun)}) — chờ ${activeRun.root_alert}`
+        : `Chỉ số hiện tại trên máy ${host} (tự động cập nhật)`}
+      actions={
+        <div className="actions">
+          {hostInfo && <StatusBadge up={hostInfo.up} />}
+          <div className="chart-tabs" role="group" aria-label="Chọn chỉ số theo dõi">
+            {METRICS.map((x) => (
+              <button key={x.key} type="button" aria-pressed={x.key === metric}
+                      className={x.key === metric ? "active" : ""} onClick={() => setMetric(x.key)}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      }
+    >
+      {hostInfo && (
+        <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(4, 1fr)", marginBottom: 14 }}>
+          <div className="kpi" style={{ minHeight: 68, padding: 12 }}>
+            <div className="label">CPU</div>
+            <div className="val" style={{ fontSize: "1.25rem" }}>{pct(hostInfo.cpu_percent)}</div>
+          </div>
+          <div className="kpi" style={{ minHeight: 68, padding: 12 }}>
+            <div className="label">RAM</div>
+            <div className="val" style={{ fontSize: "1.25rem" }}>{pct(hostInfo.memory_percent)}</div>
+          </div>
+          <div className="kpi" style={{ minHeight: 68, padding: 12 }}>
+            <div className="label">Đĩa /</div>
+            <div className="val" style={{ fontSize: "1.25rem" }}>{pct(hostInfo.disk_percent)}</div>
+          </div>
+          <div className="kpi" style={{ minHeight: 68, padding: 12 }}>
+            <div className="label">Sự cố mở</div>
+            <div className="val" style={{ fontSize: "1.25rem", color: hostInfo.open_incidents > 0 ? "var(--sev-critical)" : undefined }}>
+              {hostInfo.open_incidents}
+            </div>
+          </div>
+        </div>
+      )}
+      {series.data?.metrics_available && set && set.series.length > 0 ? (
+        <LineChartCard series={set.series} unit={m.unit} label={`Biểu đồ ${m.label} của ${host}`} />
+      ) : (
+        <Empty>{series.data && !series.data.metrics_available ? "Không đọc được Prometheus." : "Đang tải dữ liệu biểu đồ…"}</Empty>
+      )}
+    </Card>
   );
 }
 
@@ -169,7 +254,11 @@ function RunTable({ runs }: { runs: FaultRun[] }) {
 }
 
 // ------------------------------------------------------------------ form chạy (admin)
-function RunForm({ scenarios, onStarted }: { scenarios: FaultScenario[] | null; onStarted: () => void }) {
+function RunForm({ scenarios, onStarted, onContextChange }: {
+  scenarios: FaultScenario[] | null;
+  onStarted: () => void;
+  onContextChange: (ctx: { scenario: string; host: string }) => void;
+}) {
   const [scenario, setScenario] = useState("cpu");
   const [host, setHost] = useState("web");
   const [params, setParams] = useState<Record<string, string>>({});
@@ -203,6 +292,9 @@ function RunForm({ scenarios, onStarted }: { scenarios: FaultScenario[] | null; 
   useEffect(() => {
     if (hostsAllowed.length && !hostsAllowed.includes(host)) setHost(hostsAllowed[0]);
   }, [hostsAllowed, host]);
+  useEffect(() => {
+    onContextChange({ scenario, host });
+  }, [scenario, host, onContextChange]);
 
   if (!scenarios) return <Card title="Chạy kịch bản lỗi"><SkeletonText lines={5} label="Đang tải kịch bản" /></Card>;
   if (simulated === undefined) {
