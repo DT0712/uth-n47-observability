@@ -120,7 +120,7 @@ function IncidentsCard({ items, title = "Sự cố liên quan" }: { items: Incid
   );
 }
 
-// ------------------------------------------------------------------ danh sách máy
+// Danh sách máy
 export function HostListPage() {
   useTitle("Máy & dịch vụ");
   const overview = usePolling(() => ep.getOverview({}), []);
@@ -187,7 +187,7 @@ function HostCard({ h }: { h: OverviewHost }) {
   );
 }
 
-// ------------------------------------------------------------------ chi tiết máy
+// Chi tiết máy
 export function HostDetailPage() {
   const id = Number(useParams().id);
   const [range, setRange] = useRange();
@@ -258,7 +258,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-// ------------------------------------------------------------------ chi tiết dịch vụ
+// Chi tiết dịch vụ
 export function ServiceDetailPage() {
   const id = Number(useParams().id);
   const [range, setRange] = useRange();

@@ -1,6 +1,6 @@
 /* Kiểu cho trang sự cố và runbook (GĐ6 phần 2). Màu lấy từ tokens.css. */
 
-/* ---------------------------------------------------------- nút, hộp thoại, phân trang */
+/* Nút, hộp thoại, phân trang */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid var(--btn-border); background: var(--bg-surface); color: var(--text);
@@ -50,6 +50,9 @@
     transform: scale(1) translateY(0);
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .dialog-backdrop, .dialog { animation: none; }
+}
 .dialog h2 { margin: 0 0 16px; font-size: var(--fs-title); }
 .dialog textarea, .note-form textarea {
   border: 1px solid var(--line); border-radius: var(--radius-control); padding: 10px 12px; font: inherit; resize: vertical; width: 100%;
@@ -72,7 +75,7 @@
 .check { display: inline-flex; align-items: flex-start; gap: 8px; font-size: var(--fs-small); line-height: 1.4; }
 .check input { margin: 2px 0 0; flex: none; }
 
-/* ---------------------------------------------------------- chi tiết sự cố */
+/* Chi tiết sự cố */
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 @media (max-width: 1365px) { .grid-2 { grid-template-columns: 1fr; } }
 .incident-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -98,7 +101,7 @@
 .note-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .note-form .actions { justify-content: flex-end; }
 
-/* ---------------------------------------------------------- runbook */
+/* Runbook */
 .markdown { font-size: var(--fs-body); line-height: 1.55; }
 .markdown h3 { font-size: 1.125rem; margin: 4px 0 10px; }
 .markdown h4 { font-size: 0.9375rem; margin: 18px 0 6px; }

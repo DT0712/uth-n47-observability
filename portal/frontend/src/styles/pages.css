@@ -10,7 +10,7 @@
 @media (max-width: 1365px) { .kpi-row { grid-template-columns: repeat(3, 1fr); } }
 code { font-size: 0.7812rem; }
 
-/* ---------------------------------------------------------- kịch bản lỗi */
+/* Kịch bản lỗi */
 .faults-bento {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -59,7 +59,7 @@ code { font-size: 0.7812rem; }
 .role-extra { background: var(--st-ack-bg); color: var(--st-ack-fg); }
 .role-unrelated { background: var(--bg-surface); color: var(--text-muted); }
 
-/* ---------------------------------------------------------- quản trị */
+/* Quản trị */
 .form-dialog .field input, .form-dialog .field select { width: 100%; }
 .form-dialog .field input {
   border: 1px solid var(--line); border-radius: var(--radius-control); padding: 7px 12px;

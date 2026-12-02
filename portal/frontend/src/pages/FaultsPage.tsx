@@ -1,3 +1,4 @@
+import { Download, Square } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
@@ -249,7 +250,7 @@ function RunTable({ runs }: { runs: FaultRun[] }) {
   );
 }
 
-// ------------------------------------------------------------------ form chạy (admin)
+// Form chạy (admin)
 function RunForm({ scenarios, onStarted, onContextChange }: {
   scenarios: FaultScenario[] | null;
   onStarted: () => void;
@@ -423,7 +424,7 @@ function RunForm({ scenarios, onStarted, onContextChange }: {
   );
 }
 
-// ------------------------------------------------------------------ lần chạy đang hoạt động
+// Lần chạy đang hoạt động
 function ActiveRuns({ runs, isAdmin, onChange }: { runs: FaultRun[]; isAdmin: boolean; onChange: () => void }) {
   return (
     <Card title="Đang chạy" sub="Tự làm mới mỗi 3 giây">
@@ -476,7 +477,7 @@ function ActiveRun({ id, isAdmin, onChange }: { id: number; isAdmin: boolean; on
   );
 }
 
-// ------------------------------------------------------------------ chi tiết lần chạy
+// Chi tiết lần chạy
 export function FaultRunPage() {
   const id = Number(useParams().id);
   const run = usePolling(() => ep.getRun(id), [id], 3000);

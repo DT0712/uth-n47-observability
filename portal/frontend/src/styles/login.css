@@ -38,8 +38,8 @@
   border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding: 11px 12px; font: inherit; background: var(--bg-surface); color: var(--text); width: 100%;
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
-/* Focus: hairline màu accent, không glow */
-.login-form .field input:focus { outline: none; border-color: var(--brand-700); box-shadow: none; }
+/* Focus: hairline 2px màu accent, không glow */
+.login-form .field input:focus { outline: 2px solid var(--brand-600); outline-offset: -1px; border-color: var(--brand-600); box-shadow: none; }
 .password-wrap { position: relative; }
 .password-wrap input { padding-right: 44px !important; }
 .password-toggle {
