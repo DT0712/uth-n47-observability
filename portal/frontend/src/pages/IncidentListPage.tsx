@@ -130,7 +130,7 @@ export function IncidentListPage() {
       </div>
 
       {list.data && list.data.total > 0 && (
-        <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(4, 1fr)", marginBottom: 16 }} aria-label="Tóm tắt sự cố">
+        <div className="incidents-kpis" aria-label="Tóm tắt sự cố">
           <div className="kpi">
             <div className="label">Tổng kết quả khớp lọc</div>
             <div className="val">{list.data.total}</div>
