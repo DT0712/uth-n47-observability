@@ -29,34 +29,36 @@ export function ThresholdsPage() {
   return (
     <div className="page">
       <div className="toolbar"><div className="breadcrumb"><strong>Ngưỡng</strong></div></div>
-      <Card title="Ngưỡng cảnh báo hiện hành"
-            sub="Đọc từ Prometheus (lab:threshold:*). Sửa trong monitor/prometheus/rules/thresholds.yml rồi chạy tools/reload.py.">
-        {rows.error && <ErrorBox>Không đọc được Prometheus nên chưa có ngưỡng để hiển thị.</ErrorBox>}
-        {rows.data && rows.data.length === 0 && <Empty>Không có ngưỡng nào.</Empty>}
-        {rows.data && rows.data.length > 0 && (
-          <>
-            {provisional > 0 && (
-              <p className="notice warn">{provisional}/{rows.data.length} ngưỡng còn tạm thời (provisional): chưa chốt theo baseline.</p>
-            )}
-            <table className="table" style={{ marginTop: 10 }}>
-              <thead><tr><th>Chỉ số</th><th>Tên</th><th className="num">Giá trị</th><th>Trạng thái</th><th>Cơ sở</th></tr></thead>
-              <tbody>
-                {rows.data.map((r) => (
-                  <tr key={r.name}>
-                    <td>{LABEL[r.name]?.[0] ?? r.name}</td>
-                    <td><code>{r.name}</code></td>
-                    <td className="num">{r.value == null ? "—" : metricValue(LABEL[r.name]?.[1] ?? "", r.value)}</td>
-                    <td><span className={`badge-sm ${r.status === "baselined" ? "st-closed" : "st-acknowledged"}`}>
-                      {r.status === "baselined" ? "Đã chốt" : "Tạm thời"}</span></td>
-                    <td className="muted">{r.basis || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-      </Card>
-      <FalsePositiveCard />
+      <div className="thresholds-bento">
+        <Card title="Ngưỡng cảnh báo hiện hành"
+              sub="Đọc từ Prometheus (lab:threshold:*). Sửa trong monitor/prometheus/rules/thresholds.yml rồi chạy tools/reload.py.">
+          {rows.error && <ErrorBox>Không đọc được Prometheus nên chưa có ngưỡng để hiển thị.</ErrorBox>}
+          {rows.data && rows.data.length === 0 && <Empty>Không có ngưỡng nào.</Empty>}
+          {rows.data && rows.data.length > 0 && (
+            <>
+              {provisional > 0 && (
+                <p className="notice warn">{provisional}/{rows.data.length} ngưỡng còn tạm thời (provisional): chưa chốt theo baseline.</p>
+              )}
+              <table className="table" style={{ marginTop: 10 }}>
+                <thead><tr><th>Chỉ số</th><th>Tên</th><th className="num">Giá trị</th><th>Trạng thái</th><th>Cơ sở</th></tr></thead>
+                <tbody>
+                  {rows.data.map((r) => (
+                    <tr key={r.name}>
+                      <td>{LABEL[r.name]?.[0] ?? r.name}</td>
+                      <td><code>{r.name}</code></td>
+                      <td className="num">{r.value == null ? "—" : metricValue(LABEL[r.name]?.[1] ?? "", r.value)}</td>
+                      <td><span className={`badge-sm ${r.status === "baselined" ? "st-closed" : "st-acknowledged"}`}>
+                        {r.status === "baselined" ? "Đã chốt" : "Tạm thời"}</span></td>
+                      <td className="muted">{r.basis || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </Card>
+        <FalsePositiveCard />
+      </div>
     </div>
   );
 }
