@@ -86,6 +86,7 @@ export function LineChartCard({ series, unit, label, tall = false }: {
         name: seriesName(s), type: "line", showSymbol: false, symbol: "circle", symbolSize: 5,
         smooth: 0.3, sampling: "lttb", connectNulls: false,
         color: seriesColor(s.label, i), lineStyle: { width: multi ? 1.5 : 2 },
+        areaStyle: !multi ? { opacity: isDark ? 0.10 : 0.08 } : undefined,
         emphasis: { focus: "series", lineStyle: { width: 2.5 } },
         // Một đường: ghi giá trị mới nhất ở cuối nét, như kim chỉ số trên mặt đồng hồ.
         endLabel: !multi ? {
