@@ -11,23 +11,14 @@
 code { font-size: 0.7812rem; }
 
 /* ---------------------------------------------------------- kịch bản lỗi */
-.faults-bento-top {
+.faults-bento {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 16px;
-  align-items: start;
-  margin-bottom: 16px;
-}
-.faults-bento-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   gap: 16px;
   align-items: start;
 }
 @media (max-width: 1099px) {
-  .faults-bento-top,
-  .faults-bento-bottom,
-  .thresholds-bento {
+  .faults-bento {
     grid-template-columns: 1fr;
   }
 }
@@ -42,6 +33,11 @@ code { font-size: 0.7812rem; }
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   margin-bottom: 16px;
+}
+@media (max-width: 1099px) {
+  .thresholds-bento {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 899px) {
   .incidents-kpis { grid-template-columns: repeat(2, 1fr); }
