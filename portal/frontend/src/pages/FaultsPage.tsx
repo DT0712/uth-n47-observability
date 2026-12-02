@@ -1,7 +1,3 @@
-// Kịch bản lỗi (UC16–UC18, FR-P13–P15): form chạy (chỉ admin), lần chạy đang hoạt động, lịch sử, xuất báo cáo.
-// Form chỉ hiện khi backend cho biết chế độ (trường `simulated`): backend cũ không có trường này -> không cho chạy,
-// tránh vô tình gây lỗi thật trên VM. Chế độ lab thật (simulated=false) phải xác nhận thêm một bước.
-import { Download, Square } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
@@ -53,7 +49,7 @@ function metricForScenario(scenario: string): MetricKey {
   return "cpu";
 }
 
-// ------------------------------------------------------------------ trang chính
+
 export function FaultsPage() {
   useTitle("Kịch bản lỗi");
   const { user } = useAuth();
@@ -86,21 +82,14 @@ export function FaultsPage() {
         {simulated === true && <span className="badge-sm st-closed">Chế độ xem thử: giả lập, không đụng VM</span>}
         {simulated === false && <span className="badge-sm st-open">Lab thật: gây lỗi trên VM</span>}
       </div>
-      <div className="faults-bento-top">
+      <div className="faults-bento">
         <div className="col">
           {isAdmin && <RunForm scenarios={scenarios.data} onStarted={runs.refresh} onContextChange={setFormCtx} />}
-          <ActiveRuns runs={active} isAdmin={isAdmin} onChange={runs.refresh} />
-        </div>
-        <div className="col">
-          <LiveScenarioCard host={focusHost} scenario={focusScenario} activeRun={active[0] ?? null} />
-        </div>
-      </div>
-
-      <div className="faults-bento-bottom">
-        <div className="col">
           <DetectionSummaryCard runs={runs.data?.items ?? null} />
         </div>
         <div className="col">
+          {active.length > 0 && <ActiveRuns runs={active} isAdmin={isAdmin} onChange={runs.refresh} />}
+          <LiveScenarioCard host={focusHost} scenario={focusScenario} activeRun={active[0] ?? null} />
           <Card title="Lịch sử lần chạy" sub={runs.data ? `${runs.data.total} lần` : " "}
                 actions={isAdmin ? (
                   <div className="actions">
