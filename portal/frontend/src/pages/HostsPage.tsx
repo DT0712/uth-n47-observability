@@ -140,6 +140,23 @@ export function HostListPage() {
   );
 }
 
+function HostGaugeRow({ label, value }: { label: string; value: number | null }) {
+  const v = value != null ? Math.min(100, Math.max(0, value)) : 0;
+  const color = value == null ? "var(--text-muted)"
+    : value >= 85 ? "var(--sev-critical)" : value >= 70 ? "var(--sev-warning)" : "var(--brand-600)";
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>
+        <div className="gauge-wrap">
+          <span className="gauge-val" style={{ color: value != null && value >= 85 ? color : undefined }}>{pct(value)}</span>
+          <div className="gauge-track"><div className="gauge-bar" style={{ width: `${v}%`, backgroundColor: color }} /></div>
+        </div>
+      </dd>
+    </>
+  );
+}
+
 function HostCard({ h }: { h: OverviewHost }) {
   return (
     <section className="card host-card" aria-label={`Máy ${h.name}`}>
@@ -149,9 +166,9 @@ function HostCard({ h }: { h: OverviewHost }) {
         {h.open_incidents > 0 && <span className="badge-sm st-open">{h.open_incidents} sự cố</span>}
       </div>
       <dl className="kv">
-        <dt>CPU</dt><dd>{pct(h.cpu_percent)}</dd>
-        <dt>RAM</dt><dd>{pct(h.memory_percent)}</dd>
-        <dt>Đĩa /</dt><dd>{pct(h.disk_percent)}</dd>
+        <HostGaugeRow label="CPU" value={h.cpu_percent} />
+        <HostGaugeRow label="RAM" value={h.memory_percent} />
+        <HostGaugeRow label="Đĩa /" value={h.disk_percent} />
         <dt>Uptime</dt><dd>{duration(h.uptime_s)}</dd>
       </dl>
       <div className="muted hint">Dịch vụ</div>
