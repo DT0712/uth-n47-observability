@@ -86,14 +86,21 @@ export function FaultsPage() {
         {simulated === true && <span className="badge-sm st-closed">Chế độ xem thử: giả lập, không đụng VM</span>}
         {simulated === false && <span className="badge-sm st-open">Lab thật: gây lỗi trên VM</span>}
       </div>
-      <div className="grid-2">
+      <div className="faults-bento-top">
         <div className="col">
           {isAdmin && <RunForm scenarios={scenarios.data} onStarted={runs.refresh} onContextChange={setFormCtx} />}
           <ActiveRuns runs={active} isAdmin={isAdmin} onChange={runs.refresh} />
         </div>
         <div className="col">
           <LiveScenarioCard host={focusHost} scenario={focusScenario} activeRun={active[0] ?? null} />
+        </div>
+      </div>
+
+      <div className="faults-bento-bottom">
+        <div className="col">
           <DetectionSummaryCard runs={runs.data?.items ?? null} />
+        </div>
+        <div className="col">
           <Card title="Lịch sử lần chạy" sub={runs.data ? `${runs.data.total} lần` : " "}
                 actions={isAdmin ? (
                   <div className="actions">
