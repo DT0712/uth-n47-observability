@@ -22,24 +22,92 @@ code { font-size: 0.7812rem; }
     grid-template-columns: 1fr;
   }
 }
+.svc-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.svc-bento-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--bg-inset);
+}
+.chart-compact { width: 100%; height: 160px; }
+
 .thresholds-bento {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
+.bullet-cell { display: flex; flex-direction: column; gap: 4px; }
+.bullet-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.bullet-track {
+  position: relative;
+  height: 8px;
+  width: 100%;
+  background: var(--bg-inset);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: visible;
+}
+.bullet-fill { height: 100%; border-radius: 3px; }
+.bullet-peak {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--text-muted);
+  border-radius: 1px;
+}
+.bullet-target {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--sev-critical);
+  border-radius: 1px;
+}
+
 .incidents-kpis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 12px;
   margin-bottom: 16px;
+}
+.runbook-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.runbook-search {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-small);
+  box-sizing: border-box;
+}
+.runbook-search:focus {
+  outline: 2px solid var(--brand-600);
+  outline-offset: -1px;
+  border-color: var(--brand-600);
+}
+@media (max-width: 1199px) {
+  .incidents-kpis { grid-template-columns: repeat(3, 1fr); }
 }
 @media (max-width: 1099px) {
   .thresholds-bento {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 899px) {
+@media (max-width: 799px) {
   .incidents-kpis { grid-template-columns: repeat(2, 1fr); }
 }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
