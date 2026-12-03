@@ -21,6 +21,7 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 import { OverviewPage } from "../pages/OverviewPage";
 import { RunbookPage } from "../pages/RunbookPage";
 import { ThresholdsPage } from "../pages/ThresholdsPage";
+import { UptimePage } from "../pages/UptimePage";
 import type { Role } from "../types";
 
 function RequireAuth() {
@@ -82,6 +83,7 @@ export function AppRoutes() {
         <Route path="/may-dich-vu" element={<HostListPage />} />
         <Route path="/may-dich-vu/:id" element={<HostDetailPage />} />
         <Route path="/may-dich-vu/dich-vu/:id" element={<ServiceDetailPage />} />
+        <Route path="/uptime" element={<UptimePage />} />
         <Route path="/su-co" element={<IncidentListPage />} />
         <Route path="/su-co/:id" element={<IncidentDetailPage />} />
         <Route path="/runbook" element={<RunbookPage />} />

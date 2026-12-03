@@ -113,6 +113,7 @@ Dùng cùng khung (sidebar, breadcrumb, chip lọc, khoảng thời gian) và c�
 |---|---|
 | Đăng nhập | Thẻ 2 nửa giữa trang: nửa trái nền than chì/xanh ngọc với logo và minh họa tủ máy chủ (đèn đứng yên), nửa phải là form; dưới 900 px chỉ còn form |
 | Máy & dịch vụ (chi tiết) | Hàng ô KPI của máy (CPU, RAM, đĩa, mạng, uptime); lưới biểu đồ 2 cột; thẻ dịch vụ con; thẻ sự cố liên quan; nút "Mở Grafana" |
+| Điểm cuối & Uptime SLA | 4 ô KPI tổng hợp (online, SLA TB, độ trễ đầu cuối, đầu nối lỗi); danh sách đầu nối Blackbox với thanh trạng thái 60 khoảng và mốc SLA; biểu đồ độ trễ phản hồi + bảng đối chiếu cam kết SLA; khoảng thời gian trên URL (`?range=`) |
 | Sự cố (danh sách) | Chip lọc trạng thái/mức độ/máy/cảnh báo; một thẻ bảng rộng, phân trang |
 | Sự cố (chi tiết) | 2 cột: trái là thông tin + các đợt cảnh báo + dòng thời gian + nút thao tác (Xác nhận, Ghi chú, Báo giả, Đóng); phải là runbook |
 | Runbook | Danh sách bên trái, nội dung Markdown bên phải |

@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard, Server, AlertOctagon, BookOpen, Flame, Sliders, Shield,
+  LayoutDashboard, Server, Activity, AlertOctagon, BookOpen, Flame, Sliders, Shield,
   ChevronLeft, ChevronRight, LogOut, KeyRound, Sun, Moon, Keyboard
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
@@ -12,6 +12,7 @@ import { Brand } from "./Logo";
 const ITEMS = [
   { to: "/tong-quan", label: "Tổng quan", icon: LayoutDashboard },
   { to: "/may-dich-vu", label: "Máy & dịch vụ", icon: Server },
+  { to: "/uptime", label: "Điểm cuối & SLA", icon: Activity },
   { to: "/su-co", label: "Sự cố", icon: AlertOctagon },
   { to: "/runbook", label: "Runbook", icon: BookOpen },
   { to: "/kich-ban-loi", label: "Kịch bản lỗi", icon: Flame },

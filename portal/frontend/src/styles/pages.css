@@ -138,3 +138,87 @@ code.detail { display: block; max-width: 420px; white-space: normal; word-break:
   border: 1px solid var(--line); border-radius: var(--radius-control); padding: 7px 12px;
   font: inherit; font-size: var(--fs-small); min-height: 34px; box-sizing: border-box;
 }
+
+/* Điểm cuối & Uptime SLA */
+.uptime-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.uptime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.uptime-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--bg-inset);
+}
+.uptime-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.uptime-item-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.uptime-endpoint {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.uptime-item-stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.uptime-bars {
+  display: grid;
+  grid-template-columns: repeat(60, 1fr);
+  gap: 4px;
+  height: 28px;
+}
+.uptime-bar {
+  display: block;
+  border-radius: 2px;
+  height: 100%;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.uptime-bar:hover { opacity: 0.8; }
+.uptime-bar.is-up       { background: var(--status-up); }
+.uptime-bar.is-degraded { background: var(--sev-warning); }
+.uptime-bar.is-down     { background: var(--sev-critical); }
+.uptime-bar.is-empty    { background: var(--bg-surface); border: 1px solid var(--line); }
+.uptime-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.uptime-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+@media (max-width: 1099px) {
+  .uptime-bento { grid-template-columns: 1fr; }
+}
+@media (max-width: 899px) {
+  .uptime-kpis { grid-template-columns: repeat(2, 1fr); }
+  .uptime-bars { gap: 2px; height: 24px; }
+}
