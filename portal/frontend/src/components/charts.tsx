@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { metricAxis, metricValue, num1 } from "../format";
 import { useTheme } from "../hooks/useTheme";
-import type { MetricSeries } from "../types";
+import type { IncidentSummary, MetricSeries } from "../types";
 import { EChart, token, type EChartsOption } from "./EChart";
 
 const FALLBACK = ["--chart-1", "--chart-2", "--chart-3", "--chart-4"];
@@ -207,4 +207,103 @@ export function DetectionBarCard({ rows }: { rows: { name: string; mean: number;
     };
   }, [rows, theme]);
   return <EChart className="chart" option={option} label="Thời gian phát hiện trung bình theo kịch bản" />;
+}
+
+/** Biểu đồ cột xếp chồng phân bố sự cố theo khung giờ hoặc ngày, chia theo mức độ nghiêm trọng. */
+export function IncidentTimelineCard({ items }: { items: IncidentSummary[] }) {
+  const { theme } = useTheme();
+  const option = useMemo<EChartsOption>(() => {
+    const isDark = theme === "dark";
+    const textColor = token("--text", isDark ? "#ededed" : "#1f2933");
+    const muted = token("--text-muted", isDark ? "#707070" : "#6b7280");
+    const grid = token("--chart-grid", isDark ? "rgba(255,255,255,0.06)" : "#eef0f3");
+    const bgSurface = token("--bg-surface", isDark ? "#0a0a0a" : "#ffffff");
+    const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.12)" : "#e4e7eb");
+
+    const times = items.map((i) => new Date(i.opened_at).getTime()).filter((t) => !Number.isNaN(t));
+    const spanMs = times.length ? Math.max(...times) - Math.min(...times) : 0;
+    const byHour = spanMs <= 72 * 3600 * 1000;
+
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const bucketKey = (iso: string) => {
+      const d = new Date(iso);
+      if (byHour) return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:00`;
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+    const bucketLabel = (key: string) => {
+      if (byHour) {
+        const [ymd, hm] = key.split(" ");
+        const [, m, d] = ymd.split("-");
+        return `${d}/${m} ${hm}`;
+      }
+      const [, m, d] = key.split("-");
+      return `${d}/${m}`;
+    };
+
+    const map = new Map<string, { critical: number; warning: number; info: number }>();
+    for (const item of items) {
+      const k = bucketKey(item.opened_at);
+      const cur = map.get(k) ?? { critical: 0, warning: 0, info: 0 };
+      cur[item.severity] = (cur[item.severity] ?? 0) + 1;
+      map.set(k, cur);
+    }
+    const keys = [...map.keys()].sort();
+
+    return {
+      animation: false,
+      grid: { left: 8, right: 12, top: 28, bottom: 8, containLabel: true },
+      legend: {
+        top: 0, right: 0, icon: "roundRect", itemWidth: 10, itemHeight: 6, itemGap: 12,
+        textStyle: { color: muted, fontSize: 11 },
+      },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        backgroundColor: bgSurface,
+        borderColor: lineBorder,
+        borderWidth: 1,
+        textStyle: { color: textColor, fontSize: 12 },
+      },
+      xAxis: {
+        type: "category",
+        data: keys.map(bucketLabel),
+        axisLine: { lineStyle: { color: grid } },
+        axisTick: { show: false },
+        axisLabel: { color: muted, fontSize: 11, hideOverlap: true },
+      },
+      yAxis: {
+        type: "value",
+        minInterval: 1,
+        axisLabel: { color: muted, fontSize: 11 },
+        splitLine: { lineStyle: { color: grid, width: 1 } },
+      },
+      series: [
+        {
+          name: "Nghiêm trọng",
+          type: "bar",
+          stack: "inc",
+          barMaxWidth: 24,
+          itemStyle: { color: token("--sev-critical", "#f87171") },
+          data: keys.map((k) => map.get(k)!.critical),
+        },
+        {
+          name: "Cao",
+          type: "bar",
+          stack: "inc",
+          barMaxWidth: 24,
+          itemStyle: { color: token("--sev-warning", "#fbbf24") },
+          data: keys.map((k) => map.get(k)!.warning),
+        },
+        {
+          name: "Thấp",
+          type: "bar",
+          stack: "inc",
+          barMaxWidth: 24,
+          itemStyle: { color: token("--sev-info", "#38bdf8") },
+          data: keys.map((k) => map.get(k)!.info),
+        },
+      ],
+    };
+  }, [items, theme]);
+  return <EChart className="chart-compact" option={option} label="Phân bố sự cố theo thời gian" />;
 }
