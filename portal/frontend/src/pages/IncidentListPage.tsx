@@ -5,10 +5,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { IncidentTimelineCard } from "../components/charts";
 import { SkeletonTable } from "../components/Skeleton";
 import { Pagination } from "../components/Pagination";
 import { CustomSelect } from "../components/CustomSelect";
-import { ago, time } from "../format";
+import { ago, duration, time } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
 
@@ -49,6 +50,22 @@ export function IncidentListPage() {
     get("severity") || get("host") || get("alertname") || get("firing") || get("false_positive") || get("test"),
   );
   const resetFilters = () => setParams(new URLSearchParams(), { replace: true });
+
+  const responseStats = useMemo(() => {
+    const items = list.data?.items ?? [];
+    const ackDiffs = items
+      .filter((i) => i.acknowledged_at)
+      .map((i) => (new Date(i.acknowledged_at!).getTime() - new Date(i.opened_at).getTime()) / 1000)
+      .filter((s) => s >= 0);
+    const closeDiffs = items
+      .filter((i) => i.closed_at)
+      .map((i) => (new Date(i.closed_at!).getTime() - new Date(i.opened_at).getTime()) / 1000)
+      .filter((s) => s >= 0);
+    return {
+      mtta: ackDiffs.length ? ackDiffs.reduce((a, b) => a + b, 0) / ackDiffs.length : null,
+      mttr: closeDiffs.length ? closeDiffs.reduce((a, b) => a + b, 0) / closeDiffs.length : null,
+    };
+  }, [list.data]);
 
   return (
     <div className="page">
@@ -147,11 +164,21 @@ export function IncidentListPage() {
               {list.data.items.filter((i) => i.severity === "critical").length}
             </div>
           </div>
-          <div className="kpi">
-            <div className="label">Đã xác nhận (trang này)</div>
-            <div className="val">{list.data.items.filter((i) => i.status === "acknowledged").length}</div>
+          <div className="kpi" title="Mean Time To Acknowledge: thời gian trung bình từ lúc mở tới lúc xác nhận">
+            <div className="label">MTTA · Phản hồi TB</div>
+            <div className="val">{responseStats.mtta !== null ? duration(responseStats.mtta) : "—"}</div>
+          </div>
+          <div className="kpi" title="Mean Time To Resolve: thời gian trung bình từ lúc mở tới lúc đóng sự cố">
+            <div className="label">MTTR · Xử lý TB</div>
+            <div className="val">{responseStats.mttr !== null ? duration(responseStats.mttr) : "—"}</div>
           </div>
         </div>
+      )}
+
+      {list.data && list.data.items.length >= 2 && (
+        <Card title="Phân bố sự cố theo thời gian" sub="Nhóm theo khung giờ hoặc ngày của các sự cố trên trang hiện tại">
+          <IncidentTimelineCard items={list.data.items} />
+        </Card>
       )}
 
       <Card title="Danh sách sự cố" sub={list.data ? `${list.data.total} sự cố` : " "}>
