@@ -2,12 +2,13 @@
 // Quy tắc nghiệp vụ được backend kiểm (BR-01, BR-04); giao diện chỉ bật/tắt nút theo `status` và `can_close`
 // và hiện nguyên thông báo lỗi của backend nếu thao tác bị từ chối.
 import { Check, CircleCheckBig, ExternalLink } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { LineChartCard } from "../components/charts";
 import { SkeletonTable, SkeletonText } from "../components/Skeleton";
 import { LoadFailed } from "../components/StatusPanel";
 import { TextDialog } from "../components/Dialog";
@@ -16,6 +17,7 @@ import { RunbookView } from "../components/RunbookView";
 import { ago, dateTime, EVENT_LABEL, time } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import type { IncidentDetail, IncidentEvent } from "../types";
+import { METRICS, type MetricKey } from "./overview/MainChart";
 import { useTitle } from "../hooks/useTitle";
 
 type DialogKind = "false_positive" | "close" | null;
@@ -78,6 +80,7 @@ export function IncidentDetailPage() {
           <TimelineCard inc={inc} onNote={(text) => act(() => ep.addNote(inc.id, text), "Đã thêm ghi chú")} />
         </div>
         <div className="col">
+          <IncidentContextChart inc={inc} />
           <Card title="Runbook" sub={inc.runbook ? inc.runbook.title : undefined}
                 actions={<Link className="btn" to={`/runbook?alert=${inc.alertname}`}>Mở trang runbook</Link>}>
             {!inc.runbook && <Empty>Chưa có runbook cho {inc.alertname}.</Empty>}
@@ -97,6 +100,52 @@ export function IncidentDetailPage() {
                     onSubmit={(text) => act(() => ep.closeIncident(inc.id, text), `Đã đóng sự cố #${inc.id}`)} onClose={() => setDialog(null)} />
       )}
     </div>
+  );
+}
+
+function defaultMetricForAlert(alertname: string): MetricKey {
+  const lower = alertname.toLowerCase();
+  if (lower.includes("mem")) return "memory";
+  if (lower.includes("latency") || lower.includes("slow") || lower.includes("probe")) return "latency";
+  if (lower.includes("nginx") || lower.includes("service") || lower.includes("error") || lower.includes("endpoint")) return "requests";
+  return "cpu";
+}
+
+function IncidentContextChart({ inc }: { inc: IncidentDetail }) {
+  const [metric, setMetric] = useState<MetricKey>(() => defaultMetricForAlert(inc.alertname));
+  useEffect(() => {
+    setMetric(defaultMetricForAlert(inc.alertname));
+  }, [inc.alertname]);
+
+  const host = inc.host ?? undefined;
+  const series = usePolling(
+    () => (host ? ep.getOverviewSeries("1h", { host }) : Promise.resolve(null)),
+    [host],
+    15000,
+  );
+  if (!host || !series.data || !series.data.metrics_available) return null;
+
+  const m = METRICS.find((x) => x.key === metric)!;
+  const set = series.data[metric];
+  if (!set || set.series.length === 0) return null;
+
+  return (
+    <Card
+      title={`Chỉ số máy ${host} (1 giờ qua)`}
+      sub="Ngữ cảnh thực tế quanh sự cố để đối chiếu khi xử lý"
+      actions={
+        <div className="chart-tabs" role="group" aria-label="Chọn chỉ số sự cố">
+          {METRICS.map((x) => (
+            <button key={x.key} type="button" aria-pressed={x.key === metric}
+                    className={x.key === metric ? "active" : ""} onClick={() => setMetric(x.key)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      <LineChartCard series={set.series} unit={m.unit} label={`Biểu đồ ${m.label} của ${host}`} />
+    </Card>
   );
 }
 
