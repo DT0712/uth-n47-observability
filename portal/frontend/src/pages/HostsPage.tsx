@@ -124,7 +124,11 @@ function IncidentsCard({ items, title = "Sự cố liên quan" }: { items: Incid
 export function HostListPage() {
   useTitle("Máy & dịch vụ");
   const overview = usePolling(() => ep.getOverview({}), []);
+  const series24h = usePolling(() => ep.getOverviewSeries("24h", {}), [], 60000);
   const o = overview.data;
+  const services = o?.hosts.flatMap((h) => h.services.map((s) => ({ ...s, hostName: h.name }))) ?? [];
+  const uptimeMap = new Map(series24h.data?.uptime.map((u) => [u.service_id, u.ratio]) ?? []);
+
   return (
     <div className="page">
       <div className="toolbar"><div className="breadcrumb"><strong>Máy & dịch vụ</strong></div></div>
@@ -136,6 +140,52 @@ export function HostListPage() {
         ))}
         {(o?.hosts ?? []).map((h) => <HostCard key={h.id} h={h} />)}
       </div>
+
+      {o && services.length > 0 && (
+        <div style={{ marginTop: 20 }}>
+          <Card title="Danh mục dịch vụ" sub={`${services.filter((s) => s.up).length}/${services.length} dịch vụ đang hoạt động · Uptime tính trong 24 giờ qua`}>
+            <div className="svc-bento-grid">
+              {services.map((s) => {
+                const ratio = uptimeMap.get(s.id);
+                const ratioPct = ratio != null ? ratio * 100 : null;
+                const barColor = ratioPct == null ? "var(--text-muted)"
+                  : ratioPct >= 99 ? "var(--status-up)" : ratioPct >= 95 ? "var(--sev-warning)" : "var(--sev-critical)";
+                return (
+                  <div className="svc-bento-card" key={s.id}>
+                    <div className="incident-head">
+                      <b style={{ fontSize: "0.9375rem" }}>
+                        <Link to={`/may-dich-vu/dich-vu/${s.id}`} style={{ textDecoration: "none" }}>{s.name}</Link>
+                      </b>
+                      <StatusBadge up={s.up} />
+                      {s.open_incidents > 0 && <span className="badge-sm st-open">{s.open_incidents} sự cố</span>}
+                    </div>
+                    <div className="muted" style={{ fontSize: "var(--fs-small)", marginTop: 6, display: "flex", justifyContent: "space-between", gap: 8 }}>
+                      <span>Máy: <b>{s.hostName}</b></span>
+                      {s.probe_ok !== null && (
+                        <span style={{ color: s.probe_ok ? "var(--status-up)" : "var(--sev-critical)" }}>
+                          Probe: {s.probe_ok ? "OK" : "Lỗi"}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ marginTop: 12 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", marginBottom: 4 }}>
+                        <span className="muted">Uptime 24h</span>
+                        <b style={{ fontVariantNumeric: "tabular-nums" }}>{ratioPct != null ? pct(ratioPct) : "—"}</b>
+                      </div>
+                      <div className="gauge-track">
+                        <div className="gauge-bar" style={{ width: `${ratioPct != null ? Math.min(100, Math.max(0, ratioPct)) : 0}%`, backgroundColor: barColor }} />
+                      </div>
+                    </div>
+                    <div className="actions" style={{ marginTop: 12 }}>
+                      <Link className="btn btn-sm" to={`/may-dich-vu/dich-vu/${s.id}`}>Chi tiết dịch vụ</Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
@@ -169,6 +219,7 @@ function HostCard({ h }: { h: OverviewHost }) {
         <HostGaugeRow label="CPU" value={h.cpu_percent} />
         <HostGaugeRow label="RAM" value={h.memory_percent} />
         <HostGaugeRow label="Đĩa /" value={h.disk_percent} />
+        <dt>Mạng ↓ / ↑</dt><dd>{bytesPerSec(h.network_rx_bps)} / {bytesPerSec(h.network_tx_bps)}</dd>
         <dt>Uptime</dt><dd>{duration(h.uptime_s)}</dd>
       </dl>
       <div className="muted hint">Dịch vụ</div>
