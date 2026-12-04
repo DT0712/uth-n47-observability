@@ -92,6 +92,22 @@ describe("máy & dịch vụ", () => {
       const inc = calls.find((c) => c.url.pathname === "/api/incidents");
       expect(inc?.url.searchParams.get("service")).toBe("nginx");
     });
+    expect(await screen.findByLabelText("Trạng thái: UP")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Khả dụng \(1h\): 100.*%/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sao chép probe" })).toBeInTheDocument();
+  });
+
+  it("danh sách máy: lọc theo trạng thái, tìm kiếm lưu trên URL và đặt lại", async () => {
+    mockFetch(routes());
+    openAt("/may-dich-vu");
+    await screen.findByRole("region", { name: "Máy web" });
+    await userEvent.click(screen.getByRole("button", { name: /Đang DOWN/ }));
+    expect(window.location.search).toContain("filter=down");
+    await userEvent.type(screen.getByLabelText("Tìm máy hoặc dịch vụ"), "khong-ton-tai");
+    expect(await screen.findByText(/Không có máy nào khớp bộ lọc hiện tại/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Đặt lại bộ lọc" }));
+    expect(window.location.search).toBe("");
+    expect(await screen.findByRole("region", { name: "Máy web" })).toBeInTheDocument();
   });
 });
 
