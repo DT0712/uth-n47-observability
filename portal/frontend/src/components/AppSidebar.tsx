@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Server, AlertOctagon, BookOpen, Flame, Sliders, Shield,
-  ChevronLeft, ChevronRight, LogOut, KeyRound, Sun, Moon, Keyboard, Presentation
+  PanelLeftClose, PanelLeftOpen, LogOut, KeyRound, Sun, Moon, Keyboard, Presentation
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { setPresent, usePresent } from "../display";
@@ -66,7 +66,7 @@ export function AppSidebar({
           title={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
           aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
         >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          {collapsed ? <PanelLeftOpen size={16} strokeWidth={1.75} aria-hidden="true" /> : <PanelLeftClose size={16} strokeWidth={1.75} aria-hidden="true" />}
         </button>
       </div>
 
@@ -81,7 +81,7 @@ export function AppSidebar({
               className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
               title={collapsed ? i.label : undefined}
             >
-              <Icon size={18} strokeWidth={1.5} className="sidebar-icon" />
+              <Icon size={18} strokeWidth={1.65} className="sidebar-icon" aria-hidden="true" />
               {!collapsed && <span className="sidebar-label">{i.label}</span>}
             </NavLink>
           );
@@ -98,7 +98,7 @@ export function AppSidebar({
             title={theme === "dark" ? "Chuyển sang giao diện sáng (T)" : "Chuyển sang giao diện tối (T)"}
             aria-label="Đổi giao diện"
           >
-            {theme === "dark" ? <Sun size={17} strokeWidth={1.5} /> : <Moon size={17} strokeWidth={1.5} />}
+            {theme === "dark" ? <Sun size={17} strokeWidth={1.65} aria-hidden="true" /> : <Moon size={17} strokeWidth={1.65} aria-hidden="true" />}
             {!collapsed && <span>{theme === "dark" ? "Sáng" : "Tối"}</span>}
           </button>
           <button
@@ -108,7 +108,7 @@ export function AppSidebar({
             title="Bảng phím tắt (?)"
             aria-label="Phím tắt"
           >
-            <Keyboard size={17} strokeWidth={1.5} />
+            <Keyboard size={17} strokeWidth={1.65} aria-hidden="true" />
             {!collapsed && <span>Phím tắt</span>}
           </button>
         </div>
@@ -120,7 +120,7 @@ export function AppSidebar({
           title={present ? "Tắt chế độ Trình chiếu" : "Bật chế độ Trình chiếu: chữ to, tương phản cao cho máy chiếu"}
           onClick={() => setPresent(!present)}
         >
-          <Presentation size={17} strokeWidth={1.5} aria-hidden="true" />
+          <Presentation size={17} strokeWidth={1.65} aria-hidden="true" />
           {!collapsed && <span>Trình chiếu</span>}
         </button>
 

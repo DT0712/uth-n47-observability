@@ -15,7 +15,9 @@ export function KpiTile({ icon: Icon, label, value, tone, to, note, loading = fa
   const shown = useCountUp(value, usePresent() && !loading);
   const body = (
     <>
-      <Icon size={26} strokeWidth={1.5} aria-hidden="true" />
+      <span className="kpi-icon" aria-hidden="true">
+        <Icon size={20} strokeWidth={1.75} />
+      </span>
       <div>
         <div className="label">{label}</div>
         {loading ? <Skeleton width={56} height={26} /> : (
