@@ -96,3 +96,32 @@
   .login-card, .spin, .li-led, .li-bell, .li-line, .li-peak, .li-float { animation: none; }
 }
 html[data-present] .login-form .field input { border-color: #9aa8ad; }
+
+[data-theme="dark"] .login-page {
+  background-color: #000000;
+  background-image: none;
+}
+[data-theme="dark"] .login-card {
+  background: #0a0a0a;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+[data-theme="dark"] .login-hero {
+  background: #0a0a0a;
+  color: #ededed;
+  border-right: 1px solid var(--line);
+}
+[data-theme="dark"] .login-hero-brand .logo-mark rect { fill: rgba(255, 255, 255, 0.12); }
+[data-theme="dark"] .login-hero-brand .logo-mark path { stroke: #2dd4bf; }
+[data-theme="dark"] .login-form .field input {
+  background: var(--bg-inset);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+[data-theme="dark"] .password-toggle:hover { background: var(--bg-inset); }
+[data-theme="dark"] .login-form .form-error { background: var(--danger-bg); color: var(--danger); }
+[data-theme="dark"] .btn-login {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+}
+[data-theme="dark"] .btn-login:hover:not(:disabled) { background: var(--btn-primary-hover); }
