@@ -5,9 +5,13 @@
   --bg-dots: rgba(15, 118, 110, 0.13);  /* họa tiết chấm mờ ở góc trang */
   --bg-card: #f1f3f5;
   --bg-surface: #ffffff;
+  --bg-sidebar: #ffffff;
+  --bg-inset: #f4f6f8;
   --text: #1f2933;
+  --text-secondary: #4b5563;
   --text-muted: #6b7280;
   --line: #e4e7eb;
+  --line-strong: #d1d5db;
   --nav-active: var(--brand-700);  /* menu, tab, mục đang chọn: xanh ngọc đậm như trang đăng nhập */
 
   /* Màu chủ đạo: xanh ngọc (đồng bộ ảnh nền và trang đăng nhập) */
@@ -43,7 +47,10 @@
   --chip-incident-bg: #f1e3fb; --chip-incident-fg: #7a3cb0;
   --chip-fault-bg: #d5f2ec;   --chip-fault-fg: #115e59;
   --radius-card: 12px;
+  --radius-control: 8px;
   --radius-pill: 999px;
+  --dur-fast: 150ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Ô KPI pastel: nền / icon */
   --kpi-peach-bg: #fdebdd;  --kpi-peach-fg: #d9692f;
@@ -83,12 +90,43 @@
   --chart-threshold: #e59a9a;
 
   --font: "Inter", system-ui, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Cỡ chữ theo rem: chế độ Trình chiếu chỉ cần đổi cỡ chữ gốc của <html> là mọi chữ to theo (khoảng cách giữ nguyên) */
   --fs-small: 0.8125rem;  /* 13px */
   --fs-body: 0.875rem;    /* 14px */
   --fs-card-title: 1rem;  /* 16px */
+  --fs-title: 1.125rem;   /* 18px */
   --fs-kpi: 1.625rem;     /* 26px */
   --gap: 16px;
+}
+
+/* Chế độ tối (Carbon Neutral) */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: #000000;
+  --bg-card: #0a0a0a;
+  --bg-surface: #0a0a0a;
+  --bg-sidebar: #000000;
+  --bg-inset: #171717;
+  --text: #ededed;
+  --text-secondary: #a1a1a1;
+  --text-muted: #707070;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --brand-50: #171717;
+  --brand-100: #262626;
+  --brand-200: #404040;
+  --brand-600: #14b8a6;
+  --brand-700: #2dd4bf;
+  --brand-800: #5eead4;
+  --brand-900: #99f6e4;
+  --btn-border: var(--line-strong);
+  --btn-hover-bg: #1c1c1c;
+  --table-head-bg: #141414;
+  --table-head-fg: var(--text-secondary);
+  --table-row-alt: #0f0f0f;
+  --table-row-hover: #141414;
+  --table-bg: var(--bg-surface);
 }
 
 /* ---------------------------------------------------------- chế độ Trình chiếu (display.ts)

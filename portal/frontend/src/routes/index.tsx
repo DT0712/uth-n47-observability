@@ -1,12 +1,16 @@
 // Bảng đường dẫn -> màn hình. RequireAuth chặn người chưa đăng nhập; RequireRole ẩn trang admin với operator
 // (chỉ để ẩn giao diện — quyền thật luôn được kiểm ở backend).
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { AppHeader } from "../components/AppHeader";
+import { AppSidebar } from "../components/AppSidebar";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { NocLayer } from "../components/NocLayer";
+import { ShortcutsModal } from "../components/ShortcutsModal";
 import { SkeletonText } from "../components/Skeleton";
+import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
+import { useTheme } from "../hooks/useTheme";
 import { AdminPage } from "../pages/AdminPage";
 import { ChangePasswordPage } from "../pages/ChangePasswordPage";
 import { FaultRunPage, FaultsPage } from "../pages/FaultsPage";
@@ -25,16 +29,47 @@ function RequireAuth() {
   const { user, ready } = useAuth();
   const location = useLocation();
   const present = usePresent();
+  const { theme, toggleTheme } = useTheme();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    return localStorage.getItem("obslab_sidebar_collapsed") === "true";
+  });
+
+  const toggleSidebar = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem("obslab_sidebar_collapsed", String(next));
+      return next;
+    });
+  };
+
+  useGlobalShortcuts({
+    onToggleTheme: toggleTheme,
+    onToggleSidebar: toggleSidebar,
+    onOpenShortcuts: () => setShortcutsOpen(true),
+  });
+
   if (!ready) return <div className="page"><SkeletonText lines={4} label="Đang tải" /></div>;
   if (!user) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname + location.search }} />;
   return (
-    <>
-      <div className="header-shell"><AppHeader /></div>
-      {present && <NocLayer />}
-      <ErrorBoundary resetKey={location.pathname}>
-        <Outlet />
-      </ErrorBoundary>
-    </>
+    <div className="app-layout">
+      <div className="header-shell">
+        <AppSidebar
+          collapsed={collapsed}
+          onToggle={toggleSidebar}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+        />
+      </div>
+      <div className="app-content">
+        {present && <NocLayer />}
+        <ErrorBoundary resetKey={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
+      </div>
+      <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+    </div>
   );
 }
 
