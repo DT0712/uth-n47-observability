@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { CustomSelect } from "../components/CustomSelect";
 import { SkeletonText } from "../components/Skeleton";
 import { pct } from "../format";
 import { usePolling } from "../hooks/usePolling";
@@ -77,9 +78,13 @@ function FalsePositiveCard() {
   return (
     <Card title="Tỉ lệ báo giả" sub="Sự cố đánh dấu báo giả / sự cố thật, theo thời điểm mở. Cảnh báo nhiều báo giả là ứng viên chỉnh ngưỡng hoặc for."
           actions={
-            <select className="range-select" aria-label="Khoảng thời gian" value={range} onChange={(e) => setRange(e.target.value)}>
-              {RANGES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            <CustomSelect
+              className="range-select"
+              aria-label="Khoảng thời gian"
+              value={range}
+              onChange={setRange}
+              options={RANGES}
+            />
           }>
       {report.error && <ErrorBox>Không tải được báo cáo: {report.error.message}</ErrorBox>}
       {!r && !report.error && <SkeletonText lines={4} label="Đang tải báo cáo" />}
