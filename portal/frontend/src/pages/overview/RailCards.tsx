@@ -1,13 +1,17 @@
 // Cột phải tổng quan: donut sự cố, danh sách sự cố hiện tại, cảnh báo đang firing.
+import { Link } from "react-router-dom";
+import { qs } from "../../api/client";
 import { Card, Empty } from "../../components/Card";
 import { DonutCard } from "../../components/charts";
 import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../../components/Badges";
 import { SkeletonChart, SkeletonTable } from "../../components/Skeleton";
 import { token } from "../../components/EChart";
 import { SEVERITY_LABEL, time } from "../../format";
-import type { IncidentSummary } from "../../types";
+import type { AlertEpisode, IncidentSummary } from "../../types";
 
-export function SeverityDonut({ items, total, loading }: { items: IncidentSummary[]; total: number; loading: boolean }) {
+export function SeverityDonut({ items, total, loading, host, service }: {
+  items: IncidentSummary[]; total: number; loading: boolean; host?: string; service?: string;
+}) {
   const counts = { critical: 0, warning: 0, info: 0 } as Record<string, number>;
   const byAlert = new Map<string, { severity: string; n: number }>();
   for (const i of items) {
@@ -32,7 +36,11 @@ export function SeverityDonut({ items, total, loading }: { items: IncidentSummar
         {top.length === 0 ? <p className="muted">Không có sự cố.</p> : (
           <ul className="legend-list">
             {top.map(([name, x]) => (
-              <li key={name}><SeverityBadge severity={x.severity} /> {name}<span className="count">{x.n}</span></li>
+              <li key={name}>
+                <Link className="legend-link" to={`/su-co${qs({ alertname: name, host, service })}`}>
+                  <SeverityBadge severity={x.severity} /> <span>{name}</span><span className="count">{x.n}</span>
+                </Link>
+              </li>
             ))}
           </ul>
         )}
@@ -68,22 +76,32 @@ export function CurrentIncidents({ items, onOpen }: { items: IncidentSummary[] |
 }
 
 export function CurrentAlerts({ items }: {
-  items: { id: number; alertname: string; instance: string; severity: string; first_received_at: string }[] | null;
+  items: AlertEpisode[] | null;
 }) {
   return (
-    <Card title="Cảnh báo hiện tại" sub="Các đợt đang firing">
+    <Card title="Cảnh báo hiện tại" sub="Các đợt đang firing"
+          actions={<Link className="btn btn-xs" to="/su-co?tab=canh-bao">Xem lịch sử</Link>}>
       {!items ? <SkeletonTable rows={2} cols={2} label="Đang tải cảnh báo" />
         : items.length === 0 ? <Empty>Không có cảnh báo đang firing.</Empty> : (
         <ul className="alert-feed">
-          {items.map((a) => (
-            <li key={a.id}>
-              <SeverityBadge severity={a.severity} />
-              <div>
-                <div className="row-title">{a.alertname}</div>
-                <div className="row-meta">{a.instance} · {time(a.first_received_at)}</div>
-              </div>
-            </li>
-          ))}
+          {items.map((a) => {
+            const inner = (
+              <>
+                <SeverityBadge severity={a.severity} />
+                <div>
+                  <div className="row-title">{a.alertname}</div>
+                  <div className="row-meta">{a.instance} · {time(a.first_received_at)}</div>
+                </div>
+              </>
+            );
+            return (
+              <li key={a.id}>
+                {a.incident_id ? (
+                  <Link className="alert-feed-link" to={`/su-co/${a.incident_id}`}>{inner}</Link>
+                ) : inner}
+              </li>
+            );
+          })}
         </ul>
       )}
     </Card>

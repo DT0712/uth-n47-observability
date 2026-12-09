@@ -4,9 +4,11 @@ import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Server, Activity, AlertOctagon, BookOpen, Flame, Sliders, Shield,
-  ChevronLeft, ChevronRight, LogOut, KeyRound, Sun, Moon, Keyboard
+  ChevronLeft, ChevronRight, LogOut, KeyRound, Sun, Moon, Keyboard, X
 } from "lucide-react";
+import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
+import { usePolling } from "../hooks/usePolling";
 import { Brand } from "./Logo";
 
 const ITEMS = [
@@ -26,18 +28,23 @@ export function AppSidebar({
   theme = "light",
   onToggleTheme,
   onOpenShortcuts,
+  mobileOpen = false,
+  onCloseMobile,
 }: {
   collapsed: boolean;
   onToggle: () => void;
   theme?: "light" | "dark";
   onToggleTheme?: () => void;
   onOpenShortcuts?: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }) {
   const { user, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const initials = (user?.username ?? "?").slice(0, 2).toUpperCase();
+  const health = usePolling(() => ep.getHealth(), [], 30000);
 
   // Đóng dropdown khi click ra ngoài
   useEffect(() => {
@@ -52,11 +59,15 @@ export function AppSidebar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [userMenuOpen]);
 
+  const h = health.data;
+  const healthText = !h ? "" : h.status === "ok" ? "Hệ thống sẵn sàng" : !h.database ? "Lỗi CSDL" : "Mất Prometheus";
+  const healthDot = !h ? "unknown" : h.status === "ok" ? "up" : "down";
+
   return (
-    <aside className={`app-sidebar ${collapsed ? "is-collapsed" : ""}`}>
+    <aside className={`app-sidebar ${collapsed ? "is-collapsed" : ""} ${mobileOpen ? "is-mobile-open" : ""}`}>
       {/* Đỉnh Sidebar: Logo + Nút Collapse */}
       <div className="sidebar-header">
-        <NavLink to="/tong-quan" className="sidebar-brand-link" aria-label="Obslab Portal, về Tổng quan">
+        <NavLink to="/tong-quan" className="sidebar-brand-link" aria-label="Obslab Portal, về Tổng quan" onClick={onCloseMobile}>
           <Brand />
         </NavLink>
         <button
@@ -67,6 +78,14 @@ export function AppSidebar({
           aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        </button>
+        <button
+          type="button"
+          className="sidebar-mobile-close"
+          onClick={onCloseMobile}
+          aria-label="Đóng menu"
+        >
+          <X size={16} />
         </button>
       </div>
 
@@ -80,6 +99,7 @@ export function AppSidebar({
               to={i.to}
               className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
               title={collapsed ? i.label : undefined}
+              onClick={onCloseMobile}
             >
               <Icon size={18} strokeWidth={1.5} className="sidebar-icon" />
               {!collapsed && <span className="sidebar-label">{i.label}</span>}
@@ -88,8 +108,18 @@ export function AppSidebar({
         })}
       </nav>
 
-      {/* Đáy Sidebar: Tiện ích + Tài khoản người dùng */}
+      {/* Đáy Sidebar: Trạng thái hệ thống + Tiện ích + Tài khoản người dùng */}
       <div className="sidebar-footer">
+        {h && (
+          <div
+            className="sidebar-health"
+            role="status"
+            title={`${healthText} · API v${h.version} · DB: ${h.database ? "OK" : "Lỗi"} · Prometheus: ${h.prometheus ? "OK" : "Lỗi"}`}
+          >
+            <span className={`dot ${healthDot}`} aria-hidden="true" />
+            <span className="sidebar-health-text">{healthText}</span>
+          </div>
+        )}
         <div className="sidebar-tools">
           <button
             type="button"

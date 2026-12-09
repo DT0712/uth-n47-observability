@@ -9,13 +9,20 @@ echarts.use([BarChart, LineChart, PieChart, GridComponent, TooltipComponent, Leg
 
 export type EChartsOption = echarts.EChartsCoreOption;
 
-export function EChart({ option, className, label }: { option: EChartsOption; className?: string; label: string }) {
+export function EChart({ option, className, label, connectGroup }: {
+  option: EChartsOption; className?: string; label: string; connectGroup?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
 
   useEffect(() => {
     if (!ref.current) return;
-    chart.current = echarts.init(ref.current, undefined, { renderer: "canvas" });
+    const inst = echarts.init(ref.current, undefined, { renderer: "canvas" });
+    chart.current = inst;
+    if (connectGroup) {
+      inst.group = connectGroup;
+      echarts.connect(connectGroup);
+    }
     const ro = new ResizeObserver(() => chart.current?.resize());
     ro.observe(ref.current);
     return () => {
@@ -23,7 +30,7 @@ export function EChart({ option, className, label }: { option: EChartsOption; cl
       chart.current?.dispose();
       chart.current = null;
     };
-  }, []);
+  }, [connectGroup]);
 
   useEffect(() => {
     chart.current?.setOption(option, { notMerge: true });

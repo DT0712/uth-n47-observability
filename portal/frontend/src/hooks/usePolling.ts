@@ -1,5 +1,8 @@
 // Gọi lại một hàm lấy dữ liệu mỗi `intervalMs` (mặc định 15 s = chu kỳ scrape) và khi `deps` đổi.
+// Tạm dừng khi tab trình duyệt ẩn và tải lại ngay khi quay lại tab hoặc bấm phím tắt R (obslab:refresh).
 import { useCallback, useEffect, useRef, useState } from "react";
+
+export const REFRESH_EVENT = "obslab:refresh";
 
 export interface Polled<T> {
   data: T | null;
@@ -37,8 +40,21 @@ export function usePolling<T>(fetcher: () => Promise<T>, deps: unknown[], interv
   useEffect(() => {
     setLoading(true);
     run();
-    const t = window.setInterval(run, intervalMs);
-    return () => window.clearInterval(t);
+    const t = window.setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+        run();
+      }
+    }, intervalMs);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") run();
+    };
+    window.addEventListener(REFRESH_EVENT, run);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener(REFRESH_EVENT, run);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, intervalMs, run]);
 

@@ -21,7 +21,7 @@
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(22, 33, 31, 0.4);
+  background: var(--backdrop);
   display: grid;
   place-items: center;
   z-index: 50;
@@ -107,14 +107,26 @@
 .markdown h4 { font-size: 0.9375rem; margin: 18px 0 6px; }
 .markdown h5 { font-size: 0.875rem; margin: 14px 0 4px; }
 .markdown code { background: var(--bg-surface); border-radius: 6px; padding: 1px 5px; font-size: 0.7812rem; }
-.markdown pre { background: var(--bg-surface); border-radius: 10px; padding: 10px 12px; overflow-x: auto; }
-.markdown pre code { padding: 0; }
+.markdown pre {
+  position: relative; background: var(--bg-inset); border: 1px solid var(--line);
+  border-radius: 10px; padding: 12px 44px 12px 14px; overflow-x: auto;
+}
+.markdown pre code { padding: 0; background: transparent; }
+.code-block-wrap { position: relative; }
+.code-copy-btn {
+  position: absolute; top: 8px; right: 8px;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--bg-surface); color: var(--text-muted); font-size: 0.75rem;
+}
+.code-copy-btn:hover { background: var(--bg-inset); color: var(--text); border-color: var(--line-strong); }
 .markdown blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--line); color: var(--text-muted); }
 .markdown table { border-collapse: collapse; font-size: var(--fs-small); }
 .markdown th, .markdown td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .runbook-meta { display: flex; gap: 10px; align-items: center; font-size: var(--fs-small); margin-bottom: 6px; }
 
-.runbook-layout { display: grid; grid-template-columns: minmax(280px, max-content) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.runbook-layout { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+@media (max-width: 959px) { .runbook-layout { grid-template-columns: 1fr; } }
 .runbook-list { list-style: none; margin: 0; padding: 0; }
 .runbook-list a { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: var(--radius-control); text-decoration: none; font-size: var(--fs-small); color: var(--text-secondary); transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .runbook-list a:hover { background: var(--bg-inset); color: var(--text); }

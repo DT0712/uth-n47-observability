@@ -1,12 +1,13 @@
 // Quản trị (chỉ admin; UC13, UC14, FR-P07, FR-P16, FR-P17): tab Máy & dịch vụ, Người dùng, Nhật ký thao tác.
 // Tab nằm trên URL (?tab=nguoi-dung). Quy tắc (tự khóa, admin cuối, trùng tên…) do backend kiểm; giao diện hiện nguyên lỗi.
-import { KeyRound, Lock, LockOpen, Pencil, Plus, ScrollText, Server, Settings2, Shield, ShieldCheck,
+import { KeyRound, Lock, LockOpen, Pencil, Plus, ScrollText, Search, Server, Settings2, Shield, ShieldCheck,
          Trash2, Users } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { KpiTile } from "../components/KpiTile";
 import { useToast } from "../components/Toast";
 import { SkeletonTable } from "../components/Skeleton";
@@ -83,7 +84,7 @@ function AdminStats({ hosts, users, actions24h }: {
 
 /** Máy có màu riêng trên biểu đồ (tokens --series-*); máy khác dùng màu chung. */
 const HOST_TONE = new Set(["monitor", "web", "db"]);
-const KIND_LABEL: Record<string, string> = { database: "database", app: "app", web: "web", other: "khác" };
+const KIND_LABEL: Record<string, string> = { database: "Cơ sở dữ liệu", app: "Ứng dụng", web: "Web", other: "Khác" };
 
 // ------------------------------------------------------------------ máy & dịch vụ
 type HostForm = { name: string; address: string; prom_instance: string; grafana_dashboard_uid: string; description: string; enabled: boolean };
@@ -109,21 +110,17 @@ function changed<T extends Record<string, unknown>>(before: T, after: T): Partia
 function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
   const [hostEdit, setHostEdit] = useState<HostDetail | "new" | null>(null);
   const [svcEdit, setSvcEdit] = useState<{ svc: ServiceDetail | null; hostId: number } | null>(null);
+  const [confirmDel, setConfirmDel] = useState<{ kind: "host" | "service"; id: number; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
 
-  async function remove(kind: "host" | "service", id: number, name: string) {
-    const msg = kind === "host" ? `Xóa máy "${name}" và mọi dịch vụ của nó khỏi portal? (Không ảnh hưởng Prometheus.)`
-      : `Xóa dịch vụ "${name}" khỏi portal?`;
-    if (!window.confirm(msg)) return;
+  async function confirmRemove() {
+    if (!confirmDel) return;
+    const { kind, id, name } = confirmDel;
     setError(null);
-    try {
-      await (kind === "host" ? ep.deleteHost(id) : ep.deleteService(id));
-      toast.success(kind === "host" ? `Đã xóa máy ${name}` : `Đã xóa dịch vụ ${name}`);
-      hosts.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Không xóa được");
-    }
+    await (kind === "host" ? ep.deleteHost(id) : ep.deleteService(id));
+    toast.success(kind === "host" ? `Đã xóa máy ${name}` : `Đã xóa dịch vụ ${name}`);
+    hosts.refresh();
   }
 
   return (
@@ -163,7 +160,7 @@ function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
                               <span className="row-actions">
                                 <button className="btn btn-xs" onClick={() => setSvcEdit({ svc: s, hostId: h.id })}>
                                   <Pencil size={12} aria-hidden="true" />Sửa</button>
-                                <button className="btn btn-xs btn-danger" onClick={() => void remove("service", s.id, s.name)}>
+                                <button className="btn btn-xs btn-danger" onClick={() => setConfirmDel({ kind: "service", id: s.id, name: s.name })}>
                                   <Trash2 size={12} aria-hidden="true" />Xóa</button>
                               </span>
                             </li>
@@ -177,7 +174,7 @@ function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
                     <td className="center">
                       <div className="row-actions center">
                         <button className="btn btn-sm" onClick={() => setHostEdit(h)}><Pencil size={14} aria-hidden="true" />Sửa</button>
-                        <button className="btn btn-sm btn-danger" onClick={() => void remove("host", h.id, h.name)}>
+                        <button className="btn btn-sm btn-danger" onClick={() => setConfirmDel({ kind: "host", id: h.id, name: h.name })}>
                           <Trash2 size={14} aria-hidden="true" />Xóa</button>
                       </div>
                     </td>
@@ -191,6 +188,17 @@ function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
       {hostEdit && <HostModal host={hostEdit === "new" ? null : hostEdit} onClose={() => setHostEdit(null)} onSaved={hosts.refresh} />}
       {svcEdit && <ServiceModal svc={svcEdit.svc} hostId={svcEdit.hostId} hosts={hosts.data ?? []}
                                 onClose={() => setSvcEdit(null)} onSaved={hosts.refresh} />}
+      {confirmDel && (
+        <ConfirmDialog
+          title={confirmDel.kind === "host" ? `Xóa máy ${confirmDel.name}` : `Xóa dịch vụ ${confirmDel.name}`}
+          message={confirmDel.kind === "host"
+            ? `Xóa máy "${confirmDel.name}" và mọi dịch vụ của nó khỏi portal? Thao tác này không ảnh hưởng cấu hình Prometheus.`
+            : `Xóa dịch vụ "${confirmDel.name}" khỏi danh mục hiển thị của portal?`}
+          confirmLabel="Xóa"
+          onConfirm={confirmRemove}
+          onClose={() => setConfirmDel(null)}
+        />
+      )}
     </>
   );
 }
@@ -259,10 +267,10 @@ function ServiceModal({ svc, hostId, hosts, onClose, onSaved }: {
           value={f.kind}
           onChange={(val) => set("kind", val)}
           options={[
-            { value: "web", label: "web" },
-            { value: "app", label: "app" },
-            { value: "database", label: "database" },
-            { value: "other", label: "other" },
+            { value: "web", label: "Web" },
+            { value: "app", label: "Ứng dụng" },
+            { value: "database", label: "Cơ sở dữ liệu" },
+            { value: "other", label: "Khác" },
           ]}
         />
       </Field>
@@ -283,8 +291,19 @@ function UsersTab({ users }: { users: Polled<Page<User>> }) {
   const { user: me } = useAuth();
   const [creating, setCreating] = useState(false);
   const [resetFor, setResetFor] = useState<User | null>(null);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (users.data?.items ?? []).filter((u) => {
+      if (roleFilter && u.role !== roleFilter) return false;
+      if (q && !u.username.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [users.data, search, roleFilter]);
 
   async function patch(u: User, body: { role?: string; is_active?: boolean }) {
     setError(null);
@@ -303,8 +322,34 @@ function UsersTab({ users }: { users: Polled<Page<User>> }) {
       <Card title="Người dùng" sub="Quản trị viên có mọi quyền của Vận hành, thêm quản trị và chạy kịch bản lỗi"
             actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>
               <Plus size={16} aria-hidden="true" />Thêm người dùng</button>}>
+        <div className="chips" aria-label="Lọc người dùng">
+          <CustomSelect
+            className="filter-select"
+            aria-label="Lọc theo vai trò"
+            value={roleFilter}
+            onChange={setRoleFilter}
+            options={[
+              { value: "", label: "Mọi vai trò" },
+              { value: "admin", label: "Quản trị viên" },
+              { value: "operator", label: "Vận hành" },
+            ]}
+          />
+          <div className="search-input-wrap ml-auto">
+            <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+            <input
+              type="search"
+              className="search-input"
+              placeholder="Tìm tên đăng nhập…"
+              aria-label="Tìm người dùng"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
         {error && <ErrorBox>{error}</ErrorBox>}
-        {!users.data ? <SkeletonTable rows={3} cols={5} label="Đang tải người dùng" /> : (
+        {!users.data ? <SkeletonTable rows={3} cols={5} label="Đang tải người dùng" /> : filteredUsers.length === 0 ? (
+          <Empty>Không có người dùng nào khớp bộ lọc.</Empty>
+        ) : (
           <div className="table-pro-wrap">
             <table className="table-pro">
               <thead>
@@ -312,7 +357,7 @@ function UsersTab({ users }: { users: Polled<Page<User>> }) {
                   <th className="center">Thao tác</th></tr>
               </thead>
               <tbody>
-                {users.data.items.map((u) => {
+                {filteredUsers.map((u) => {
                   const self = u.id === me?.id;
                   return (
                     <tr key={u.id}>
@@ -441,11 +486,14 @@ function AuditTab({ users }: { users: Page<User> | null }) {
   const [action, setAction] = useState("");
   const [userId, setUserId] = useState("");
   const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
   const log = usePolling(() => ep.listAudit({
     action: action || undefined, user_id: userId ? Number(userId) : undefined,
-    from: from ? new Date(from).toISOString() : undefined, page, page_size: PAGE_SIZE,
-  }), [action, userId, from, page], 30000);
+    from: from ? new Date(from).toISOString() : undefined,
+    to: to ? new Date(to).toISOString() : undefined,
+    page, page_size: PAGE_SIZE,
+  }), [action, userId, from, to, page], 30000);
   return (
     <Card title="Nhật ký thao tác" sub="Rê chuột lên thời gian để xem giờ đầy đủ">
       <div className="chips">
@@ -470,6 +518,7 @@ function AuditTab({ users }: { users: Page<User> | null }) {
           ]}
         />
         <label className="check">Từ <input type="datetime-local" aria-label="Từ thời điểm" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} /></label>
+        <label className="check">Đến <input type="datetime-local" aria-label="Đến thời điểm" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} /></label>
       </div>
       {log.error && <ErrorBox>{log.error.message}</ErrorBox>}
       {log.data && log.data.items.length === 0 && <Empty>Không có mục nào.</Empty>}

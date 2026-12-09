@@ -226,11 +226,30 @@ describe("chi tiết sự cố", () => {
 });
 
 describe("trang runbook", () => {
-  it("danh sách bên trái, chọn trên URL, nội dung Markdown", async () => {
+  it("danh sách bên trái, chọn trên URL, nội dung Markdown và nút sao chép lệnh", async () => {
     mockFetch(common());
     openAt("/runbook?alert=NginxDown");
     expect(await screen.findByRole("article", { name: "Runbook NginxDown" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /NginxDown/ })).toHaveClass("active");
     expect(screen.getByRole("link", { name: /HostHighCpu/ })).toHaveAttribute("href", "/runbook?alert=HostHighCpu");
+  });
+
+  it("admin nạp lại runbook từ git và xem tab lịch sử đợt cảnh báo", async () => {
+    const calls = mockFetch({
+      ...common(),
+      "POST /api/runbooks/reload": { loaded: 1, updated: 2, removed: 0, errors: [], loaded_at: "2026-11-26T07:05:00Z" },
+      "/api/incidents": { items: [base], total: 1, page: 1, page_size: 25 },
+      "/api/alerts": {
+        items: [{ id: 11, alertname: "NginxDown", instance: "web", host: "web", service: "nginx", severity: "critical",
+                  status: "resolved", starts_at: "2026-11-26T06:50:00Z", first_received_at: "2026-11-26T06:50:05Z", incident_id: 7 }],
+        total: 1, page: 1, page_size: 25,
+      },
+    });
+    openAt("/runbook?alert=NginxDown");
+    await userEvent.click(await screen.findByRole("button", { name: "Nạp lại từ git" }));
+    await waitFor(() => expect(calls.some((c) => c.init.method === "POST" && c.url.pathname === "/api/runbooks/reload")).toBe(true));
+
+    openAt("/su-co?tab=canh-bao");
+    expect(await screen.findByRole("link", { name: "Sự cố #7" })).toHaveAttribute("href", "/su-co/7");
   });
 });

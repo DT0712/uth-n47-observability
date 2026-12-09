@@ -82,6 +82,15 @@
   --series-demo-app: #7356d6;  /* tím */
   --series-probe: #d6336c;     /* hồng */
   --chart-grid: rgba(20, 40, 37, 0.08);
+  --chart-pointer: #94a3b8;
+  --skeleton-base: #e9eeed;
+  --skeleton-highlight: #f4f7f6;
+  --backdrop: rgba(22, 33, 31, 0.42);
+  --hero-bg: #0f1716;
+  --hero-text: #f1f5f4;
+  --hero-muted: #9eb0ac;
+  --hero-brand: #2dd4bf;
+  --hero-logo-bg: rgba(255, 255, 255, 0.10);
 
   /* Đường biểu đồ (đối tượng chưa có màu riêng) */
   --chart-1: #12a39a;
@@ -182,6 +191,15 @@
 
   --chart-grid: rgba(255, 255, 255, 0.06);
   --chart-threshold: #f87171;
+  --chart-pointer: #525252;
+  --skeleton-base: #171717;
+  --skeleton-highlight: #262626;
+  --backdrop: rgba(0, 0, 0, 0.68);
+  --hero-bg: #0a0a0a;
+  --hero-text: #ededed;
+  --hero-muted: #a1a1a1;
+  --hero-brand: #2dd4bf;
+  --hero-logo-bg: rgba(255, 255, 255, 0.12);
 }
 
 

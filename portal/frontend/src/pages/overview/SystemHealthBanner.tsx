@@ -7,6 +7,7 @@ export function SystemHealthBanner({ o }: { o: Overview | null }) {
   if (!o) return null;
 
   const downHosts = o.hosts.filter((h) => h.up === false);
+  const upCount = o.hosts.filter((h) => h.up === true).length;
   const openIncidents = o.open_incidents.total;
   const firingCount = o.open_incidents.firing;
   const isHealthy = downHosts.length === 0 && openIncidents === 0;
@@ -27,7 +28,7 @@ export function SystemHealthBanner({ o }: { o: Overview | null }) {
           </div>
           <div className="health-banner-sub">
             {isHealthy
-              ? `3/3 máy chủ UP · ${o.hosts.flatMap((h) => h.services).filter((s) => s.up).length} dịch vụ đang chạy ổn định · Không có cảnh báo đang kích hoạt`
+              ? `${upCount}/${o.hosts.length} máy chủ UP · ${o.hosts.flatMap((h) => h.services).filter((s) => s.up).length} dịch vụ đang chạy ổn định · Không có cảnh báo đang kích hoạt`
               : `${downHosts.length > 0 ? `${downHosts.length} máy chủ mất kết nối. ` : ""}${openIncidents} sự cố đang mở (${firingCount} cảnh báo đang firing).`}
           </div>
         </div>
@@ -35,8 +36,8 @@ export function SystemHealthBanner({ o }: { o: Overview | null }) {
 
       <div className="health-banner-right">
         <div className="health-live-pill">
-          <span className="health-live-dot" />
-          <span>REALTIME 15S</span>
+          <span className="health-live-dot" aria-hidden="true" />
+          <span>Tự cập nhật 15 giây</span>
         </div>
       </div>
     </div>

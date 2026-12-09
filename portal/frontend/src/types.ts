@@ -283,3 +283,19 @@ export interface AuditEntry {
   detail: Record<string, unknown> | null;
   client_ip: string | null;
 }
+
+export interface SystemHealth {
+  status: "ok" | "degraded";
+  database: boolean;
+  prometheus: boolean;
+  version: string;
+  time: string;
+}
+
+export interface RunbookReloadResult {
+  loaded: number;
+  updated: number;
+  removed: number;
+  errors: string[];
+  loaded_at: string;
+}

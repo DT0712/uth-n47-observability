@@ -2,8 +2,10 @@
 import { api, download, qs } from "./client";
 import type {
   AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
-  RunbookSummary, TokenResponse, User,
+  RunbookReloadResult, RunbookSummary, SystemHealth, TokenResponse, User,
 } from "../types";
+
+export const getHealth = () => api<SystemHealth>("/api/health");
 
 export const login = (username: string, password: string) =>
   api<TokenResponse>("/api/auth/login", { method: "POST", body: JSON.stringify({ username, password }) });
@@ -20,6 +22,9 @@ export const getIncidents = (p: { from?: string; host?: string; service?: string
   api<Page<IncidentSummary>>(`/api/incidents${qs(p)}`);
 export const getFiringAlerts = (host?: string) =>
   api<Page<AlertEpisode>>(`/api/alerts${qs({ status: "firing", host, page_size: 20 })}`);
+export const listAlerts = (q: {
+  status?: string; host?: string; alertname?: string; from?: string; to?: string; page?: number; page_size?: number;
+}) => api<Page<AlertEpisode>>(`/api/alerts${qs(q)}`);
 
 // ---------------------------------------------------------- sự cố (GĐ6 phần 2)
 
@@ -32,6 +37,8 @@ export interface IncidentQuery {
   firing?: string;
   false_positive?: string;
   test?: string;
+  from?: string;
+  to?: string;
   sort?: string;
   page?: number;
   page_size?: number;
@@ -51,17 +58,18 @@ export const getFalsePositiveReport = (from?: string) =>
   api<FalsePositiveReport>(`/api/reports/false-positives${qs({ from })}`);
 
 export const listRunbooks = () => api<RunbookSummary[]>("/api/runbooks");
+export const reloadRunbooks = () => api<RunbookReloadResult>("/api/runbooks/reload", { method: "POST" });
 export const getRunbook = (alertname: string) => api<Runbook>(`/api/runbooks/${encodeURIComponent(alertname)}`);
 export const listHosts = () => api<HostItem[]>("/api/hosts");
 
 // ---------------------------------------------------------- máy & dịch vụ, ngưỡng (GĐ6 phần 3)
 export type MetricRange = "15m" | "1h" | "6h" | "24h" | "7d";
 export const getHost = (id: number) => api<HostDetail>(`/api/hosts/${id}`);
-export const getHostMetrics = (id: number, range: MetricRange) =>
-  api<MetricSeriesSet>(`/api/hosts/${id}/metrics${qs({ range })}`);
+export const getHostMetrics = (id: number, range: MetricRange | "custom", custom?: { start: string; end: string }) =>
+  api<MetricSeriesSet>(`/api/hosts/${id}/metrics${qs(range === "custom" && custom ? { start: custom.start, end: custom.end } : { range })}`);
 export const getService = (id: number) => api<ServiceDetail>(`/api/services/${id}`);
-export const getServiceMetrics = (id: number, range: MetricRange) =>
-  api<MetricSeriesSet>(`/api/services/${id}/metrics${qs({ range })}`);
+export const getServiceMetrics = (id: number, range: MetricRange | "custom", custom?: { start: string; end: string }) =>
+  api<MetricSeriesSet>(`/api/services/${id}/metrics${qs(range === "custom" && custom ? { start: custom.start, end: custom.end } : { range })}`);
 export const getThresholds = () => api<Threshold[]>("/api/thresholds");
 
 // ---------------------------------------------------------- kịch bản lỗi, báo cáo (GĐ6 phần 4)
@@ -83,8 +91,11 @@ export const listRuns = (q: { status?: string; scenario?: string; host?: string;
 export const getRun = (id: number) => api<FaultRunDetail>(`/api/faults/runs/${id}`);
 export const startRun = (body: FaultRunCreate) => api<FaultRun>("/api/faults/runs", { method: "POST", body: JSON.stringify(body) });
 export const stopRun = (id: number) => api<FaultRun>(`/api/faults/runs/${id}/stop`, { method: "POST" });
-export const downloadReport = (format: "csv" | "md", validOnly: boolean) =>
-  download(`/api/reports/fault-runs${qs({ format, valid_only: validOnly })}`);
+export const downloadReport = (
+  format: "csv" | "md",
+  validOnly: boolean,
+  filters?: { scenario?: string; from?: string; to?: string },
+) => download(`/api/reports/fault-runs${qs({ format, valid_only: validOnly, ...filters })}`);
 
 // ---------------------------------------------------------- quản trị, đổi mật khẩu (GĐ6 phần 5)
 export type HostInput = { name: string; address?: string | null; prom_instance: string; grafana_dashboard_uid?: string | null;

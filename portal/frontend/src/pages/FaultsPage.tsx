@@ -1,6 +1,6 @@
-import { Download, Square } from "lucide-react";
+import { Download, RefreshCw, RotateCcw, Square } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
@@ -9,7 +9,7 @@ import { StatusBadge } from "../components/Badges";
 import { DetectionBarCard, LineChartCard } from "../components/charts";
 import { useToast } from "../components/Toast";
 import { SkeletonTable, SkeletonText } from "../components/Skeleton";
-import { LoadFailed } from "../components/StatusPanel";
+import { LoadFailed, StatusPanel } from "../components/StatusPanel";
 import { Pagination } from "../components/Pagination";
 import { CustomSelect } from "../components/CustomSelect";
 import { ago, dateTime, num1, pct, ROLE_LABEL, RUN_STATUS_LABEL, STOP_REASON_LABEL } from "../format";
@@ -17,6 +17,13 @@ import { usePolling } from "../hooks/usePolling";
 import type { FaultRun, FaultRunDetail, FaultScenario } from "../types";
 import { METRICS, type MetricKey } from "./overview/MainChart";
 import { useTitle } from "../hooks/useTitle";
+
+interface RunPreset {
+  scenario: string;
+  host: string;
+  params: Record<string, string | number>;
+  hold_s: number;
+}
 
 const ACTIVE = new Set(["pending", "running", "recovering"]);
 const PAGE_SIZE = 20;
@@ -55,12 +62,29 @@ export function FaultsPage() {
   useTitle("Kịch bản lỗi");
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const location = useLocation();
+  const preset = (location.state as { preset?: RunPreset } | null)?.preset ?? null;
   const [page, setPage] = useState(1);
-  const [formCtx, setFormCtx] = useState<{ scenario: string; host: string }>({ scenario: "cpu", host: "web" });
+  const [histScenario, setHistScenario] = useState("");
+  const [histHost, setHistHost] = useState("");
+  const [histStatus, setHistStatus] = useState("");
+  const [histValid, setHistValid] = useState("");
+  const [validOnlyExport, setValidOnlyExport] = useState(true);
+  const [formCtx, setFormCtx] = useState<{ scenario: string; host: string }>({
+    scenario: preset?.scenario ?? "cpu",
+    host: preset?.host ?? "web",
+  });
   const scenarios = usePolling(() => ep.getScenarios(), [], 300000);
-  const runs = usePolling(() => ep.listRuns({ page, page_size: PAGE_SIZE }), [page], 3000);
+  const runs = usePolling(() => ep.listRuns({
+    scenario: histScenario || undefined,
+    host: histHost || undefined,
+    status: histStatus || undefined,
+    valid: histValid || undefined,
+    page,
+    page_size: PAGE_SIZE,
+  }), [histScenario, histHost, histStatus, histValid, page], 3000);
   const active = (runs.data?.items ?? []).filter((r) => ACTIVE.has(r.status));
-  const simulated = scenarios.data?.[0]?.simulated;
+  const simulated = scenarios.data?.find((s) => typeof s.simulated === "boolean")?.simulated;
   const toast = useToast();
 
   const focusHost = active[0]?.host ?? formCtx.host;
@@ -68,7 +92,7 @@ export function FaultsPage() {
 
   async function report(format: "csv" | "md") {
     try {
-      await ep.downloadReport(format, true);
+      await ep.downloadReport(format, validOnlyExport, { scenario: histScenario || undefined });
       toast.success(`Đã xuất báo cáo ${format === "csv" ? "CSV" : "Markdown"}`);
     } catch (e) {
       toast.error(`Không tải được báo cáo: ${e instanceof Error ? e.message : "lỗi không xác định"}`);
@@ -82,10 +106,13 @@ export function FaultsPage() {
         <div className="spacer" />
         {simulated === true && <span className="badge-sm st-closed">Chế độ xem thử: giả lập, không đụng VM</span>}
         {simulated === false && <span className="badge-sm st-open">Lab thật: gây lỗi trên VM</span>}
+        <button type="button" className="icon-btn" onClick={runs.refresh} aria-label="Làm mới" title="Làm mới (phím R)">
+          <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />
+        </button>
       </div>
       <div className="faults-bento">
         <div className="col">
-          {isAdmin && <RunForm scenarios={scenarios.data} onStarted={runs.refresh} onContextChange={setFormCtx} />}
+          {isAdmin && <RunForm scenarios={scenarios.data} preset={preset} onStarted={runs.refresh} onContextChange={setFormCtx} />}
           <DetectionSummaryCard runs={runs.data?.items ?? null} />
         </div>
         <div className="col">
@@ -94,10 +121,54 @@ export function FaultsPage() {
           <Card title="Lịch sử lần chạy" sub={runs.data ? `${runs.data.total} lần` : " "}
                 actions={isAdmin ? (
                   <div className="actions">
+                    <label className="check">
+                      <input type="checkbox" checked={validOnlyExport} onChange={(e) => setValidOnlyExport(e.target.checked)} />
+                      Chỉ xuất lần hợp lệ
+                    </label>
                     <button className="btn" onClick={() => void report("csv")}><Download size={15} aria-hidden="true" />Xuất CSV</button>
                     <button className="btn" onClick={() => void report("md")}><Download size={15} aria-hidden="true" />Xuất Markdown</button>
                   </div>
                 ) : undefined}>
+            <div className="chips" aria-label="Lọc lịch sử lần chạy">
+              <CustomSelect
+                className="filter-select"
+                aria-label="Lọc theo kịch bản"
+                value={histScenario}
+                onChange={(v) => { setHistScenario(v); setPage(1); }}
+                options={[
+                  { value: "", label: "Mọi kịch bản" },
+                  ...(scenarios.data ?? []).map((s) => ({ value: s.scenario, label: s.title })),
+                ]}
+              />
+              <CustomSelect
+                className="filter-select"
+                aria-label="Lọc theo máy"
+                value={histHost}
+                onChange={(v) => { setHistHost(v); setPage(1); }}
+                options={[{ value: "", label: "Mọi máy" }, { value: "web", label: "web" }, { value: "db", label: "db" }]}
+              />
+              <CustomSelect
+                className="filter-select"
+                aria-label="Lọc theo trạng thái"
+                value={histStatus}
+                onChange={(v) => { setHistStatus(v); setPage(1); }}
+                options={[
+                  { value: "", label: "Mọi trạng thái" },
+                  ...Object.entries(RUN_STATUS_LABEL).map(([k, v]) => ({ value: k, label: v })),
+                ]}
+              />
+              <CustomSelect
+                className="filter-select"
+                aria-label="Lọc tính hợp lệ"
+                value={histValid}
+                onChange={(v) => { setHistValid(v); setPage(1); }}
+                options={[
+                  { value: "", label: "Tất cả hợp lệ / lỗi" },
+                  { value: "true", label: "Chỉ lần hợp lệ" },
+                  { value: "false", label: "Không hợp lệ" },
+                ]}
+              />
+            </div>
             {!runs.data && !runs.error && <SkeletonTable rows={5} cols={6} label="Đang tải lịch sử lần chạy" />}
             {runs.data && runs.data.items.length === 0 && <Empty>Chưa có lần chạy nào.</Empty>}
             {runs.data && runs.data.items.length > 0 && <RunTable runs={runs.data.items} />}
@@ -150,22 +221,22 @@ function LiveScenarioCard({ host, scenario, activeRun }: {
       }
     >
       {hostInfo && (
-        <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(4, 1fr)", marginBottom: 14 }}>
-          <div className="kpi" style={{ minHeight: 68, padding: 12 }}>
+        <div className="kpi-grid live-kpi-row">
+          <div className="kpi">
             <div className="label">CPU</div>
-            <div className="val" style={{ fontSize: "1.25rem" }}>{pct(hostInfo.cpu_percent)}</div>
+            <div className="val">{pct(hostInfo.cpu_percent)}</div>
           </div>
-          <div className="kpi" style={{ minHeight: 68, padding: 12 }}>
+          <div className="kpi">
             <div className="label">RAM</div>
-            <div className="val" style={{ fontSize: "1.25rem" }}>{pct(hostInfo.memory_percent)}</div>
+            <div className="val">{pct(hostInfo.memory_percent)}</div>
           </div>
-          <div className="kpi" style={{ minHeight: 68, padding: 12 }}>
+          <div className="kpi">
             <div className="label">Đĩa /</div>
-            <div className="val" style={{ fontSize: "1.25rem" }}>{pct(hostInfo.disk_percent)}</div>
+            <div className="val">{pct(hostInfo.disk_percent)}</div>
           </div>
-          <div className="kpi" style={{ minHeight: 68, padding: 12 }}>
+          <div className="kpi">
             <div className="label">Sự cố mở</div>
-            <div className="val" style={{ fontSize: "1.25rem", color: hostInfo.open_incidents > 0 ? "var(--sev-critical)" : undefined }}>
+            <div className="val" style={{ color: hostInfo.open_incidents > 0 ? "var(--sev-critical)" : undefined }}>
               {hostInfo.open_incidents}
             </div>
           </div>
@@ -232,34 +303,39 @@ function DetectionSummaryCard({ runs }: { runs: FaultRun[] | null }) {
 function RunTable({ runs }: { runs: FaultRun[] }) {
   const navigate = useNavigate();
   return (
-    <table className="table">
-      <thead><tr><th>#</th><th>Trường hợp</th><th>Trạng thái</th><th className="num">Phát hiện</th><th>Lúc</th></tr></thead>
-      <tbody>
-        {runs.map((r) => (
-          <tr key={r.id} className="link" tabIndex={0} onClick={() => navigate(`/kich-ban-loi/${r.id}`)}
-              onKeyDown={(e) => e.key === "Enter" && navigate(`/kich-ban-loi/${r.id}`)}>
-            <td>{r.id}</td>
-            <td><b>{caseName(r)}</b><div className="muted">{r.root_alert}</div></td>
-            <td><RunStatus r={r} /></td>
-            <td className="num">{r.status === "completed" ? (r.root_detection_s === null ? "Không phát hiện" : sec(r.root_detection_s)) : "—"}</td>
-            <td className="muted nowrap">{ago(r.requested_at)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="table-wrap">
+      <table className="table">
+        <thead><tr><th>#</th><th>Trường hợp</th><th>Trạng thái</th><th className="num">Phát hiện</th><th>Lúc</th></tr></thead>
+        <tbody>
+          {runs.map((r) => (
+            <tr key={r.id} className="link" tabIndex={0} onClick={() => navigate(`/kich-ban-loi/${r.id}`)}
+                onKeyDown={(e) => e.key === "Enter" && navigate(`/kich-ban-loi/${r.id}`)}>
+              <td>{r.id}</td>
+              <td><b>{caseName(r)}</b><div className="muted">{r.root_alert}</div></td>
+              <td><RunStatus r={r} /></td>
+              <td className="num">{r.status === "completed" ? (r.root_detection_s === null ? "Không phát hiện" : sec(r.root_detection_s)) : "—"}</td>
+              <td className="muted nowrap">{ago(r.requested_at)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 // Form chạy (admin)
-function RunForm({ scenarios, onStarted, onContextChange }: {
+function RunForm({ scenarios, preset, onStarted, onContextChange }: {
   scenarios: FaultScenario[] | null;
+  preset: RunPreset | null;
   onStarted: () => void;
   onContextChange: (ctx: { scenario: string; host: string }) => void;
 }) {
-  const [scenario, setScenario] = useState("cpu");
-  const [host, setHost] = useState("web");
-  const [params, setParams] = useState<Record<string, string>>({});
-  const [hold, setHold] = useState(240);
+  const [scenario, setScenario] = useState(preset?.scenario ?? "cpu");
+  const [host, setHost] = useState(preset?.host ?? "web");
+  const [params, setParams] = useState<Record<string, string>>(() =>
+    preset ? Object.fromEntries(Object.entries(preset.params).map(([k, v]) => [k, String(v)])) : {},
+  );
+  const [hold, setHold] = useState(preset?.hold_s ?? 240);
   const [stopOnAlert, setStopOnAlert] = useState(true);
   const [linger, setLinger] = useState(30);
   const [requireClean, setRequireClean] = useState(false);
@@ -271,13 +347,16 @@ function RunForm({ scenarios, onStarted, onContextChange }: {
   const [started, setStarted] = useState<number | null>(null);
 
   const sc = scenarios?.find((s) => s.scenario === scenario);
-  const simulated = scenarios?.[0]?.simulated;
+  const simulated = scenarios?.find((s) => typeof s.simulated === "boolean")?.simulated;
   const preflight = usePolling(() => ep.getPreflight(host), [host], 10000);
 
   useEffect(() => {  // đổi kịch bản: chọn VM hợp lệ đầu tiên và điền giá trị mặc định
     if (!sc) return;
     if (!sc.hosts.includes(host)) setHost(sc.hosts[0]);
-    setParams(Object.fromEntries(sc.params.map((p) => [p.name, String(p.default ?? p.choices[0] ?? "")])));
+    setParams((prev) => {
+      if (preset && preset.scenario === sc.scenario && Object.keys(prev).length > 0) return prev;
+      return Object.fromEntries(sc.params.map((p) => [p.name, String(p.default ?? p.choices[0] ?? "")]));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario, sc?.scenario]);
 
@@ -294,6 +373,7 @@ function RunForm({ scenarios, onStarted, onContextChange }: {
   }, [scenario, host, onContextChange]);
 
   if (!scenarios) return <Card title="Chạy kịch bản lỗi"><SkeletonText lines={5} label="Đang tải kịch bản" /></Card>;
+  if (scenarios.length === 0) return <Card title="Chạy kịch bản lỗi"><Empty>Chưa có kịch bản nào.</Empty></Card>;
   if (simulated === undefined) {
     return (
       <Card title="Chạy kịch bản lỗi">
@@ -436,7 +516,6 @@ function ActiveRuns({ runs, isAdmin, onChange }: { runs: FaultRun[]; isAdmin: bo
 
 function ActiveRun({ id, isAdmin, onChange }: { id: number; isAdmin: boolean; onChange: () => void }) {
   const run = usePolling(() => ep.getRun(id), [id], 3000);
-  useTitle(run.data ? `Lần chạy #${id} ${caseName(run.data)}` : `Lần chạy #${id}`);
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
@@ -447,6 +526,7 @@ function ActiveRun({ id, isAdmin, onChange }: { id: number; isAdmin: boolean; on
   const r = run.data;
   if (!r) return null;
   const elapsed = r.injected_at ? Math.max(0, (now - new Date(r.injected_at).getTime()) / 1000) : null;
+  const pctDone = elapsed !== null && r.hold_s > 0 ? Math.min(100, (elapsed / r.hold_s) * 100) : 0;
   async function stop() {
     setError(null);
     try {
@@ -467,6 +547,9 @@ function ActiveRun({ id, isAdmin, onChange }: { id: number; isAdmin: boolean; on
         {isAdmin && r.status === "running" && <button className="btn btn-danger" onClick={() => void stop()}><Square size={14} aria-hidden="true" />Dừng</button>}
       </div>
       <div className="muted hint">Chờ {r.root_alert} · giữ tối đa {r.hold_s} s</div>
+      <div className="run-progress-track" aria-hidden="true">
+        <div className="run-progress-fill" style={{ width: `${pctDone}%` }} />
+      </div>
       {r.alerts.length > 0 && (
         <ul className="alert-list">
           {r.alerts.map((a) => <li key={a.alert_episode_id}><span className={`role role-${a.role}`}>{ROLE_LABEL[a.role]}</span> {a.alertname} sau {sec(a.delay_s)}</li>)}
@@ -480,15 +563,42 @@ function ActiveRun({ id, isAdmin, onChange }: { id: number; isAdmin: boolean; on
 // Chi tiết lần chạy
 export function FaultRunPage() {
   const id = Number(useParams().id);
-  const run = usePolling(() => ep.getRun(id), [id], 3000);
+  const validId = Number.isInteger(id) && id > 0;
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const navigate = useNavigate();
+  const run = usePolling(() => (validId ? ep.getRun(id) : Promise.resolve(null)), [id, validId], 3000);
+  const r: FaultRunDetail | null = run.data;
+  useTitle(r ? `Lần chạy #${id} ${caseName(r)}` : `Lần chạy #${id}`);
+
+  if (!validId) {
+    return (
+      <div className="page">
+        <StatusPanel code="404" title="Không tìm thấy lần chạy" actions={<Link className="btn btn-primary" to="/kich-ban-loi">Về Kịch bản lỗi</Link>}>
+          Mã lần chạy trên đường dẫn không hợp lệ.
+        </StatusPanel>
+      </div>
+    );
+  }
   if (run.error && !run.data) {
     return <div className="page"><LoadFailed error={run.error} what="lần chạy" back="/kich-ban-loi" backLabel="Về Kịch bản lỗi" /></div>;
   }
-  const r: FaultRunDetail | null = run.data;
   return (
     <div className="page">
       <div className="toolbar">
         <div className="breadcrumb"><Link to="/kich-ban-loi">Kịch bản lỗi</Link> › <strong>{r ? `#${r.id} ${caseName(r)}` : "…"}</strong></div>
+        <div className="spacer" />
+        {isAdmin && r && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => navigate("/kich-ban-loi", {
+              state: { preset: { scenario: r.scenario, host: r.host, params: r.params, hold_s: r.hold_s } },
+            })}
+          >
+            <RotateCcw size={13} aria-hidden="true" />Chạy lại cấu hình này
+          </button>
+        )}
       </div>
       {!r ? <div className="grid-2"><section className="card"><SkeletonText lines={8} label="Đang tải lần chạy" /></section>
         <section className="card"><SkeletonTable rows={4} cols={4} /></section></div> : (
@@ -503,6 +613,24 @@ export function FaultRunPage() {
                   <div className="value">{sec(r.first_detection_s)}</div></div>
                 <div className="kpi"><div className="label" style={{ marginTop: 0 }}>Resolved sau khi gỡ</div>
                   <div className="value">{sec(r.root_resolved_s)}</div></div>
+              </div>
+              <div className="run-milestones" aria-label="Mốc thời gian đo phát hiện">
+                <div className="run-milestone">
+                  <span className="run-milestone-lbl">1. Gây lỗi (T0)</span>
+                  <span className="run-milestone-val">{r.injected_at ? "0,0 s" : "—"}</span>
+                </div>
+                <div className="run-milestone">
+                  <span className="run-milestone-lbl">2. Cảnh báo đầu</span>
+                  <span className="run-milestone-val">{r.first_detection_s != null ? `+${sec(r.first_detection_s)}` : "—"}</span>
+                </div>
+                <div className="run-milestone">
+                  <span className="run-milestone-lbl">3. Cảnh báo gốc (T1)</span>
+                  <span className="run-milestone-val">{r.root_detection_s != null ? `+${sec(r.root_detection_s)}` : "—"}</span>
+                </div>
+                <div className="run-milestone">
+                  <span className="run-milestone-lbl">4. Hết cảnh báo gốc</span>
+                  <span className="run-milestone-val">{r.root_resolved_s != null ? `+${sec(r.root_resolved_s)} sau gỡ` : "—"}</span>
+                </div>
               </div>
               {!r.valid && <p className="notice warn">Không hợp lệ: {r.invalid_reasons.join("; ")}</p>}
               {r.error && <ErrorBox>{r.error}</ErrorBox>}

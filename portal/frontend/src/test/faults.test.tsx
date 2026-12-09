@@ -146,4 +146,15 @@ describe("kịch bản lỗi", () => {
     expect(call.url.searchParams.get("format")).toBe("csv");
     expect(new Headers(call.init.headers).get("Authorization")).toBe("Bearer tok");
   });
+
+  it("lọc lịch sử lần chạy và hiển thị các mốc thời gian đo phát hiện", async () => {
+    const calls = mockFetch(routes());
+    openAt("/kich-ban-loi");
+    await userEvent.selectOptions(await screen.findByLabelText("Lọc theo máy"), "web");
+    await waitFor(() => expect(calls.some((c) => c.url.pathname === "/api/faults/runs" && c.url.searchParams.get("host") === "web")).toBe(true));
+
+    openAt("/kich-ban-loi/5");
+    expect(await screen.findByLabelText("Mốc thời gian đo phát hiện")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chạy lại cấu hình này" })).toBeInTheDocument();
+  });
 });

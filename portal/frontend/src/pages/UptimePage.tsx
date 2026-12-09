@@ -308,7 +308,8 @@ export function UptimePage() {
           </Card>
 
           <Card title="Đối chiếu cam kết SLA" sub={`Mục tiêu vận hành chuẩn ≥ ${String(SLA_TARGET).replace(".", ",")} %`}>
-            <table className="table">
+            <div className="table-wrap">
+              <table className="table">
               <thead>
                 <tr>
                   <th>Đầu nối</th>
@@ -348,6 +349,7 @@ export function UptimePage() {
                 })}
               </tbody>
             </table>
+            </div>
           </Card>
         </div>
       )}

@@ -47,8 +47,10 @@ describe("đăng nhập", () => {
     await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
     expect(await screen.findByRole("link", { name: "Tổng quan" })).toHaveClass("active");
     expect(sessionStorage.getItem("obslab.token")).toBe("tok");
-    const overviewCall = calls.find((c) => c.url.pathname === "/api/overview")!;
-    expect(new Headers(overviewCall.init.headers).get("Authorization")).toBe("Bearer tok");
+    await waitFor(() => {
+      const overviewCall = calls.find((c) => c.url.pathname === "/api/overview");
+      expect(overviewCall && new Headers(overviewCall.init.headers).get("Authorization")).toBe("Bearer tok");
+    });
   });
 
   it("đăng nhập sai hiện thông báo của backend", async () => {
@@ -214,5 +216,30 @@ describe("tổng quan", () => {
     openAt("/tong-quan");
     await screen.findByRole("link", { name: "Tổng quan" });
     expect(screen.queryByRole("link", { name: "Quản trị" })).toBeNull();
+  });
+
+  it("hiện trạng thái sức khỏe hệ thống ở Sidebar và cảnh báo firing liên kết sang sự cố", async () => {
+    const routes = overviewRoutes();
+    const okData = {
+      ...routes["/api/overview"],
+      hosts: routes["/api/overview"].hosts.map((h) => ({ ...h, up: true })),
+      open_incidents: { total: 0, critical: 0, warning: 0, firing: 0, test: 0 },
+    };
+    mockFetch({
+      ...routes,
+      "/api/overview": okData,
+      "/api/health": { status: "ok", database: true, prometheus: true, version: "1.2.0", time: "2026-11-26T07:00:00Z" },
+      "/api/alerts": {
+        items: [{ id: 10, alertname: "NginxDown", instance: "web", host: "web", service: "nginx", severity: "critical",
+                  status: "firing", starts_at: "2026-11-26T06:55:00Z", first_received_at: "2026-11-26T06:55:10Z", incident_id: 7 }],
+        total: 1, page: 1, page_size: 20,
+      },
+    });
+    sessionStorage.setItem("obslab.token", "tok");
+    openAt("/tong-quan");
+    expect(await screen.findByText("Hệ thống sẵn sàng")).toBeInTheDocument();
+    expect(screen.getByText(/2\/2 máy chủ UP/)).toBeInTheDocument();
+    const nginxLinks = screen.getAllByRole("link", { name: /NginxDown/ });
+    expect(nginxLinks.some((el) => el.getAttribute("href") === "/su-co/7")).toBe(true);
   });
 });

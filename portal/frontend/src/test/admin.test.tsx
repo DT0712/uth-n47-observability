@@ -1,7 +1,7 @@
 // Test GĐ6 phần 5: quản trị (máy & dịch vụ, người dùng, nhật ký) và đổi mật khẩu.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { parseLabels } from "../pages/AdminPage";
 import { ADMIN, mockFetch, OPERATOR } from "./mockApi";
@@ -68,14 +68,15 @@ describe("quản trị: máy & dịch vụ", () => {
     expect(await within(dialog).findByText("Host 'web' đã có service 'nginx'")).toBeInTheDocument();
   });
 
-  it("xóa máy hỏi xác nhận rồi gọi DELETE", async () => {
+  it("xóa máy hỏi xác nhận qua hộp thoại rồi gọi DELETE", async () => {
     const calls = mockFetch(routes(ADMIN, { "DELETE /api/hosts/3": () => ({ status: 204 }) }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     openAt("/quan-tri");
     const row = (await screen.findByText("web", { selector: "b" })).closest("tr")!;
     await userEvent.click(within(row).getAllByRole("button", { name: "Xóa" }).at(-1)!);
+    const dialog = await screen.findByRole("alertdialog", { name: "Xóa máy web" });
+    expect(within(dialog).getByText(/không ảnh hưởng cấu hình Prometheus/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xóa" }));
     await waitFor(() => expect(calls.some((c) => c.init.method === "DELETE" && c.url.pathname === "/api/hosts/3")).toBe(true));
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Không ảnh hưởng Prometheus"));
   });
 
   it("đọc nhãn Prometheus", () => {

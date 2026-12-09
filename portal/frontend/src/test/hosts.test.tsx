@@ -125,6 +125,28 @@ describe("ngưỡng", () => {
     await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/reports/false-positives").at(-1)!.url.searchParams.has("from")).toBe(false));
   });
 
+  it("danh sách máy: lọc theo trạng thái và tìm kiếm theo từ khóa", async () => {
+    mockFetch(routes());
+    openAt("/may-dich-vu");
+    await screen.findByRole("region", { name: "Máy web" });
+    await userEvent.type(screen.getByLabelText("Tìm máy hoặc dịch vụ"), "db");
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Máy web" })).toBeNull());
+    expect(screen.getByRole("region", { name: "Máy db" })).toBeInTheDocument();
+  });
+
+  it("chi tiết máy: chọn khoảng thời gian tùy chọn và đường dẫn sai hiện 404", async () => {
+    const calls = mockFetch(routes());
+    openAt("/may-dich-vu/3");
+    await screen.findByLabelText("CPU: 2,3 %");
+    await userEvent.selectOptions(screen.getByLabelText("Khoảng thời gian"), "custom");
+    const customBar = await screen.findByRole("form", { name: "Khoảng thời gian tùy chọn" });
+    await userEvent.click(within(customBar).getByRole("button", { name: "Áp dụng" }));
+    await waitFor(() => expect(calls.some((c) => c.url.pathname === "/api/hosts/3/metrics" && c.url.searchParams.has("start"))).toBe(true));
+
+    openAt("/may-dich-vu/khong-hop-le");
+    expect(await screen.findByRole("heading", { name: "Không tìm thấy máy" })).toBeInTheDocument();
+  });
+
   it("Prometheus lỗi", async () => {
     mockFetch(routes({ "/api/thresholds": () => ({ status: 503, body: { error: { code: "prometheus_unavailable", message: "x" } } }) }));
     openAt("/nguong");

@@ -41,8 +41,8 @@ function axisValue(unit: string, v: number): string {
  * nét 1,5 px, làm mượt nhẹ, lấy mẫu LTTB; màu cố định theo máy; tooltip có đường dọc và giá trị mọi đường;
  * chú thích chỉ hiện khi có từ hai đường trở lên; trục Y tự chọn khoảng đẹp; lưới rất nhạt; đường ngưỡng nét đứt.
  */
-export function LineChartCard({ series, unit, label, tall = false }: {
-  series: MetricSeries[]; unit: string; label: string; tall?: boolean;
+export function LineChartCard({ series, unit, label, tall = false, connectGroup }: {
+  series: MetricSeries[]; unit: string; label: string; tall?: boolean; connectGroup?: string;
 }) {
   const { theme } = useTheme();
   const threshold = series.find((s) => s.threshold !== null)?.threshold ?? null;
@@ -53,6 +53,7 @@ export function LineChartCard({ series, unit, label, tall = false }: {
     const isDark = theme === "dark";
     const muted = token("--text-muted", isDark ? "#707070" : "#6b7280");
     const grid = token("--chart-grid", isDark ? "rgba(255,255,255,0.06)" : "#eef0f3");
+    const pointer = token("--chart-pointer", isDark ? "#525252" : "#94a3b8");
     const textColor = token("--text", isDark ? "#ededed" : "#1f2933");
     const bgSurface = token("--bg-surface", isDark ? "#0a0a0a" : "#ffffff");
     const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.12)" : "#e4e7eb");
@@ -65,7 +66,7 @@ export function LineChartCard({ series, unit, label, tall = false }: {
         textStyle: { color: muted, fontSize: 11 }, inactiveColor: isDark ? "#404040" : "#c9ced6",
       } : undefined,
       tooltip: {
-        trigger: "axis", axisPointer: { type: "line", lineStyle: { color: "#9aa3ae", width: 1 } },
+        trigger: "axis", axisPointer: { type: "line", lineStyle: { color: pointer, width: 1 } },
         backgroundColor: bgSurface, borderColor: lineBorder, borderWidth: 1,
         extraCssText: isDark
           ? "box-shadow: 0 8px 24px rgba(0,0,0,0.6); border-radius: 6px;"
@@ -104,7 +105,7 @@ export function LineChartCard({ series, unit, label, tall = false }: {
   }, [series, unit, showThreshold, threshold, theme]);
   return (
     <div className="chart-holder">
-      <EChart className={tall ? "chart chart-tall" : "chart"} option={option} label={label} />
+      <EChart className={tall ? "chart chart-tall" : "chart"} option={option} label={label} connectGroup={connectGroup} />
       {series.length === 1 && threshold !== null && !showThreshold && (
         <p className="chart-note">Ngưỡng {fmtValue(unit, threshold)} nằm ngoài khung để giữ tỉ lệ dữ liệu</p>
       )}

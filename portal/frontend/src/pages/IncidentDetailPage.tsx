@@ -10,7 +10,7 @@ import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Bad
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { LineChartCard } from "../components/charts";
 import { SkeletonTable, SkeletonText } from "../components/Skeleton";
-import { LoadFailed } from "../components/StatusPanel";
+import { LoadFailed, StatusPanel } from "../components/StatusPanel";
 import { TextDialog } from "../components/Dialog";
 import { useToast } from "../components/Toast";
 import { RunbookView } from "../components/RunbookView";
@@ -24,7 +24,8 @@ type DialogKind = "false_positive" | "close" | null;
 
 export function IncidentDetailPage() {
   const id = Number(useParams().id);
-  const detail = usePolling(() => ep.getIncident(id), [id]);
+  const validId = Number.isInteger(id) && id > 0;
+  const detail = usePolling(() => (validId ? ep.getIncident(id) : Promise.resolve(null)), [id, validId]);
   useTitle(detail.data ? `Sự cố #${id} ${detail.data.alertname}` : `Sự cố #${id}`);
   const alertname = detail.data?.alertname;
   const runbook = usePolling(() => (alertname ? ep.getRunbook(alertname) : Promise.resolve(null)), [alertname], 300000);
@@ -45,6 +46,16 @@ export function IncidentDetailPage() {
     }
   }
 
+  if (!validId) {
+    return (
+      <div className="page">
+        <Breadcrumb />
+        <StatusPanel code="404" title="Không tìm thấy sự cố" actions={<Link className="btn btn-primary" to="/su-co">Về danh sách sự cố</Link>}>
+          Mã sự cố trên đường dẫn không hợp lệ.
+        </StatusPanel>
+      </div>
+    );
+  }
   if (detail.error && !detail.data) {
     return (
       <div className="page">
@@ -118,15 +129,51 @@ function IncidentContextChart({ inc }: { inc: IncidentDetail }) {
   }, [inc.alertname]);
 
   const host = inc.host ?? undefined;
-  const series = usePolling(
-    () => (host ? ep.getOverviewSeries("1h", { host }) : Promise.resolve(null)),
-    [host],
+  const openedMs = new Date(inc.opened_at).getTime();
+  const isHistorical = inc.status === "closed" || (Number.isFinite(openedMs) && Date.now() - openedMs > 50 * 60 * 1000);
+  const hosts = usePolling(() => (host && isHistorical ? ep.listHosts() : Promise.resolve(null)), [host, isHistorical], 300000);
+  const hostId = hosts.data?.find((h) => h.name === host)?.id;
+
+  const customWindow = (() => {
+    if (!Number.isFinite(openedMs)) return null;
+    const startMs = openedMs - 30 * 60 * 1000;
+    const endMs = inc.closed_at ? Math.min(Date.now(), new Date(inc.closed_at).getTime() + 15 * 60 * 1000) : Math.min(Date.now(), openedMs + 2 * 3600 * 1000);
+    if (endMs <= startMs || endMs - startMs > 15 * 86400 * 1000) return null;
+    return { start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString() };
+  })();
+
+  const liveSeries = usePolling(
+    () => (host && !isHistorical ? ep.getOverviewSeries("1h", { host }) : Promise.resolve(null)),
+    [host, isHistorical],
     15000,
   );
-  if (!host || !series.data || !series.data.metrics_available) return null;
+  const histSeries = usePolling(
+    () => (hostId && isHistorical && customWindow ? ep.getHostMetrics(hostId, "custom", customWindow) : Promise.resolve(null)),
+    [hostId, isHistorical, customWindow?.start, customWindow?.end],
+    60000,
+  );
 
+  if (!host) return null;
+
+  if (isHistorical && histSeries.data && histSeries.data.series.length > 0) {
+    const keyMap: Record<MetricKey, string> = { cpu: "cpu", memory: "memory", requests: "network_rx", latency: "network_tx" };
+    const chosen = histSeries.data.series.filter((s) => s.metric === keyMap[metric]);
+    const displaySeries = chosen.length > 0 ? chosen : histSeries.data.series.filter((s) => s.metric === "cpu");
+    if (displaySeries.length === 0) return null;
+    const unit = displaySeries[0].unit;
+    return (
+      <Card
+        title={`Chỉ số máy ${host} quanh thời điểm sự cố`}
+        sub={`Từ ${time(customWindow?.start)} tới ${time(customWindow?.end)}`}
+      >
+        <LineChartCard series={displaySeries} unit={unit} label={`Biểu đồ máy ${host} quanh sự cố`} />
+      </Card>
+    );
+  }
+
+  if (!liveSeries.data || !liveSeries.data.metrics_available) return null;
   const m = METRICS.find((x) => x.key === metric)!;
-  const set = series.data[metric];
+  const set = liveSeries.data[metric];
   if (!set || set.series.length === 0) return null;
 
   return (
@@ -206,20 +253,22 @@ function InfoCard({ inc, error, onAck, onFalsePositive, onClose }: {
 function EpisodesCard({ inc }: { inc: IncidentDetail }) {
   return (
     <Card title="Các đợt cảnh báo" sub="Mỗi lần cảnh báo bắn → hết là một đợt; cùng cảnh báo bắn lại khi sự cố chưa đóng được gộp vào đây">
-      <table className="table">
-        <thead><tr><th>#</th><th>Trạng thái</th><th>Prometheus bắn</th><th>Portal nhận</th><th>Hết lúc</th></tr></thead>
-        <tbody>
-          {inc.episodes.map((e, i) => (
-            <tr key={e.id}>
-              <td>{i + 1}</td>
-              <td><span className={`badge-sm ${e.status === "firing" ? "st-firing" : "st-closed"}`}>{e.status === "firing" ? "firing" : "resolved"}</span></td>
-              <td className="nowrap">{time(e.starts_at)}</td>
-              <td className="nowrap">{time(e.first_received_at)}</td>
-              <td>{e.resolved_received_at ? time(e.resolved_received_at) : "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>#</th><th>Trạng thái</th><th>Prometheus bắn</th><th>Portal nhận</th><th>Hết lúc</th></tr></thead>
+          <tbody>
+            {inc.episodes.map((e, i) => (
+              <tr key={e.id}>
+                <td>{i + 1}</td>
+                <td><span className={`badge-sm ${e.status === "firing" ? "st-firing" : "st-closed"}`}>{e.status === "firing" ? "firing" : "resolved"}</span></td>
+                <td className="nowrap">{time(e.starts_at)}</td>
+                <td className="nowrap">{time(e.first_received_at)}</td>
+                <td>{e.resolved_received_at ? time(e.resolved_received_at) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

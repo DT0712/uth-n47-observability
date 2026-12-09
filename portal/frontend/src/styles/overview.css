@@ -86,7 +86,7 @@
 .svc-card-sub { display: flex; align-items: center; gap: 6px; font-size: 0.6875rem; color: var(--text-muted); margin-top: 1px; }
 .svc-card-uptime { text-align: right; flex: none; }
 .uptime-val { font-weight: 600; font-size: var(--fs-small); color: var(--text); font-variant-numeric: tabular-nums; display: block; }
-.uptime-lbl { font-size: 0.6875rem; color: var(--text-muted); text-transform: uppercase; }
+.uptime-lbl { font-size: 0.6875rem; color: var(--text-muted); }
 .svc-card-bar-track { height: 3px; background: var(--bg-inset); border-radius: 2px; overflow: hidden; }
 .svc-card-bar-fill { height: 100%; border-radius: 2px; }
 
@@ -122,7 +122,7 @@
 .health-live-pill {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
   background: var(--bg-inset); border: 1px solid var(--line); border-radius: 999px;
-  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.5px; color: var(--text-secondary);
+  font-size: 0.75rem; font-weight: 500; color: var(--text-secondary);
 }
 .health-live-dot {
   width: 7px; height: 7px; border-radius: 50%; background: var(--status-up);
@@ -147,9 +147,21 @@
 .overview-rail .donut { height: 128px; }
 .overview-rail .legend-list li { padding: 4px 0; }
 
+.legend-link {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  text-decoration: none; color: inherit; border-radius: 6px; padding: 2px 4px; margin: -2px -4px;
+}
+.legend-link:hover { background: var(--bg-inset); }
+
 /* Cảnh báo: danh sách thay cho bảng 4 cột trong cột hẹp */
 .alert-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .alert-feed li { display: flex; align-items: flex-start; gap: 10px; }
+.alert-feed li a.alert-feed-link {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  text-decoration: none; color: inherit; border-radius: 8px; padding: 6px 8px; margin: -6px -8px;
+  transition: background var(--dur-fast) var(--ease);
+}
+.alert-feed li a.alert-feed-link:hover { background: var(--bg-inset); }
 .alert-feed .badge { flex: none; min-width: 68px; text-align: center; margin-top: 1px; }
 
 @media (max-width: 1279px) {

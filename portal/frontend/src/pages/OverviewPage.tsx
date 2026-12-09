@@ -64,7 +64,7 @@ export function OverviewPage() {
         onSelectHost={(nextHost) => update({ host: nextHost })}
       />
 
-      <KpiStrip o={o} />
+      <KpiStrip o={o} host={host} service={service} />
 
       <div className="overview-grid">
         <div className="overview-main">
@@ -76,7 +76,8 @@ export function OverviewPage() {
           <ServerTable o={o} thresholds={thresholds.data} />
         </div>
         <aside className="overview-rail" aria-label="Chi tiết sự cố">
-          <SeverityDonut items={incidents.data?.items ?? []} total={incidents.data?.total ?? 0} loading={!incidents.data} />
+          <SeverityDonut items={incidents.data?.items ?? []} total={incidents.data?.total ?? 0} loading={!incidents.data}
+                         host={host} service={service} />
           <CurrentIncidents items={o?.latest_incidents ?? null} onOpen={(id) => navigate(`/su-co/${id}`)} />
           <CurrentAlerts items={alerts.data?.items ?? null} />
         </aside>

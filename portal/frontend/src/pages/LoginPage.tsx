@@ -5,7 +5,7 @@ import { AlertTriangle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
-import { useAuth } from "../auth/AuthContext";
+import { consumeSessionExpiredNotice, useAuth } from "../auth/AuthContext";
 import { LoginIllustration } from "../components/LoginIllustration";
 import { LogoMark } from "../components/Logo";
 import { useTitle } from "../hooks/useTitle";
@@ -46,7 +46,9 @@ export function LoginPage() {
   const [remember, setRemember] = useState(initialUser !== "");
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    consumeSessionExpiredNotice() ? "Phiên đăng nhập đã hết hạn hoặc tài khoản bị khóa. Vui lòng đăng nhập lại." : null,
+  );
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);

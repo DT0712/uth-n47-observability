@@ -117,7 +117,8 @@ export function ThresholdsPage() {
               {provisional > 0 && (
                 <p className="notice warn">{provisional}/{rows.data.length} ngưỡng còn tạm thời (provisional): chưa chốt theo baseline.</p>
               )}
-              <table className="table" style={{ marginTop: 10 }}>
+              <div className="table-wrap">
+                <table className="table" style={{ marginTop: 10 }}>
                 <thead><tr><th>Chỉ số</th><th className="num">Ngưỡng</th><th style={{ width: "34%" }}>So sánh thực tế</th><th>Trạng thái</th><th>Cơ sở</th></tr></thead>
                 <tbody>
                   {rows.data.map((r) => {
@@ -139,6 +140,7 @@ export function ThresholdsPage() {
                   })}
                 </tbody>
               </table>
+              </div>
             </>
           )}
         </Card>
@@ -189,7 +191,8 @@ function FalsePositiveCard() {
             {r.test_excluded > 0 && <Link to="/su-co?status=all&test=true">Xem</Link>}
           </p>
           {sortedAlerts.length === 0 ? <Empty>Chưa có sự cố thật trong khoảng này.</Empty> : (
-            <table className="table table-gauges" style={{ marginTop: 10 }}>
+            <div className="table-wrap">
+              <table className="table table-gauges" style={{ marginTop: 10 }}>
               <thead><tr><th>Cảnh báo</th><th className="num">Sự cố thật</th><th className="num">Báo giả</th><th style={{ width: "28%" }}>Tỉ lệ</th></tr></thead>
               <tbody>
                 {sortedAlerts.map((g) => {
@@ -213,6 +216,7 @@ function FalsePositiveCard() {
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </>
       )}

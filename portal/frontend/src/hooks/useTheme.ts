@@ -16,6 +16,11 @@ function getInitialTheme(): Theme {
 }
 
 let currentTheme: Theme = getInitialTheme();
+try {
+  if (typeof document !== "undefined") document.documentElement.setAttribute("data-theme", currentTheme);
+} catch {
+  // Bỏ qua trong môi trường không có DOM
+}
 const listeners = new Set<(t: Theme) => void>();
 
 export function useTheme() {
