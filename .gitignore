@@ -53,3 +53,4 @@ portal/frontend/*.tsbuildinfo
 portal/frontend/.vite
 .lcagent/worklog.jsonl
 CLAUDE.md
+docs/ke-hoach-nang-cap-kich-ban-loi.md
