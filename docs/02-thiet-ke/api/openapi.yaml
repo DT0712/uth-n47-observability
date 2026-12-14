@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Portal giám sát Infra Observability Lab
-  version: 0.1.0-gd4
+  version: 0.2.0-su-co
   description: |
     Thiết kế API của portal (GĐ4 phần 2). Backend FastAPI (GĐ5) hiện thực đúng hợp đồng này; khi lệch, sửa file này trước.
     Quy ước chung, ma trận quyền, mã lỗi: README.md cùng thư mục. Kiến trúc: ../kien-truc-portal.md. Dữ liệu: ../erd.md.
@@ -20,7 +20,9 @@ tags:
   - { name: users, description: 'Người dùng và vai trò (UC14)' }
   - { name: inventory, description: 'Host và service (UC13)' }
   - { name: monitoring, description: 'Tổng quan, metric, ngưỡng (UC02, UC03, UC04, UC11)' }
-  - { name: incidents, description: 'Cảnh báo và sự cố (UC05–UC09)' }
+  - { name: incidents, description: 'Cảnh báo và sự cố (UC05–UC09, UC19–UC24, UC26)' }
+  - { name: sla, description: 'Chính sách SLA theo mức độ (UC21, UC27)' }
+  - { name: maintenance, description: 'Lịch bảo trì = silence Alertmanager (UC25)' }
   - { name: runbooks, description: 'Runbook (UC10, UC15)' }
   - { name: faults, description: 'Kịch bản lỗi và thời gian phát hiện (UC16–UC18)' }
   - { name: webhooks, description: 'Nhận cảnh báo từ Alertmanager (UC12)' }
@@ -357,11 +359,88 @@ paths:
         - { name: test, in: query, description: 'true: chỉ sự cố thử nghiệm; false: ẩn sự cố thử nghiệm (BR-09). Bỏ trống: tất cả', schema: { type: boolean } }
         - { name: from, in: query, description: opened_at ≥ from, schema: { type: string, format: date-time } }
         - { name: to, in: query, description: opened_at < to, schema: { type: string, format: date-time } }
-        - { name: sort, in: query, schema: { type: string, enum: [opened_at, -opened_at, severity], default: -opened_at } }
+        - $ref: '#/components/parameters/AssigneeFilter'
+        - $ref: '#/components/parameters/SlaFilter'
+        - { name: sort, in: query, schema: { type: string, enum: [opened_at, -opened_at, severity, due], default: -opened_at, description: 'due: hạn gần nhất chưa xong lên trước (hạn xác nhận nếu chưa xác nhận, ngược lại hạn khắc phục)' } }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/incidents/export:
+    get:
+      tags: [incidents]
+      summary: Xuất danh sách sự cố theo bộ lọc ra CSV (UC24, FR-P26)
+      description: |
+        Nhận đúng các tham số lọc và `sort` của `GET /api/incidents` (không phân trang). Tối đa 10 000 dòng; vượt thì 422
+        `export_too_large` để người dùng thu hẹp bộ lọc. UTF-8 có BOM, dấu phẩy, giờ UTC ISO-8601.
+        Cột: id, alertname, instance, host, service, severity, status, firing, is_false_positive, test (BR-09), assignee,
+        opened_at, acknowledged_at, in_progress_at, closed_at, tta_s, ttr_s, ack_due_at, resolve_due_at, sla_ack, sla_resolve,
+        episode_count, summary, conclusion.
+      x-min-role: operator
+      parameters:
+        - { name: status, in: query, schema: { type: array, items: { $ref: '#/components/schemas/IncidentStatus' } }, style: form, explode: false }
+        - { name: firing, in: query, schema: { type: boolean } }
+        - { name: severity, in: query, schema: { $ref: '#/components/schemas/Severity' } }
+        - { name: host, in: query, schema: { type: string } }
+        - { name: service, in: query, schema: { type: string } }
+        - { name: alertname, in: query, schema: { type: string } }
+        - { name: false_positive, in: query, schema: { type: boolean } }
+        - { name: test, in: query, schema: { type: boolean } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - $ref: '#/components/parameters/AssigneeFilter'
+        - $ref: '#/components/parameters/SlaFilter'
+        - { name: sort, in: query, schema: { type: string, enum: [opened_at, -opened_at, severity, due], default: -opened_at } }
+      responses:
+        '200':
+          description: 'File tải về, Content-Disposition: attachment; filename="su-co-<UTC>.csv"'
+          content: { text/csv: { schema: { type: string } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/incidents/bulk:
+    post:
+      tags: [incidents]
+      summary: Xác nhận hoặc đóng nhiều sự cố (UC23, FR-P25, BR-14)
+      description: |
+        Mỗi sự cố xử lý trong **transaction riêng** đúng như thao tác đơn (`/acknowledge`, `/close`), nên kiểm BR-01, ghi
+        dòng thời gian (`data.bulk = true`) và audit riêng. Luôn trả 200 kèm kết quả từng sự cố, kể cả khi tất cả thất bại.
+        `skipped` = đã ở trạng thái đích (xác nhận sự cố đã qua *mở*; đóng sự cố đã đóng), không coi là lỗi.
+      x-min-role: operator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, ids]
+              properties:
+                action: { type: string, enum: [acknowledge, close] }
+                ids: { type: array, items: { type: integer }, minItems: 1, maxItems: 100, uniqueItems: true }
+                conclusion: { type: string, minLength: 5, maxLength: 5000, description: 'Bắt buộc khi action = close; dùng chung cho mọi sự cố' }
+      responses:
+        '200':
+          description: Kết quả từng sự cố, cùng thứ tự với ids
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string }
+                  succeeded: { type: integer }
+                  skipped: { type: integer }
+                  failed: { type: integer }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, outcome]
+                      properties:
+                        id: { type: integer }
+                        outcome: { type: string, enum: [ok, skipped, failed] }
+                        code: { type: [string, 'null'], description: 'Mã lỗi khi failed: not_found, incident_still_firing, incident_closed' }
+                        message: { type: [string, 'null'] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
   /api/incidents/{incident_id}:
@@ -381,12 +460,73 @@ paths:
     post:
       tags: [incidents]
       summary: Xác nhận (UC06). Chỉ từ trạng thái open.
+      description: Chưa có người phụ trách thì người xác nhận thành người phụ trách (BR-10), thêm dòng thời gian `assigned`.
       x-min-role: operator
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentDetail' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /api/incidents/{incident_id}/assign:
+    parameters:
+      - $ref: '#/components/parameters/IncidentId'
+    post:
+      tags: [incidents]
+      summary: Nhận xử lý, giao cho người khác hoặc bỏ giao (UC19, FR-P19, BR-10)
+      description: |
+        `user_id` = id của chính mình là *Nhận xử lý*; id người khác là *giao*; `null` là *bỏ giao*. Sự cố đang *open* mà
+        được giao cho ai đó (không phải bỏ giao) thì ghi luôn xác nhận do **người bấm** thực hiện (BR-11).
+        Giao cho đúng người đang phụ trách: 200, không ghi gì thêm. Ghi `incident_events` loại `assigned`
+        (`data.from_user`, `data.to_user`) và audit `incident_assign`.
+      x-min-role: operator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: [integer, 'null'] }
+                note: { type: string, maxLength: 500, description: 'Lời nhắn khi giao, hiện trong dòng thời gian' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/incidents/{incident_id}/start:
+    parameters:
+      - $ref: '#/components/parameters/IncidentId'
+    post:
+      tags: [incidents]
+      summary: Bắt đầu xử lý → in_progress (UC20, FR-P20, BR-11)
+      description: |
+        Từ `open` hoặc `acknowledged`. Từ `open` thì ghi luôn `acknowledged_at/by`. Chưa có người phụ trách thì gán người bấm.
+        409 `incident_already_in_progress` nếu đã `in_progress`; `incident_closed` nếu đã đóng.
+      x-min-role: operator
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/incidents/{incident_id}/metrics:
+    parameters:
+      - $ref: '#/components/parameters/IncidentId'
+    get:
+      tags: [incidents]
+      summary: Chỉ số liên quan quanh thời điểm sự cố (UC22, FR-P24)
+      description: |
+        Cửa sổ [opened_at − 15 phút, (resolved_at hoặc closed_at hoặc now) + 15 phút], tối đa 24 giờ (dài hơn thì lấy
+        24 giờ cuối, `truncated = true`). Chỉ số chọn theo `alertname` từ danh mục cố định của backend, vd. HostHighCpu → cpu
+        của máy; ServiceHighLatency → latency_p95 của dịch vụ; NginxDown → nginx_up và request_rate; cảnh báo không có
+        trong danh mục → cpu và memory của máy. Mỗi series kèm đường ngưỡng nếu có. Prometheus lỗi: 200 với
+        `metrics_available = false`, `series` rỗng (trang chi tiết vẫn dùng được).
+      x-min-role: operator
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentMetrics' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/incidents/{incident_id}/notes:
     parameters:
       - $ref: '#/components/parameters/IncidentId'
@@ -631,6 +771,125 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FalsePositiveReport' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /api/reports/incident-stats:
+    get:
+      tags: [incidents]
+      summary: Thống kê sự cố (UC26, FR-P28)
+      description: |
+        Tập sự cố: mở trong [from, to), **loại sự cố thử nghiệm** (BR-09; số bị loại ở `test_excluded`). Mặc định 8 tuần
+        gần nhất, tối đa 366 ngày. MTTA = TB(acknowledged_at − opened_at) trên sự cố đã xác nhận; MTTR = TB(closed_at −
+        opened_at) trên sự cố đã đóng **không** phải báo giả (BR-12). Tỉ lệ đạt SLA = số sự cố đã xong mốc đó đúng hạn /
+        số sự cố đã xong mốc đó. Tuần bắt đầu thứ Hai 00:00 theo `tz` (mặc định Asia/Ho_Chi_Minh) để khớp lịch người xem.
+        `format=csv`: một file gồm các khối có dòng tiêu đề riêng (`# summary`, `# by_week`, `# by_host`,
+        `# by_alertname`), UTF-8 có BOM.
+      x-min-role: operator
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: host, in: query, schema: { type: string } }
+        - { name: severity, in: query, schema: { $ref: '#/components/schemas/Severity' } }
+        - { name: tz, in: query, schema: { type: string, default: Asia/Ho_Chi_Minh } }
+        - { name: top, in: query, description: Số loại cảnh báo trong top, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/IncidentStats' } }
+            text/csv: { schema: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ------------------------------------------------------------------ sla
+  /api/sla-policies:
+    get:
+      tags: [sla]
+      summary: Chính sách SLA theo mức độ (UC21)
+      x-min-role: operator
+      responses:
+        '200':
+          description: OK, luôn đủ 3 mức độ
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SlaPolicy' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/sla-policies/{severity}:
+    parameters:
+      - { name: severity, in: path, required: true, schema: { $ref: '#/components/schemas/Severity' } }
+    put:
+      tags: [sla]
+      summary: Sửa chính sách SLA của một mức độ (UC27, FR-P22)
+      description: Chỉ áp dụng cho sự cố mở **sau** lúc sửa (BR-12); sự cố đang mở giữ hạn cũ. Audit `sla_policy_update` kèm giá trị cũ/mới.
+      x-min-role: admin
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SlaPolicyInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SlaPolicy' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ------------------------------------------------------------------ maintenance
+  /api/maintenance:
+    get:
+      tags: [maintenance]
+      summary: Danh sách lịch bảo trì (UC25)
+      description: Trạng thái lịch tính theo giờ hiện tại; kèm trạng thái silence đọc từ Alertmanager (`missing` nếu silence bị xóa ngoài portal). Alertmanager không trả lời thì `silence_state = unknown`, vẫn 200.
+      x-min-role: admin
+      parameters:
+        - { name: state, in: query, schema: { type: array, items: { type: string, enum: [scheduled, active, expired, cancelled] } }, style: form, explode: false }
+        - { name: host, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MaintenancePage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [maintenance]
+      summary: Tạo lịch bảo trì = tạo silence trong Alertmanager (UC25, FR-P27, BR-15)
+      description: |
+        Gọi Alertmanager `POST /api/v2/silences` **trước**, thành công mới lưu bản ghi (cùng transaction ghi audit
+        `maintenance_create`). Lưu CSDL lỗi thì expire silence vừa tạo. 409 `maintenance_host_busy` nếu máy đang chạy kịch
+        bản lỗi (BR-06). Trùng thời gian với lịch khác cùng phạm vi vẫn cho phép (Alertmanager xử lý chồng lấn).
+      x-min-role: admin
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MaintenanceCreate' } } }
+      responses:
+        '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/Maintenance' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+  /api/maintenance/{maintenance_id}:
+    parameters:
+      - { name: maintenance_id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [maintenance]
+      summary: Chi tiết lịch bảo trì
+      x-min-role: admin
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Maintenance' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [maintenance]
+      summary: Hủy lịch bảo trì = expire silence (UC25)
+      description: |
+        Chỉ với lịch `scheduled` hoặc `active` (409 `maintenance_not_active` nếu đã hết hạn hoặc đã hủy). Gọi Alertmanager
+        `DELETE /api/v2/silence/{id}` (silence đã mất thì bỏ qua), ghi `cancelled_at/by`, audit `maintenance_cancel`, rồi đối
+        soát cảnh báo (BR-15). Trả lịch sau khi hủy.
+      x-min-role: admin
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Maintenance' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
 
   # ------------------------------------------------------------------ webhooks
   /api/webhooks/alertmanager:
@@ -726,6 +985,16 @@ components:
     Start: { name: start, in: query, description: Khoảng tùy chọn (tối đa 15 ngày = retention), schema: { type: string, format: date-time } }
     End: { name: end, in: query, schema: { type: string, format: date-time } }
     HostFilter: { name: host, in: query, description: Lọc theo tên host (chip lọc), schema: { type: string } }
+    AssigneeFilter:
+      name: assignee
+      in: query
+      description: '`me` = sự cố của tôi; `none` = chưa có người phụ trách; số = id người dùng'
+      schema: { type: string, pattern: '^(me|none|[0-9]+)$' }
+    SlaFilter:
+      name: sla
+      in: query
+      description: '`at_risk` = có hạn chưa xong đang sắp quá; `breached` = có hạn đã quá (kể cả đã xong muộn); `attention` = at_risk hoặc breached và chưa đóng'
+      schema: { type: string, enum: [at_risk, breached, attention] }
     ServiceFilter: { name: service, in: query, description: Lọc theo tên service, schema: { type: string } }
 
   responses:
@@ -901,6 +1170,7 @@ components:
               network_tx_bps: { type: [number, 'null'] }
               uptime_s: { type: [number, 'null'] }
               open_incidents: { type: integer }
+              in_maintenance: { type: boolean, description: 'Đang có lịch bảo trì hiệu lực cho cả máy hoặc một dịch vụ của máy (BR-15)' }
               grafana_url: { type: [string, 'null'] }
               services:
                 type: array
@@ -920,6 +1190,9 @@ components:
             warning: { type: integer }
             firing: { type: integer }
             test: { type: integer, description: 'Số sự cố thử nghiệm (BR-09), đã tính trong total' }
+            mine: { type: integer, description: 'Số sự cố chưa đóng do người đang xem phụ trách (BR-10)' }
+            sla_at_risk: { type: integer, description: 'Sự cố chưa đóng có hạn sắp quá (BR-12)' }
+            sla_breached: { type: integer, description: 'Sự cố chưa đóng có hạn đã quá' }
         latest_incidents: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/IncidentSummary' } }
         faults_running: { type: integer, description: Số lần chạy kịch bản lỗi đang hoạt động }
         detection_mean_s: { type: [number, 'null'], description: 'Thời gian phát hiện TB (cảnh báo gốc) các lần chạy hợp lệ 24 giờ qua' }
@@ -979,7 +1252,21 @@ components:
         status: { type: string, enum: [provisional, baselined] }
         basis: { type: string }
 
-    IncidentStatus: { type: string, enum: [open, acknowledged, closed] }
+    IncidentStatus: { type: string, enum: [open, acknowledged, in_progress, closed] }
+    SlaState:
+      type: object
+      description: 'Trạng thái một hạn SLA, tính khi đọc (BR-12)'
+      required: [due_at, state]
+      properties:
+        due_at: { type: string, format: date-time }
+        state: { type: string, enum: [ok, at_risk, breached, met] }
+        remaining_s: { type: [number, 'null'], description: 'Còn bao nhiêu giây tới hạn (âm = đã quá); null khi đã xong mốc' }
+    UserRef:
+      type: object
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        is_active: { type: boolean, description: 'false: người phụ trách đã bị khóa, cần giao lại' }
     IncidentSummary:
       type: object
       required: [id, alertname, instance, status, firing, severity, opened_at]
@@ -1000,14 +1287,36 @@ components:
         summary: { type: string, description: annotations.summary của đợt mới nhất }
         opened_at: { type: string, format: date-time }
         acknowledged_at: { type: [string, 'null'], format: date-time }
+        in_progress_at: { type: [string, 'null'], format: date-time }
         closed_at: { type: [string, 'null'], format: date-time }
+        assignee: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        tta_s: { type: [number, 'null'], description: 'acknowledged_at − opened_at (BR-12)' }
+        ttr_s: { type: [number, 'null'], description: 'closed_at − opened_at (BR-12)' }
+        sla:
+          type: object
+          properties:
+            ack: { $ref: '#/components/schemas/SlaState' }
+            resolve: { $ref: '#/components/schemas/SlaState' }
     IncidentDetail:
       allOf:
         - $ref: '#/components/schemas/IncidentSummary'
         - type: object
           properties:
             acknowledged_by: { type: [string, 'null'] }
+            in_progress_by: { type: [string, 'null'] }
             closed_by: { type: [string, 'null'] }
+            assigned_at: { type: [string, 'null'], format: date-time }
+            resolved_at: { type: [string, 'null'], format: date-time, description: 'Lúc đợt cuối hết firing; null khi còn firing' }
+            related:
+              type: array
+              maxItems: 20
+              description: 'Sự cố cùng máy, opened_at lệch ≤ 10 phút, trừ chính nó; sắp theo opened_at (BR-13). Chỉ hiển thị.'
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/IncidentSummary'
+                  - type: object
+                    properties:
+                      offset_s: { type: number, description: 'opened_at của sự cố liên quan − opened_at của sự cố này' }
             false_positive_reason: { type: [string, 'null'] }
             conclusion: { type: [string, 'null'] }
             can_close: { type: boolean, description: 'Đã kiểm BR-01, để giao diện bật/tắt nút' }
@@ -1026,12 +1335,26 @@ components:
         id: { type: integer }
         at: { type: string, format: date-time }
         user: { type: [string, 'null'], description: null nếu do hệ thống }
-        type: { type: string, enum: [opened, episode_firing, episode_resolved, acknowledged, note, false_positive, closed, fault_run] }
-        content: { type: [string, 'null'] }
+        type: { type: string, enum: [opened, episode_firing, episode_resolved, acknowledged, assigned, in_progress, note, false_positive, closed, fault_run] }
+        content: { type: [string, 'null'], description: 'Với assigned: lời nhắn khi giao (nếu có)' }
         data:
-          description: 'Chỉ có với `fault_run` (dòng "Do kịch bản lỗi #... gây ra lúc ..."); các loại khác là null'
+          description: |
+            `fault_run`: thông tin lần chạy kịch bản lỗi. `assigned`: `{from_user, to_user}` (tên đăng nhập, null = không có).
+            `acknowledged`/`closed` làm hàng loạt: `{bulk: true}`. `episode_resolved` do đối soát lịch bảo trì:
+            `{reconciled: true, maintenance_id}`. Các trường hợp khác: null.
           oneOf:
             - type: 'null'
+            - type: object
+              properties:
+                from_user: { type: [string, 'null'] }
+                to_user: { type: [string, 'null'] }
+            - type: object
+              properties:
+                bulk: { type: boolean }
+            - type: object
+              properties:
+                reconciled: { type: boolean }
+                maintenance_id: { type: integer }
             - type: object
               properties:
                 fault_run_id: { type: integer }
@@ -1126,7 +1449,7 @@ components:
       properties:
         host: { type: string }
         clean: { type: boolean }
-        reasons: { type: array, items: { type: string }, example: ['Cảnh báo đang firing: HostHighCpu(web)'] }
+        reasons: { type: array, items: { type: string }, example: ['Cảnh báo đang firing: HostHighCpu(web)', 'Máy web đang bảo trì tới 14:30 (lịch #3): cảnh báo bị chặn'] }
         eval_lag_s: { type: [number, 'null'] }
         vm_clock_offset_s: { type: [number, 'null'] }
         active_run_id: { type: [integer, 'null'] }
@@ -1215,6 +1538,99 @@ components:
               endsAt: { type: string, description: '"0001-01-01T00:00:00Z" khi chưa kết thúc' }
               generatorURL: { type: string }
               fingerprint: { type: string }
+
+    IncidentMetrics:
+      allOf:
+        - $ref: '#/components/schemas/MetricSeriesSet'
+        - type: object
+          properties:
+            metrics_available: { type: boolean }
+            truncated: { type: boolean, description: 'Sự cố dài hơn 24 giờ: chỉ lấy 24 giờ cuối' }
+            markers:
+              type: array
+              description: Vạch dọc trên biểu đồ
+              items:
+                type: object
+                properties:
+                  kind: { type: string, enum: [opened, resolved, acknowledged, closed, episode_firing] }
+                  at: { type: string, format: date-time }
+                  label: { type: string, example: Mở sự cố }
+
+    IncidentStatsRow:
+      type: object
+      properties:
+        key: { type: string, description: 'Tuần (ngày thứ Hai, YYYY-MM-DD), tên máy hoặc alertname' }
+        incidents: { type: integer }
+        acknowledged: { type: integer }
+        closed: { type: integer }
+        false_positive: { type: integer }
+        false_positive_rate: { type: [number, 'null'] }
+        mtta_s: { type: [number, 'null'] }
+        mttr_s: { type: [number, 'null'], description: Không tính báo giả }
+        sla_ack_met_rate: { type: [number, 'null'] }
+        sla_resolve_met_rate: { type: [number, 'null'] }
+    IncidentStats:
+      type: object
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        tz: { type: string }
+        test_excluded: { type: integer }
+        summary: { $ref: '#/components/schemas/IncidentStatsRow' }
+        by_week: { type: array, items: { $ref: '#/components/schemas/IncidentStatsRow' }, description: 'Đủ mọi tuần trong khoảng, tuần không có sự cố có incidents = 0' }
+        by_host: { type: array, items: { $ref: '#/components/schemas/IncidentStatsRow' } }
+        by_alertname: { type: array, items: { $ref: '#/components/schemas/IncidentStatsRow' }, description: 'Sắp theo số sự cố giảm dần, `top` dòng đầu là "top cảnh báo"' }
+
+    SlaPolicyInput:
+      type: object
+      required: [ack_minutes, resolve_minutes]
+      properties:
+        ack_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        resolve_minutes: { type: integer, minimum: 1, maximum: 43200, description: '≥ ack_minutes' }
+        warn_percent: { type: integer, minimum: 50, maximum: 95, default: 80 }
+    SlaPolicy:
+      allOf:
+        - $ref: '#/components/schemas/SlaPolicyInput'
+        - type: object
+          properties:
+            severity: { $ref: '#/components/schemas/Severity' }
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { type: [string, 'null'] }
+
+    MaintenanceCreate:
+      type: object
+      required: [host_id, reason]
+      description: 'Có ends_at hoặc duration_minutes (đúng một trong hai). Thời hạn 5 phút – 7 ngày; starts_at không trước hiện tại quá 1 phút, không sau quá 30 ngày.'
+      properties:
+        host_id: { type: integer }
+        service_id: { type: [integer, 'null'], description: 'Dịch vụ thuộc host_id; null = cả máy' }
+        starts_at: { type: [string, 'null'], format: date-time, description: null = ngay bây giờ }
+        ends_at: { type: [string, 'null'], format: date-time }
+        duration_minutes: { type: [integer, 'null'], minimum: 5, maximum: 10080 }
+        reason: { type: string, minLength: 5, maxLength: 500 }
+    Maintenance:
+      type: object
+      properties:
+        id: { type: integer }
+        host: { type: string }
+        service: { type: [string, 'null'] }
+        matchers: { type: array, items: { type: object, properties: { name: { type: string }, value: { type: string } } }, example: [{ name: host, value: web }, { name: service, value: nginx }] }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        reason: { type: string }
+        state: { type: string, enum: [scheduled, active, expired, cancelled] }
+        silence_id: { type: string }
+        silence_state: { type: string, enum: [pending, active, expired, missing, unknown], description: 'Đọc từ Alertmanager; missing = silence bị xóa ngoài portal' }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        cancelled_by: { type: [string, 'null'] }
+        cancelled_at: { type: [string, 'null'], format: date-time }
+        reconciled_at: { type: [string, 'null'], format: date-time }
+    MaintenancePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/Maintenance' } } }
 
     AuditEntry:
       type: object

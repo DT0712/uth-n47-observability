@@ -119,6 +119,21 @@ Dùng cùng khung (menu, breadcrumb, chip, khoảng thời gian) và cùng thẻ
 | Ngưỡng | Bảng: tên, giá trị, badge provisional/baselined, cơ sở |
 | Quản trị | Tab: Máy & dịch vụ, Người dùng, Nhật ký thao tác; mỗi tab một thẻ bảng + form trong hộp thoại |
 
+## 5b. Nâng cấp xử lý sự cố (giữ phong cách hiện tại)
+
+Dùng lại thẻ, `table-pro`, badge, toast, hộp thoại, `CustomSelect`, màu trong `tokens.css`; không thêm thư viện.
+
+| Chỗ | Bổ sung |
+|---|---|
+| Danh sách sự cố | Tab nhanh **Tất cả · Sự cố của tôi (N) · Chưa có người phụ trách · Cần chú ý SLA**; cột *Người phụ trách* (chữ cái đầu trong vòng tròn + tên; "đã khóa" gạch ngang) và *Hạn* (đếm ngược `mm:ss`/`h giờ`, badge vàng **Sắp quá hạn**, đỏ **Quá SLA**, xanh **Đạt**); ô chọn ở đầu mỗi dòng và ô chọn tất cả trang này → thanh thao tác nổi phía dưới bảng "Đã chọn N · Xác nhận · Đóng… · Bỏ chọn"; nút **Xuất CSV** cạnh bộ lọc (tải theo bộ lọc đang chọn) |
+| Chi tiết sự cố | Dải trên cùng: badge trạng thái (thêm **Đang xử lý** màu xanh dương), người phụ trách + nút **Nhận xử lý** (khi chưa phải mình) / **Giao cho…** (hộp thoại chọn người + lời nhắn) / **Bỏ giao**; nút **Bắt đầu xử lý**. Hai ô KPI nhỏ "Xác nhận" và "Khắc phục": TTA/TTR nếu đã xong, ngược lại đồng hồ đếm ngược tới hạn với thanh tiến độ đổi màu xanh → vàng (≥ 80 %) → đỏ. Thẻ **Chỉ số quanh sự cố**: 1–2 biểu đồ nhỏ (ECharts sẵn có) với vùng tô nhạt từ lúc mở tới lúc hết, vạch dọc "Mở", "Hết cảnh báo", đường ngưỡng đứt nét. Thẻ **Sự cố liên quan** (cùng máy ±10 phút): dòng gọn tên cảnh báo, badge mức độ/trạng thái, "+3 phút"/"−5 phút", link; trống thì ẩn thẻ |
+| Dòng thời gian | Thêm biểu tượng cho *giao việc* ("A giao cho B: lời nhắn"), *bắt đầu xử lý*, nhãn nhỏ "hàng loạt", "đối soát bảo trì" |
+| Tổng quan | Ô "Sự cố của tôi" và "Quá SLA" bấm được, mở danh sách đã lọc; thẻ máy đang bảo trì có badge xám **Bảo trì** (biểu tượng cờ lê) |
+| Thống kê sự cố (menu mới, dưới Sự cố) | Hàng 4 ô KPI (MTTA, MTTR, tỉ lệ báo giả, tỉ lệ đạt SLA) có so với kỳ trước; biểu đồ cột MTTA/MTTR theo tuần + đường số sự cố; bảng theo máy; bảng theo loại cảnh báo (top N in đậm); chọn khoảng 4/8/12 tuần hoặc tùy chọn, lọc máy/mức độ; nút Xuất CSV; ghi chú "Không tính N sự cố thử nghiệm" |
+| Quản trị → Lịch bảo trì | Bảng: phạm vi (chip máy + dịch vụ), bắt đầu–kết thúc, còn lại, lý do, người tạo, badge trạng thái (Sắp tới, Đang hiệu lực, Đã hết, Đã hủy) và cảnh báo nhỏ khi silence lệch; form tạo trong hộp thoại (chọn máy → dịch vụ tùy chọn, nút nhanh 30 phút / 1 giờ / 4 giờ / tùy chọn, lý do); nút Hủy có xác nhận |
+| Quản trị → SLA | Bảng 3 mức độ: hạn xác nhận, hạn khắc phục, % sắp quá hạn, người sửa gần nhất; sửa trong hộp thoại; ghi rõ "Chỉ áp dụng cho sự cố mở sau khi lưu" |
+| Chế độ Trình chiếu / NOC | Dải trạng thái thêm "QUÁ SLA: N" đỏ khi N > 0; bảng sự cố hiện cột Hạn với đếm ngược lớn; giọng đọc thêm "Sự cố … sắp quá hạn xác nhận" một lần khi sự cố chuyển sang *sắp quá hạn* (theo cài đặt âm báo hiện có) |
+
 ## 6. Thành phần dùng lại
 
 `AppHeader` (menu viên thuốc, ô người dùng), `PageToolbar` (breadcrumb, chip, khoảng thời gian), `Card`, `KpiTile`,

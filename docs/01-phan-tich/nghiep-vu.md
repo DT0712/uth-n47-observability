@@ -43,7 +43,11 @@ lỗi và **đo thời gian phát hiện**. Đây là prototype trong môi trư�
 | **Ngưỡng (threshold)** | Giá trị giới hạn mà khi chỉ số vượt qua liên tục trong khoảng `for` thì sinh cảnh báo |
 | **Baseline** | Thống kê chỉ số khi hệ thống chạy bình thường, dùng làm căn cứ chọn ngưỡng |
 | **Cảnh báo (alert)** | Một lần luật cảnh báo kích hoạt cho một đối tượng cụ thể, định danh bằng *fingerprint* của Alertmanager; từ lúc *firing* tới *resolved* là một **đợt** (episode) |
-| **Sự cố (incident)** | Hồ sơ xử lý do operator quản lý, định danh bằng cặp **(alertname, instance)**; gồm một hoặc nhiều đợt của cùng cảnh báo đó trong lúc sự cố chưa đóng (BR-08). Có trạng thái xử lý riêng (mở → đã xác nhận → đã đóng) |
+| **Sự cố (incident)** | Hồ sơ xử lý do operator quản lý, định danh bằng cặp **(alertname, instance)**; gồm một hoặc nhiều đợt của cùng cảnh báo đó trong lúc sự cố chưa đóng (BR-08). Có trạng thái xử lý riêng (mở → đã xác nhận → đang xử lý → đã đóng, BR-11) |
+| **Người phụ trách (assignee)** | Một tài khoản đang hoạt động chịu trách nhiệm xử lý sự cố tới khi đóng; tối đa một người mỗi sự cố (BR-10) |
+| **TTA / TTR** | *Time to acknowledge* = lúc xác nhận − lúc mở; *time to resolve* = lúc đóng − lúc mở. **MTTA / MTTR** là trung bình của chúng trên một tập sự cố (BR-12) |
+| **SLA xử lý** | Thời hạn xác nhận và khắc phục (đóng) theo mức độ, vd. nghiêm trọng: xác nhận trong 5 phút, khắc phục trong 30 phút. Cấu hình được (BR-12) |
+| **Lịch bảo trì (maintenance)** | Khoảng thời gian có hạn mà cảnh báo của một máy hoặc một dịch vụ bị tạm chặn, thực hiện bằng *silence* của Alertmanager (BR-15) |
 | **Báo giả (false positive)** | Cảnh báo kích hoạt khi không có vấn đề thật cần xử lý (vd. tải đột biến ngắn hợp lệ, ngưỡng quá thấp, lỗi của chính hệ thống giám sát) |
 | **Runbook** | Hướng dẫn xử lý cho một loại cảnh báo: ý nghĩa, cách kiểm tra, cách xử lý, cách nhận diện báo giả |
 | **Kịch bản lỗi (fault scenario)** | Thao tác có kiểm soát, có thời hạn, gây ra một lỗi giả lập trên VM (CPU cao, disk đầy, dừng service, ...) |
@@ -64,8 +68,10 @@ flowchart TD
   B --> C[Portal lưu đợt cảnh báo; gắn vào sự cố đang mở cùng alertname+instance, nếu không có thì tạo sự cố MỞ]
   B --> C2[alert-recorder ghi JSONL phục vụ đo lường]
   C --> D{Operator tiếp nhận}
-  D -->|Xác nhận - acknowledge| E[Trạng thái ĐÃ XÁC NHẬN, ghi người xử lý]
-  E --> F[Mở runbook của loại cảnh báo + dashboard Grafana liên quan]
+  D -->|Xác nhận - acknowledge| E[Trạng thái ĐÃ XÁC NHẬN; chưa có người phụ trách thì người xác nhận nhận luôn]
+  D -->|Nhận xử lý / giao cho người khác| E
+  E --> E2[Bắt đầu xử lý: trạng thái ĐANG XỬ LÝ]
+  E2 --> F[Mở runbook + biểu đồ quanh lúc sự cố + sự cố liên quan cùng máy + Grafana]
   F --> G{Có vấn đề thật?}
   G -->|Không| H[Đánh dấu BÁO GIẢ + ghi lý do]
   G -->|Có| I[Xử lý theo runbook, ghi chú các bước]
@@ -88,6 +94,44 @@ Quy tắc nghiệp vụ:
   đóng** cùng khóa thì gắn đợt đó vào sự cố (trạng thái xử lý giữ nguyên, ghi lại vào lịch sử); nếu không thì tạo sự
   cố mới trạng thái *mở*. Sự cố đã đóng không bao giờ được mở lại; lần kích hoạt sau tạo sự cố mới. Điều kiện đóng
   ở BR-01 xét **mọi** đợt thuộc sự cố.
+- **BR-10** Người phụ trách: mỗi sự cố có **tối đa một** người phụ trách, phải là tài khoản đang hoạt động. Operator được
+  *nhận xử lý* (giao cho mình), giao cho người khác hoặc bỏ giao khi sự cố chưa đóng; sự cố đã đóng giữ người phụ trách
+  cuối cùng và không đổi được nữa. Xác nhận hoặc bắt đầu xử lý một sự cố chưa có người phụ trách thì người bấm trở thành
+  người phụ trách. Mỗi lần đổi ghi dòng thời gian (người giao, người nhận, người trước đó) và nhật ký thao tác (BR-02).
+  Khóa tài khoản không tự bỏ giao; giao diện hiện người phụ trách đã bị khóa để giao lại.
+- **BR-11** Trạng thái xử lý chỉ đi tới, không quay lại: *mở → đã xác nhận → đang xử lý → đã đóng*. *Nhận xử lý* hoặc
+  *bắt đầu xử lý* một sự cố đang *mở* thì ghi luôn mốc xác nhận (sự cố đã có người tiếp nhận), để TTA không bị bỏ trống.
+  Đóng được từ mọi trạng thái chưa đóng nếu thỏa BR-01.
+- **BR-12** Thời gian và SLA: TTA = `acknowledged_at − opened_at`, TTR = `closed_at − opened_at`. Hạn xác nhận và hạn
+  khắc phục tính **lúc mở sự cố** theo chính sách SLA của mức độ khi đó; khi mức độ tăng (đợt mới nghiêm trọng hơn) thì tính
+  lại theo mức mới, vẫn từ `opened_at`. Đổi chính sách chỉ áp dụng cho sự cố mở **sau** đó. Mỗi hạn có một trạng thái:
+  *đạt* (xong trước hạn), *còn hạn*, *sắp quá hạn* (đã dùng ≥ `warn_percent` thời hạn, mặc định 80 %), *quá SLA* (quá
+  hạn mà chưa xong, hoặc xong sau hạn). Thống kê MTTA/MTTR **không tính** sự cố thử nghiệm (BR-09); MTTR không tính sự cố
+  báo giả (không có khắc phục thật).
+- **BR-13** Sự cố liên quan của một sự cố là các sự cố **cùng máy** có `opened_at` lệch không quá **10 phút**. Chỉ hiển
+  thị để operator tham khảo, **không** gộp và không đổi trạng thái của nhau (giữ BR-08).
+- **BR-14** Thao tác hàng loạt (xác nhận, đóng) xử lý **từng sự cố độc lập** như thao tác đơn: mỗi sự cố kiểm BR-01 và
+  ghi người, thời điểm riêng (BR-02). Một sự cố không thỏa (vd. còn firing) chỉ làm sự cố đó thất bại, các sự cố khác vẫn
+  được xử lý; kết quả trả về từng sự cố. Tối đa 100 sự cố mỗi lần.
+- **BR-15** Lịch bảo trì: chỉ **admin** tạo và hủy; phạm vi là **một máy** hoặc **một dịch vụ trên một máy**; thời hạn từ
+  5 phút tới 7 ngày; bắt buộc lý do. Thực hiện bằng silence của Alertmanager: Prometheus vẫn đánh giá luật nhưng cảnh báo
+  khớp phạm vi không được gửi đi, nên **không tạo sự cố mới**; sự cố đang mở không bị đổi. Không tạo lịch bảo trì trên máy
+  đang chạy kịch bản lỗi (BR-06), và kịch bản lỗi chạy trên máy đang bảo trì bị coi là **không đạt điều kiện đo** (cảnh
+  báo bị chặn thì không đo được thời gian phát hiện). Khi lịch bảo trì hết hạn hoặc bị hủy, portal đối soát với
+  Alertmanager để các đợt đã hết trong lúc bị chặn được đánh dấu *resolved* (nếu không, sự cố sẽ kẹt ở firing và không
+  đóng được theo BR-01).
+
+### 4.1b Vòng đời xử lý và SLA
+
+```mermaid
+flowchart LR
+  O[MỞ<br/>hạn xác nhận chạy] -->|Xác nhận / Nhận xử lý| A[ĐÃ XÁC NHẬN<br/>có người phụ trách]
+  O -->|Bắt đầu xử lý| P
+  A -->|Bắt đầu xử lý| P[ĐANG XỬ LÝ<br/>hạn khắc phục chạy]
+  O & A & P -->|Đóng: BR-01| C[ĐÃ ĐÓNG<br/>TTR = đóng − mở]
+```
+
+Hạn khắc phục tính từ lúc mở, không phải từ lúc bắt đầu xử lý: SLA đo thời gian người dùng bị ảnh hưởng.
 
 ### 4.2 Chốt ngưỡng dựa trên baseline
 
@@ -131,3 +175,11 @@ Các ý tưởng đã cân nhắc nhưng **không** làm trong phiên bản này
   hệ phụ thuộc giữa dịch vụ. Phiên bản này chỉ giảm nhiễu bằng luật *inhibit* của Alertmanager (ServiceDown chặn các
   cảnh báo endpoint/latency/error của cùng service).
 - **Sửa ngưỡng từ portal** (ADR-0004): hiện portal chỉ hiển thị ngưỡng.
+- **Postmortem (báo cáo sau sự cố):** mẫu ghi nguyên nhân gốc, ảnh hưởng, dòng thời gian, hành động khắc phục và việc cần
+  làm, gắn với sự cố nghiêm trọng đã đóng; có thể sinh nháp từ dòng thời gian và biểu đồ quanh sự cố.
+- **Trung tâm thông báo trong portal:** chuông báo cho người dùng khi được giao sự cố, sắp quá SLA, có ghi chú mới; đánh
+  dấu đã đọc. Hiện chỉ có âm báo và giọng đọc trong chế độ Trình chiếu.
+- **Leo thang (escalation):** sự cố quá hạn xác nhận thì tự giao cho người trực cấp 2, có lịch trực theo ca.
+- **Gửi thông báo ra ngoài (Telegram, email):** thêm receiver của Alertmanager hoặc portal gửi khi có sự cố mới, được
+  giao, sắp quá SLA. Ngoài phạm vi lab vì cần credential và kết nối hệ thống thật.
+- **Đồng hồ SLA dừng khi chờ bên ngoài** (*pending*), lịch làm việc theo giờ hành chính: hiện SLA tính liên tục 24/7.

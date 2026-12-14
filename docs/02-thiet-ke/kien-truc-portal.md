@@ -13,6 +13,7 @@ flowchart LR
     FE["portal-web<br/>Nginx: file tĩnh React + proxy /api"] --> BE["portal-api<br/>FastAPI, 1 tiến trình"]
     BE --> PDB[("portal-db<br/>PostgreSQL 16 (ADR-0005)")]
     AM[Alertmanager] -- "webhook + Bearer token" --> BE
+    BE -- "silence API v2 (lịch bảo trì)" --> AM
     AM -- webhook --> REC[alert-recorder]
     BE -- "PromQL chỉ đọc" --> P[Prometheus]
     P -- scrape /metrics --> BE
@@ -51,7 +52,13 @@ portal/backend/app/
                      faults, reports, webhooks, audit
   services/
     alert_ingest.py  webhook → đợt cảnh báo → sự cố (BR-03, BR-08), idempotent (NFR-06)
-    incidents.py     chuyển trạng thái xử lý, kiểm tra BR-01/BR-04, dòng thời gian
+    incidents.py     chuyển trạng thái xử lý, kiểm tra BR-01/BR-04, dòng thời gian; giao việc, bắt đầu xử lý,
+                     hàng loạt (BR-10, BR-11, BR-14)
+    sla.py           chính sách SLA, tính hạn lúc mở, trạng thái SLA, TTA/TTR (BR-12)
+    incident_context.py  sự cố liên quan (BR-13), chỉ số quanh sự cố theo alertname
+    incident_stats.py    MTTA/MTTR theo tuần/máy/cảnh báo, CSV
+    alertmanager.py  client silence API v2 (timeout 5 s); bản giả cho chế độ xem thử và test
+    maintenance.py   lịch bảo trì, đối soát cảnh báo khi hết hạn/hủy (BR-15)
     prometheus.py    client PromQL chỉ đọc, timeout, bộ nhớ đệm ngắn
     runbooks.py      đọc runbooks/*.md (front matter + nội dung)
     fault_runner.py  gọi obslab-fault qua SSH, vòng đời lần chạy, tự khôi phục
@@ -82,6 +89,11 @@ Frontend (`portal/frontend/src/`): `api/` (client fetch có token), `pages/` the
 | Audit | Ghi `audit_log` cho mọi thao tác thay đổi dữ liệu, đăng nhập (thành công/thất bại) và chạy/dừng kịch bản | FR-P17, ADR-0007 |
 | Lỗi API | JSON thống nhất `{"error": {"code", "message", "details"}}`; danh sách phân trang `{"items", "total", "page", "page_size"}` | [Thiết kế API](api/README.md) |
 | Giao diện | Tiếng Việt, màn hình ≥ 1366 px; giờ hiển thị theo múi giờ trình duyệt, API luôn trả UTC ISO-8601 | NFR-14 |
+| Người phụ trách, trạng thái *đang xử lý* | Cột mới trên `incidents`, endpoint động từ `/assign`, `/start` như các thao tác cũ (mỗi thao tác có kiểm tra và audit riêng). Khóa dòng khi đổi | BR-10, BR-11 |
+| SLA | Hạn lưu sẵn trên sự cố lúc mở (đổi chính sách không ảnh hưởng sự cố cũ, lọc "Quá SLA" bằng SQL); trạng thái tính khi đọc, **không** có tác vụ nền. Giao diện tự đếm ngược giữa hai lần hỏi lại | BR-12 |
+| Thao tác hàng loạt | Một request, mỗi sự cố một transaction; trả kết quả từng sự cố thay vì "tất cả hoặc không" để một sự cố còn firing không chặn cả lô | BR-14 |
+| Lịch bảo trì | Portal **không** tự lọc webhook: dùng silence có sẵn của Alertmanager (đúng chỗ, alert-recorder cũng không nhận cảnh báo bị chặn). Gọi Alertmanager trước rồi mới ghi CSDL, lỗi thì bù trừ. Chỉ matcher `host`/`service` dựng sẵn. Đối soát khi hết hạn/hủy để sự cố không kẹt ở firing | BR-15, ADR-0006 |
+| Thống kê sự cố | Tính bằng SQL trên `incidents` (không cần Prometheus); loại sự cố thử nghiệm; tuần theo múi giờ người xem | BR-09, BR-12 |
 
 ## 4. Luồng dữ liệu chính
 
@@ -103,8 +115,11 @@ Frontend (`portal/frontend/src/`): `api/` (client fetch có token), `pages/` the
 | Đăng nhập | – | Form username/mật khẩu, thông báo lỗi chung (không lộ tài khoản có tồn tại hay không) | UC01 |
 | Tổng quan | operator | Thẻ mỗi host: UP/DOWN, CPU/RAM/đĩa/mạng hiện tại, dịch vụ con và trạng thái; số sự cố đang mở theo mức độ; danh sách sự cố mới nhất | UC02, FR-P03 |
 | Chi tiết host/service | operator | Biểu đồ lịch sử (15m, 1h, 6h, 24h, 7d, tùy chọn), đường ngưỡng; sự cố liên quan; nút mở Grafana; panel nhúng (S) | UC03, UC04, FR-P04–06 |
-| Cảnh báo & sự cố | operator | Bảng sự cố có lọc (trạng thái xử lý, firing/resolved, mức độ, host, alertname, thời gian) và phân trang | UC05, FR-P09 |
-| Chi tiết sự cố | operator | Thông tin, các đợt cảnh báo, dòng thời gian, nút xác nhận / ghi chú / báo giả / đóng; runbook hiển thị bên cạnh | UC06–UC10, FR-P10–11 |
+| Cảnh báo & sự cố | operator | Bảng sự cố có lọc (trạng thái xử lý, firing/resolved, mức độ, host, alertname, thời gian, người phụ trách, SLA) và phân trang; cột người phụ trách, hạn SLA; chọn nhiều dòng để xác nhận/đóng hàng loạt; nút Xuất CSV | UC05, UC19, UC21, UC23, UC24 |
+| Chi tiết sự cố | operator | Thông tin, người phụ trách, TTA/TTR và đồng hồ SLA, các đợt cảnh báo, biểu đồ nhỏ quanh sự cố, sự cố liên quan, dòng thời gian, nút nhận xử lý / giao / bắt đầu xử lý / xác nhận / ghi chú / báo giả / đóng; runbook bên cạnh | UC06–UC10, UC19–UC22 |
+| Thống kê sự cố | operator | Ô KPI (MTTA, MTTR, tỉ lệ báo giả, tỉ lệ đạt SLA), biểu đồ theo tuần, bảng theo máy và theo loại cảnh báo, top cảnh báo; xuất CSV | UC26, FR-P28 |
+| Lịch bảo trì | admin | Tab trong Quản trị: bảng lịch (phạm vi, thời gian, lý do, người tạo, trạng thái, trạng thái silence), form tạo, nút hủy | UC25, FR-P27 |
+| Chính sách SLA | admin | Tab trong Quản trị: bảng 3 mức độ, sửa trong hộp thoại | UC27, FR-P22 |
 | Runbook | operator | Danh sách + nội dung Markdown | UC10 |
 | Ngưỡng | operator | Bảng `lab:threshold:*`, giá trị, trạng thái provisional/baselined, basis | UC11, FR-P12 |
 | Kịch bản lỗi | admin (xem: operator) | Form chạy (kịch bản, VM, tham số trong giới hạn, thời hạn); lần chạy đang hoạt động; lịch sử với thời gian phát hiện; xuất CSV/Markdown | UC16–UC18, FR-P13–15 |
@@ -121,6 +136,7 @@ Thêm vào `.env.example` khi hiện thực (giá trị giả):
 | `PORTAL_FAULT_MAX_DURATION_S` | `840` | ≤ giới hạn 900 s của `obslab-fault` trừ biên an toàn |
 | `PORTAL_SEED_INVENTORY` | `true` | Nạp 3 VM mẫu khi bảng hosts trống |
 | `PORTAL_PROMETHEUS_URL`, `PORTAL_GRAFANA_PUBLIC_URL` | `http://prometheus:9090`, `http://localhost:3000` | URL trong mạng Compose và URL trình duyệt mở |
+| `PORTAL_ALERTMANAGER_URL` | `http://alertmanager:9093` | Silence API v2 cho lịch bảo trì. Khi `PORTAL_FAKE_PROMETHEUS=true` dùng bản giả trong bộ nhớ, không gọi mạng |
 
 ## 7. Phát triển và kiểm thử trên Windows
 
