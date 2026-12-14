@@ -131,6 +131,19 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /api/users/assignable:
+    get:
+      tags: [users]
+      summary: Người có thể nhận sự cố (BR-10)
+      description: Tài khoản đang hoạt động, sắp theo tên; dùng cho hộp thoại "Giao cho…". Không trả vai trò hay mốc đăng nhập.
+      x-min-role: operator
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/users/{user_id}:
     parameters:
       - { name: user_id, in: path, required: true, schema: { type: integer } }

@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Severity = Literal["critical", "warning", "info"]
-IncidentStatus = Literal["open", "acknowledged", "closed"]
+IncidentStatus = Literal["open", "acknowledged", "in_progress", "closed"]
 
 
 # ------------------------------------------------------------------ webhook (định dạng v4 của Alertmanager 0.27)
@@ -80,6 +80,25 @@ class RunbookRef(BaseModel):
     loaded_at: datetime
 
 
+class SlaState(BaseModel):
+    due_at: datetime
+    state: Literal["ok", "at_risk", "breached", "met"]
+    remaining_s: float | None
+
+
+class SlaPair(BaseModel):
+    ack: SlaState | None
+    resolve: SlaState | None
+
+
+class UserRef(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    is_active: bool
+
+
 class IncidentSummary(BaseModel):
     id: int
     alertname: str
@@ -95,12 +114,20 @@ class IncidentSummary(BaseModel):
     summary: str | None
     opened_at: datetime
     acknowledged_at: datetime | None
+    in_progress_at: datetime | None = None
     closed_at: datetime | None
+    assignee: UserRef | None = None  # BR-10
+    tta_s: float | None = None  # BR-12
+    ttr_s: float | None = None
+    sla: SlaPair | None = None
 
 
 class IncidentDetail(IncidentSummary):
     acknowledged_by: str | None
+    in_progress_by: str | None = None
     closed_by: str | None
+    assigned_at: datetime | None = None
+    resolved_at: datetime | None = None
     false_positive_reason: str | None
     conclusion: str | None
     can_close: bool
@@ -140,3 +167,21 @@ class FalsePositiveIn(BaseModel):
 
 class CloseIn(BaseModel):
     conclusion: str = Field(min_length=5, max_length=5000)
+
+
+class AssignIn(BaseModel):
+    user_id: int | None  # bắt buộc có trường; null = bỏ giao
+    note: str | None = Field(None, max_length=500)
+
+
+# ------------------------------------------------------------------ chính sách SLA (BR-12)
+class SlaPolicyIn(BaseModel):
+    ack_minutes: int = Field(ge=1, le=10080)
+    resolve_minutes: int = Field(ge=1, le=43200)
+    warn_percent: int = Field(80, ge=50, le=95)
+
+
+class SlaPolicyOut(SlaPolicyIn):
+    severity: Severity
+    updated_at: datetime | None
+    updated_by: str | None

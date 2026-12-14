@@ -42,6 +42,12 @@ export interface OverviewHost {
   services: OverviewService[];
 }
 
+export type IncidentStatus = "open" | "acknowledged" | "in_progress" | "closed";
+export type SlaStateName = "ok" | "at_risk" | "breached" | "met";
+/** Một hạn SLA (BR-12): remaining_s âm khi đã quá hạn; null khi đã xong. */
+export interface SlaState { due_at: string; state: SlaStateName; remaining_s: number | null }
+export interface UserRef { id: number; username: string; is_active: boolean }
+
 export interface IncidentSummary {
   id: number;
   alertname: string;
@@ -49,7 +55,7 @@ export interface IncidentSummary {
   host: string | null;
   service: string | null;
   severity: Severity;
-  status: "open" | "acknowledged" | "closed";
+  status: IncidentStatus;
   firing: boolean;
   is_false_positive: boolean;
   /** Khác rỗng: sự cố thử nghiệm do lần chạy kịch bản lỗi này gây ra (BR-09). */
@@ -58,7 +64,12 @@ export interface IncidentSummary {
   summary: string | null;
   opened_at: string;
   acknowledged_at: string | null;
+  in_progress_at?: string | null;
   closed_at: string | null;
+  assignee?: UserRef | null;
+  tta_s?: number | null;
+  ttr_s?: number | null;
+  sla?: { ack: SlaState | null; resolve: SlaState | null } | null;
 }
 
 export interface Overview {
@@ -66,7 +77,8 @@ export interface Overview {
   metrics_available: boolean;
   hosts: OverviewHost[];
   /** test: số sự cố thử nghiệm (BR-09), đã tính trong total. */
-  open_incidents: { total: number; critical: number; warning: number; firing: number; test: number };
+  open_incidents: { total: number; critical: number; warning: number; firing: number; test: number;
+                    mine?: number; sla_at_risk?: number; sla_breached?: number };
   latest_incidents: IncidentSummary[];
   faults_running: number;
   detection_mean_s: number | null;
@@ -123,10 +135,23 @@ export interface IncidentEvent {
   id: number;
   at: string;
   user: string | null;
-  type: "opened" | "episode_firing" | "episode_resolved" | "acknowledged" | "note" | "false_positive" | "closed" | "fault_run";
+  type: "opened" | "episode_firing" | "episode_resolved" | "acknowledged" | "note" | "false_positive" | "closed" | "fault_run"
+    | "assigned" | "in_progress";
   content: string | null;
-  /** Chỉ có với "fault_run". */
-  data?: { fault_run_id: number; case: string; scenario: string; target_host: string; injected_at: string; role: string } | null;
+  /** fault_run: thông tin lần chạy; assigned: from_user/to_user; acknowledged/closed: bulk. */
+  data?: FaultRunEventData | AssignEventData | { bulk?: boolean; reconciled?: boolean } | null;
+}
+
+export interface FaultRunEventData { fault_run_id: number; case: string; scenario: string; target_host: string; injected_at: string; role: string }
+export interface AssignEventData { from_user: string | null; to_user: string | null }
+
+export interface SlaPolicy {
+  severity: Severity;
+  ack_minutes: number;
+  resolve_minutes: number;
+  warn_percent: number;
+  updated_at: string | null;
+  updated_by: string | null;
 }
 
 export interface FalsePositiveReport {
@@ -164,7 +189,10 @@ export interface Runbook extends RunbookSummary {
 
 export interface IncidentDetail extends IncidentSummary {
   acknowledged_by: string | null;
+  in_progress_by?: string | null;
   closed_by: string | null;
+  assigned_at?: string | null;
+  resolved_at?: string | null;
   false_positive_reason: string | null;
   conclusion: string | null;
   can_close: boolean;

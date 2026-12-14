@@ -170,7 +170,8 @@ def _services(h: m.Host, service: str | None) -> list[m.Service]:
 
 
 def overview(db: Session, prom: PrometheusAPI, now: datetime, grafana_base: str, host: str | None = None,
-             service: str | None = None) -> dict:
+             service: str | None = None, viewer_id: int | None = None) -> dict:
+    from app.services import sla
     from app.services.incidents import summaries
 
     hosts = _selected(db, host, service)
@@ -221,6 +222,8 @@ def overview(db: Session, prom: PrometheusAPI, now: datetime, grafana_base: str,
                          for s in _services(h, service)],
         })
 
+    pols = sla.policies(db)
+    flags = [sla.attention(sla.incident_sla(i, pols, now), False) for i in open_rows]
     since = now - timedelta(hours=24)
     mean = db.scalar(select(func.avg(m.FaultRun.root_detection_s)).where(
         m.FaultRun.status == "completed", m.FaultRun.valid, m.FaultRun.root_detection_s.is_not(None),
@@ -231,8 +234,11 @@ def overview(db: Session, prom: PrometheusAPI, now: datetime, grafana_base: str,
                            "critical": sum(1 for i in open_rows if i.severity == "critical"),
                            "warning": sum(1 for i in open_rows if i.severity == "warning"),
                            "firing": sum(1 for i in open_rows if i.firing),
-                           "test": sum(1 for i in open_rows if i.fault_run_id is not None)},  # BR-09, đã gồm trong total
-        "latest_incidents": summaries(db, open_rows[:10]),
+                           "test": sum(1 for i in open_rows if i.fault_run_id is not None),  # BR-09, đã gồm trong total
+                           "mine": sum(1 for i in open_rows if viewer_id and i.assignee_id == viewer_id),  # BR-10
+                           "sla_at_risk": sum(1 for at_risk, breached in flags if at_risk and not breached),  # BR-12
+                           "sla_breached": sum(1 for _, breached in flags if breached)},
+        "latest_incidents": summaries(db, open_rows[:10], now),
         "faults_running": db.scalar(select(func.count()).select_from(m.FaultRun).where(
             m.FaultRun.status.in_(m.FAULT_RUN_ACTIVE))) or 0,
         "detection_mean_s": round(mean, 1) if mean is not None else None,

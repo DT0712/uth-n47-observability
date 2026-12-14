@@ -94,12 +94,17 @@ def main() -> None:
         cpu.is_false_positive, cpu.false_positive_reason = True, "Tác vụ sao lưu định kỳ chạy ngắn, hợp lệ (mẫu)"
         db.add(m.IncidentEvent(incident_id=cpu.id, at=t(85), user_id=admin.id, type="false_positive",
                                content=cpu.false_positive_reason))
-        # Đã xác nhận
+        # Đã xác nhận, đang xử lý
         _send(db, t(30), _alert("ServiceHighLatency", "web", "web", "warning", "firing", t(30.1), "dev-lat", "demo-app",
                                 "p95 latency của demo-app cao: 3.1s"))
         inc = db.scalar(select(m.Incident).where(m.Incident.alertname == "ServiceHighLatency"))
         inc.status, inc.acknowledged_at, inc.acknowledged_by = "acknowledged", t(28), admin.id
         db.add(m.IncidentEvent(incident_id=inc.id, at=t(28), user_id=admin.id, type="acknowledged"))
+        inc.assignee_id, inc.assigned_at = admin.id, t(28)  # BR-10: người xác nhận nhận luôn
+        db.add(m.IncidentEvent(incident_id=inc.id, at=t(28), user_id=admin.id, type="assigned",
+                               data={"from_user": None, "to_user": admin.username}))
+        inc.status, inc.in_progress_at, inc.in_progress_by = "in_progress", t(25), admin.id
+        db.add(m.IncidentEvent(incident_id=inc.id, at=t(25), user_id=admin.id, type="in_progress"))
         # Đã đóng (giờ trước)
         _send(db, t(300), _alert("PostgresDown", "db", "db", "critical", "firing", t(300.1), "dev-pg", "postgresql",
                                  "PostgreSQL trên VM db dừng"))

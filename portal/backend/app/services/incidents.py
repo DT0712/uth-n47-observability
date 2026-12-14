@@ -1,7 +1,10 @@
-"""Thao tác xử lý sự cố của operator (UC06–UC09) và các quy tắc BR-01, BR-02, BR-04.
+"""Thao tác xử lý sự cố của operator (UC06–UC09, UC19–UC20) và các quy tắc BR-01, BR-02, BR-04, BR-10, BR-11.
 
 Mỗi thao tác: khóa dòng sự cố (PostgreSQL: SELECT ... FOR UPDATE), kiểm trạng thái, ghi dòng thời gian (người + thời
 điểm, BR-02) và nhật ký thao tác trong cùng transaction.
+
+Trạng thái chỉ đi tới: open -> acknowledged -> in_progress -> closed (BR-11). Nhận xử lý / bắt đầu xử lý khi còn open thì
+ghi luôn mốc xác nhận; xác nhận / bắt đầu xử lý khi chưa có người phụ trách thì người bấm thành người phụ trách (BR-10).
 """
 
 from __future__ import annotations
@@ -14,8 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, not_found
 from app.db import models as m
-from app.schemas.incidents import FalsePositiveGroup, FalsePositiveReport, IncidentSummary
-from app.services import audit
+from app.schemas.incidents import FalsePositiveGroup, FalsePositiveReport, IncidentSummary, SlaPair, UserRef
+from app.services import audit, sla
 
 
 def lock(db: Session, incident_id: int) -> m.Incident:
@@ -35,23 +38,79 @@ def can_close(inc: m.Incident) -> bool:
     return inc.status != "closed" and (not inc.firing or inc.is_false_positive)
 
 
+AUDIT_ACTIONS = {"note": "incident_note", "assigned": "incident_assign", "in_progress": "incident_start"}
+
+
 def _log(db: Session, request: Request, inc: m.Incident, user: m.User, type_: str,
-         content: str | None) -> m.IncidentEvent:
+         content: str | None, data: dict | None = None) -> m.IncidentEvent:
     now = request.app.state.clock.now()
-    event = m.IncidentEvent(incident_id=inc.id, at=now, user_id=user.id, type=type_, content=content)
+    event = m.IncidentEvent(incident_id=inc.id, at=now, user_id=user.id, type=type_, content=content, data=data)
     db.add(event)
-    audit.record(db, request, type_ if type_ != "note" else "incident_note", user, "incident", inc.id,
-                 {"content": content} if content else None)
+    detail = {k: v for k, v in {"content": content, **(data or {})}.items() if v is not None}
+    audit.record(db, request, AUDIT_ACTIONS.get(type_, type_), user, "incident", inc.id, detail or None)
     return event
 
 
-def acknowledge(db: Session, request: Request, incident_id: int, user: m.User) -> m.Incident:
+def _ack(db: Session, request: Request, inc: m.Incident, user: m.User, data: dict | None = None) -> None:
+    inc.status, inc.acknowledged_at, inc.acknowledged_by = "acknowledged", request.app.state.clock.now(), user.id
+    _log(db, request, inc, user, "acknowledged", None, data)
+
+
+def _set_assignee(db: Session, request: Request, inc: m.Incident, actor: m.User, target: m.User | None,
+                  note: str | None = None) -> None:
+    if inc.assignee_id == (target.id if target else None):
+        return
+    previous = db.get(m.User, inc.assignee_id) if inc.assignee_id else None
+    inc.assignee_id = target.id if target else None
+    inc.assigned_at = request.app.state.clock.now() if target else None
+    _log(db, request, inc, actor, "assigned", note.strip() if note and note.strip() else None,
+         {"from_user": previous.username if previous else None, "to_user": target.username if target else None})
+
+
+def acknowledge(db: Session, request: Request, incident_id: int, user: m.User, *, bulk: bool = False,
+                commit: bool = True) -> m.Incident:
     inc = lock(db, incident_id)
     if inc.status != "open":
         _not_closed(inc)
         raise ApiError(409, "incident_not_open", "Chỉ xác nhận được sự cố đang ở trạng thái mở")
-    inc.status, inc.acknowledged_at, inc.acknowledged_by = "acknowledged", request.app.state.clock.now(), user.id
-    _log(db, request, inc, user, "acknowledged", None)
+    _ack(db, request, inc, user, {"bulk": True} if bulk else None)
+    if inc.assignee_id is None:  # BR-10: người xác nhận nhận luôn
+        _set_assignee(db, request, inc, user, user)
+    if commit:
+        db.commit()
+    return inc
+
+
+def assign(db: Session, request: Request, incident_id: int, actor: m.User, user_id: int | None,
+           note: str | None) -> m.Incident:
+    """Nhận xử lý (user_id = mình), giao cho người khác, bỏ giao (None). BR-10, BR-11."""
+    inc = lock(db, incident_id)
+    _not_closed(inc)
+    target = None
+    if user_id is not None:
+        target = db.get(m.User, user_id)
+        if target is None or not target.is_active:
+            raise ApiError(422, "assignee_invalid", "Chỉ giao được cho tài khoản đang hoạt động",
+                           [{"field": "user_id", "message": "Không tồn tại hoặc đã bị khóa", "type": "value_error"}])
+        if inc.status == "open":  # BR-11: đã có người tiếp nhận thì coi như đã xác nhận (người bấm xác nhận)
+            _ack(db, request, inc, actor)
+    _set_assignee(db, request, inc, actor, target, note)
+    db.commit()
+    return inc
+
+
+def start(db: Session, request: Request, incident_id: int, user: m.User) -> m.Incident:
+    """Bắt đầu xử lý: open | acknowledged -> in_progress (BR-11)."""
+    inc = lock(db, incident_id)
+    _not_closed(inc)
+    if inc.status == "in_progress":
+        raise ApiError(409, "incident_already_in_progress", "Sự cố đã ở trạng thái đang xử lý")
+    if inc.status == "open":
+        _ack(db, request, inc, user)
+    if inc.assignee_id is None:
+        _set_assignee(db, request, inc, user, user)
+    inc.status, inc.in_progress_at, inc.in_progress_by = "in_progress", request.app.state.clock.now(), user.id
+    _log(db, request, inc, user, "in_progress", None)
     db.commit()
     return inc
 
@@ -73,15 +132,17 @@ def mark_false_positive(db: Session, request: Request, incident_id: int, user: m
     return inc
 
 
-def close(db: Session, request: Request, incident_id: int, user: m.User, conclusion: str) -> m.Incident:
+def close(db: Session, request: Request, incident_id: int, user: m.User, conclusion: str, *, bulk: bool = False,
+          commit: bool = True) -> m.Incident:
     inc = lock(db, incident_id)
     _not_closed(inc)
     if not can_close(inc):
         raise ApiError(409, "incident_still_firing",
                        "Không thể đóng sự cố khi còn cảnh báo firing (BR-01). Chờ resolved hoặc đánh dấu báo giả.")
     inc.status, inc.closed_at, inc.closed_by, inc.conclusion = "closed", request.app.state.clock.now(), user.id, conclusion
-    _log(db, request, inc, user, "closed", conclusion)
-    db.commit()
+    _log(db, request, inc, user, "closed", conclusion, {"bulk": True} if bulk else None)
+    if commit:
+        db.commit()
     return inc
 
 
@@ -110,7 +171,7 @@ def false_positive_report(db: Session, start: datetime | None, end: datetime | N
                                false_positive=fp, rate=fp / total if total else None, by_alertname=rows)
 
 
-def summaries(db: Session, rows: list[m.Incident]) -> list[IncidentSummary]:
+def summaries(db: Session, rows: list[m.Incident], now: datetime) -> list[IncidentSummary]:
     if not rows:
         return []
     ids = [r.id for r in rows]
@@ -120,8 +181,14 @@ def summaries(db: Session, rows: list[m.Incident]) -> list[IncidentSummary]:
     for ep in db.scalars(select(m.AlertEpisode).where(m.AlertEpisode.incident_id.in_(ids))
                          .order_by(m.AlertEpisode.starts_at)):
         latest[ep.incident_id] = ep.annotations.get("summary")
+    assignee_ids = {r.assignee_id for r in rows if r.assignee_id}
+    users = {u.id: UserRef(id=u.id, username=u.username, is_active=u.is_active)
+             for u in db.scalars(select(m.User).where(m.User.id.in_(assignee_ids)))} if assignee_ids else {}
+    pols = sla.policies(db)
     return [IncidentSummary(id=r.id, alertname=r.alertname, instance=r.instance, host=r.host, service=r.service,
                             severity=r.severity, status=r.status, firing=r.firing, is_false_positive=r.is_false_positive,
                             fault_run_id=r.fault_run_id,
                             episode_count=counts.get(r.id, 0), summary=latest.get(r.id), opened_at=r.opened_at,
-                            acknowledged_at=r.acknowledged_at, closed_at=r.closed_at) for r in rows]
+                            acknowledged_at=r.acknowledged_at, in_progress_at=r.in_progress_at, closed_at=r.closed_at,
+                            assignee=users.get(r.assignee_id), tta_s=sla.tta_s(r), ttr_s=sla.ttr_s(r),
+                            sla=SlaPair(**sla.incident_sla(r, pols, now))) for r in rows]

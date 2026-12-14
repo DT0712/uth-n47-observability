@@ -260,6 +260,7 @@ a.kpi:hover { transform: translateY(-1px); border-color: var(--line-strong); }
 .badge-sm { display: inline-block; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
 .badge-sm.st-open { background: var(--st-open-bg); color: var(--st-open-fg); }
 .badge-sm.st-acknowledged { background: var(--st-ack-bg); color: var(--st-ack-fg); }
+.badge-sm.st-in_progress { background: var(--st-progress-bg); color: var(--st-progress-fg); }
 .badge-sm.st-closed { background: var(--st-closed-bg); color: var(--st-closed-fg); }
 .badge-sm.st-firing { background: var(--st-firing-bg); color: var(--st-firing-fg); }
 .badge-sm.st-test { background: var(--st-test-bg); color: var(--st-test-fg); }

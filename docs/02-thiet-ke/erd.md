@@ -206,8 +206,8 @@ erDiagram
 | `services` | `UNIQUE (host_id, name)` | UC13 |
 | Chỉ mục | `incidents (status, opened_at)`, `alert_episodes (host, first_received_at)`, `audit_log (at)` | lọc, phân trang, khớp kịch bản |
 | `incidents` | `CHECK (status IN ('open','acknowledged','in_progress','closed'))` | BR-11 |
-| `incidents` | `CHECK (status = 'open' OR acknowledged_at IS NOT NULL)`: đã qua *mở* thì phải có mốc xác nhận | BR-11, BR-12 |
-| `incidents` | `CHECK (status NOT IN ('in_progress') OR in_progress_at IS NOT NULL)` | BR-11 |
+| `incidents` | `CHECK (status NOT IN ('acknowledged', 'in_progress') OR acknowledged_at IS NOT NULL)`: đã xác nhận / đang xử lý thì phải có mốc xác nhận (sự cố *đóng thẳng từ mở* hợp lệ, không có mốc) | BR-11, BR-12 |
+| `incidents` | `CHECK (status <> 'in_progress' OR in_progress_at IS NOT NULL)` | BR-11 |
 | `incidents` | `assignee_id` FK `users`, chỉ mục `(assignee_id, status)`: lọc "Sự cố của tôi" | BR-10 |
 | `incidents` | Chỉ mục `(host, opened_at)`: tìm sự cố liên quan cùng máy ±10 phút | BR-13 |
 | `sla_policies` | `CHECK (ack_minutes BETWEEN 1 AND 10080 AND resolve_minutes BETWEEN ack_minutes AND 43200 AND warn_percent BETWEEN 50 AND 95)`; 3 dòng mặc định: critical 5/30, warning 15/120, info 60/480 phút, 80 % | BR-12 |

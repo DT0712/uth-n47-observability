@@ -8,6 +8,8 @@ Các quy tắc nghiệp vụ quan trọng có ràng buộc CSDL làm lớp chặ
   BR-06  mỗi VM tối đa một lần chạy kịch bản đang hoạt động     -> ux_fault_runs_active_host (unique có điều kiện)
   BR-08  mỗi (alertname, instance) tối đa một sự cố chưa đóng   -> ux_incidents_open_key (unique có điều kiện)
   BR-09  sự cố thử nghiệm = incidents.fault_run_id khác rỗng (gắn khi cảnh báo khớp một lần chạy kịch bản lỗi)
+  BR-11  đã xác nhận / đang xử lý thì có mốc xác nhận; đang xử lý thì có mốc bắt đầu -> ck_incidents_ack_at, _progress_at
+  BR-12  chính sách SLA theo mức độ                              -> sla_policies, ck_sla_policies_limits
 """
 
 from __future__ import annotations
@@ -35,9 +37,9 @@ from app.db.base import Base, UTCDateTime
 ROLES = ("admin", "operator")
 SEVERITIES = ("critical", "warning", "info")
 ALERT_STATUSES = ("firing", "resolved")
-INCIDENT_STATUSES = ("open", "acknowledged", "closed")
+INCIDENT_STATUSES = ("open", "acknowledged", "in_progress", "closed")
 INCIDENT_EVENT_TYPES = ("opened", "episode_firing", "episode_resolved", "acknowledged", "note", "false_positive", "closed",
-                        "fault_run")
+                        "fault_run", "assigned", "in_progress")
 SERVICE_KINDS = ("web", "app", "database", "other")
 SCENARIOS = ("cpu", "memory", "disk", "service-stop", "latency", "errors")
 FAULT_RUN_STATUSES = ("pending", "running", "recovering", "completed", "failed", "cancelled")
@@ -150,6 +152,10 @@ class Incident(Base):
         Index("ux_incidents_open_key", "alertname", "instance", unique=True,
               sqlite_where=text("status <> 'closed'"), postgresql_where=text("status <> 'closed'")),
         Index("ix_incidents_status_opened", "status", "opened_at"),
+        CheckConstraint("status NOT IN ('acknowledged', 'in_progress') OR acknowledged_at IS NOT NULL", name="ack_at"),
+        CheckConstraint("status <> 'in_progress' OR in_progress_at IS NOT NULL", name="progress_at"),
+        Index("ix_incidents_assignee_status", "assignee_id", "status"),
+        Index("ix_incidents_host_opened", "host", "opened_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -168,6 +174,13 @@ class Incident(Base):
     acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     closed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    in_progress_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # BR-11
+    in_progress_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # BR-10
+    assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    ack_due_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # BR-12, tính lúc mở
+    resolve_due_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # lúc đợt cuối hết firing (vạch biểu đồ)
     # BR-09: lần chạy kịch bản lỗi đầu tiên có cảnh báo (root/expected/extra) rơi vào sự cố này -> sự cố thử nghiệm
     fault_run_id: Mapped[int | None] = mapped_column(ForeignKey("fault_runs.id"), index=True)
 
@@ -189,6 +202,23 @@ class IncidentEvent(Base):
     data: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
     incident: Mapped[Incident] = relationship(back_populates="events")
+
+
+class SlaPolicy(Base):
+    """BR-12: hạn xác nhận / khắc phục theo mức độ. Đổi chỉ áp dụng cho sự cố mở sau đó."""
+    __tablename__ = "sla_policies"
+    __table_args__ = (
+        CheckConstraint(_in("severity", SEVERITIES), name="severity"),
+        CheckConstraint("ack_minutes BETWEEN 1 AND 10080 AND resolve_minutes BETWEEN ack_minutes AND 43200 "
+                        "AND warn_percent BETWEEN 50 AND 95", name="limits"),
+    )
+
+    severity: Mapped[str] = mapped_column(String(16), primary_key=True)
+    ack_minutes: Mapped[int] = mapped_column(Integer)
+    resolve_minutes: Mapped[int] = mapped_column(Integer)
+    warn_percent: Mapped[int] = mapped_column(Integer, default=80)
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
 
 class Runbook(Base):

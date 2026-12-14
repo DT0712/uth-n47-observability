@@ -23,10 +23,10 @@ def _prom(request: Request):
 
 @router.get("/api/overview")
 def overview(request: Request, host: str | None = None, service: str | None = None,
-             _: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> dict:
+             user: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> dict:
     """Trang tổng quan (FR-P03). Prometheus lỗi vẫn trả 200 với metrics_available=false."""
     return mon.overview(db, _prom(request), request.app.state.clock.now(),
-                        request.app.state.settings.grafana_public_url, host, service)
+                        request.app.state.settings.grafana_public_url, host, service, viewer_id=user.id)
 
 
 @router.get("/api/overview/series")

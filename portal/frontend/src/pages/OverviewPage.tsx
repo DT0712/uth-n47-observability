@@ -3,7 +3,8 @@
 //   Giữa:  biểu đồ CPU, RAM, request, độ trễ theo thời gian
 //   Phải:  donut sự cố theo mức độ, sự cố hiện tại, tình trạng máy chủ, cảnh báo hiện tại
 // Dữ liệu: GET /api/overview, /api/overview/series, /api/incidents, /api/alerts — tự làm mới mỗi 15 s.
-import { Activity, AlertTriangle, BellRing, Cpu, Database, FlaskConical, Globe, Server, Timer } from "lucide-react";
+import { Activity, AlarmClockOff, AlertTriangle, BellRing, Cpu, Database, FlaskConical, Globe, Hourglass, Server, Timer,
+         UserCheck } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
@@ -35,7 +36,7 @@ export function OverviewPage() {
   const series = usePolling(() => ep.getOverviewSeries(range, filters), [range, host, service]);
   // Donut tính MỌI sự cố chưa đóng, cùng bộ lọc với ô KPI "Sự cố đang mở" (không phụ thuộc khoảng thời gian)
   const incidents = usePolling(
-    () => ep.getIncidents({ status: "open,acknowledged", host, service, page_size: 200 }),
+    () => ep.getIncidents({ status: "open,acknowledged,in_progress", host, service, page_size: 200 }),
     [host, service],
   );
   const alerts = usePolling(() => ep.getFiringAlerts(host), [host]);
@@ -98,6 +99,12 @@ function KpiGrid({ o }: { o: Overview | null }) {
       <KpiTile icon={FlaskConical} tone="mint" loading={loading} label="Kịch bản lỗi đang chạy" value={v(o?.faults_running)} to="/kich-ban-loi" />
       <KpiTile icon={Timer} tone="peach" loading={loading} label="Thời gian phát hiện TB" value={o?.detection_mean_s != null ? seconds(o.detection_mean_s) : "—"}
                to="/kich-ban-loi" />
+      <KpiTile icon={UserCheck} tone="blue" loading={loading} label="Sự cố của tôi" value={v(o?.open_incidents.mine)}
+               to="/su-co?assignee=me" />
+      <KpiTile icon={AlarmClockOff} tone="pink" loading={loading} label="Quá SLA" value={v(o?.open_incidents.sla_breached)}
+               to="/su-co?sla=breached" />
+      <KpiTile icon={Hourglass} tone="lavender" loading={loading} label="Sắp quá hạn" value={v(o?.open_incidents.sla_at_risk)}
+               to="/su-co?sla=at_risk" />
     </div>
   );
 }

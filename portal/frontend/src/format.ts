@@ -32,12 +32,23 @@ export function time(iso: string | null | undefined): string {
 }
 
 export const SEVERITY_LABEL: Record<string, string> = { critical: "Nghiêm trọng", warning: "Cao", info: "Thấp" };
-export const STATUS_LABEL: Record<string, string> = { open: "Mở", acknowledged: "Đã xác nhận", closed: "Đã đóng" };
+export const STATUS_LABEL: Record<string, string> = { open: "Mở", acknowledged: "Đã xác nhận", in_progress: "Đang xử lý",
+                                                      closed: "Đã đóng" };
+/** Sự cố chưa đóng (bộ lọc mặc định). */
+export const NOT_CLOSED = "open,acknowledged,in_progress";
+
+/** Đếm ngược tới hạn SLA: "4:35", "1 giờ 20", "quá 3:10". */
+export function countdown(seconds: number): string {
+  const s = Math.abs(Math.round(seconds));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const text = h ? `${h} giờ ${String(m).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+  return seconds < 0 ? `quá ${text}` : text;
+}
 
 export const EVENT_LABEL: Record<string, string> = {
   opened: "Mở sự cố", episode_firing: "Cảnh báo bắn", episode_resolved: "Cảnh báo hết (resolved)",
   acknowledged: "Xác nhận", note: "Ghi chú", false_positive: "Đánh dấu báo giả", closed: "Đóng sự cố",
-  fault_run: "Kịch bản lỗi",
+  fault_run: "Kịch bản lỗi", assigned: "Giao việc", in_progress: "Bắt đầu xử lý",
 };
 
 export function dateTime(iso: string | null | undefined): string {

@@ -190,7 +190,7 @@ describe("tổng quan", () => {
     openAt("/tong-quan?host=web&service=nginx");
     expect(await screen.findByLabelText("Sự cố theo mức độ: tổng 1")).toBeInTheDocument();
     const call = calls.find((c) => c.url.pathname === "/api/incidents")!;
-    expect(Object.fromEntries(call.url.searchParams)).toEqual({ status: "open,acknowledged", host: "web", service: "nginx",
+    expect(Object.fromEntries(call.url.searchParams)).toEqual({ status: "open,acknowledged,in_progress", host: "web", service: "nginx",
                                                                 page_size: "200" });
     expect(screen.getByText("Tất cả sự cố đang mở")).toBeInTheDocument();
   });

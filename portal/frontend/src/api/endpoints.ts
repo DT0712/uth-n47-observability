@@ -2,7 +2,7 @@
 import { api, download, qs } from "./client";
 import type {
   AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
-  RunbookSummary, TokenResponse, User,
+  RunbookSummary, SlaPolicy, TokenResponse, User, UserRef,
 } from "../types";
 
 export const login = (username: string, password: string) =>
@@ -32,6 +32,8 @@ export interface IncidentQuery {
   firing?: string;
   false_positive?: string;
   test?: string;
+  assignee?: string;
+  sla?: string;
   sort?: string;
   page?: number;
   page_size?: number;
@@ -40,6 +42,13 @@ export interface IncidentQuery {
 export const listIncidents = (q: IncidentQuery) => api<Page<IncidentSummary>>(`/api/incidents${qs({ ...q })}`);
 export const getIncident = (id: number) => api<IncidentDetail>(`/api/incidents/${id}`);
 export const acknowledge = (id: number) => api<IncidentDetail>(`/api/incidents/${id}/acknowledge`, { method: "POST" });
+export const assignIncident = (id: number, user_id: number | null, note?: string) =>
+  api<IncidentDetail>(`/api/incidents/${id}/assign`, { method: "POST", body: JSON.stringify({ user_id, note: note || undefined }) });
+export const startIncident = (id: number) => api<IncidentDetail>(`/api/incidents/${id}/start`, { method: "POST" });
+export const listAssignable = () => api<UserRef[]>("/api/users/assignable");
+export const listSlaPolicies = () => api<SlaPolicy[]>("/api/sla-policies");
+export const updateSlaPolicy = (severity: string, b: { ack_minutes: number; resolve_minutes: number; warn_percent: number }) =>
+  api<SlaPolicy>(`/api/sla-policies/${severity}`, { method: "PUT", body: JSON.stringify(b) });
 export const addNote = (id: number, content: string) =>
   api<IncidentEvent>(`/api/incidents/${id}/notes`, { method: "POST", body: JSON.stringify({ content }) });
 export const markFalsePositive = (id: number, reason: string) =>

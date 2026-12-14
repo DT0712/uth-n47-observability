@@ -37,7 +37,7 @@ export function ServiceDetailPage() {
   const metrics = usePolling(() => ep.getServiceMetrics(id, range), [id, range]);
   const incidents = usePolling(
     () => (svc.data && host.data
-      ? ep.listIncidents({ host: host.data.name, service: svc.data.name, status: "open,acknowledged", page_size: 20 })
+      ? ep.listIncidents({ host: host.data.name, service: svc.data.name, status: "open,acknowledged,in_progress", page_size: 20 })
       : Promise.resolve(null)),
     [svc.data?.name, host.data?.name]
   );

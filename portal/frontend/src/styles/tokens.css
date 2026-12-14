@@ -73,6 +73,7 @@
   /* Trạng thái xử lý sự cố (badge nhỏ nền nhạt) */
   --st-open-bg: #fde4e4;  --st-open-fg: #b42828;
   --st-ack-bg: #fff0d9;   --st-ack-fg: #9a5a0c;
+  --st-progress-bg: #e1ecfc; --st-progress-fg: #1f5fbf;
   --st-closed-bg: #e2f3e8; --st-closed-fg: #1f7a44;
   --st-firing-bg: #f1e3fb; --st-firing-fg: #7a3cb0;
   --st-test-bg: #e3edfb;   --st-test-fg: #2457a8;  /* sự cố thử nghiệm (BR-09): trung tính, không phải lỗi */
@@ -158,6 +159,7 @@
   --status-unknown: #a3a3a3;
   --st-open-bg: rgba(239, 68, 68, 0.12);     --st-open-fg: #f87171;
   --st-ack-bg: rgba(245, 158, 11, 0.12);     --st-ack-fg: #fbbf24;
+  --st-progress-bg: rgba(96, 165, 250, 0.14); --st-progress-fg: #93c5fd;
   --st-closed-bg: rgba(16, 185, 129, 0.12);  --st-closed-fg: #34d399;
   --st-firing-bg: rgba(192, 132, 252, 0.12); --st-firing-fg: #c084fc;
   --st-test-bg: rgba(56, 189, 248, 0.12);    --st-test-fg: #38bdf8;

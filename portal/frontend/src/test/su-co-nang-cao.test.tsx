@@ -1,0 +1,179 @@
+// Test nâng cấp xử lý sự cố phần 1: người phụ trách (BR-10), đang xử lý (BR-11), SLA (BR-12). Backend giả.
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { App } from "../App";
+import { countdown } from "../format";
+import { ADMIN, mockFetch } from "./mockApi";
+
+const future = (s: number) => new Date(Date.now() + s * 1000).toISOString();
+const past = (s: number) => new Date(Date.now() - s * 1000).toISOString();
+
+const base = {
+  id: 7, alertname: "NginxDown", instance: "web", host: "web", service: "nginx", severity: "critical",
+  status: "open", firing: true, is_false_positive: false, fault_run_id: null, episode_count: 1, summary: "Nginx dừng",
+  opened_at: past(240), acknowledged_at: null, in_progress_at: null, closed_at: null, assignee: null, tta_s: null, ttr_s: null,
+  sla: { ack: { due_at: future(60), state: "at_risk", remaining_s: 60 }, resolve: { due_at: future(1560), state: "ok", remaining_s: 1560 } },
+};
+
+function detail(over: Record<string, unknown> = {}) {
+  return {
+    ...base, acknowledged_by: null, in_progress_by: null, closed_by: null, assigned_at: null, resolved_at: null,
+    false_positive_reason: null, conclusion: null, can_close: false, grafana_url: null, runbook: null, episodes: [],
+    events: [{ id: 1, at: base.opened_at, user: null, type: "opened", content: "Nginx dừng" }],
+    ...over,
+  };
+}
+
+function common() {
+  return {
+    "GET /api/auth/me": ADMIN,
+    "/api/hosts": [{ id: 3, name: "web", services: [] }],
+    "/api/runbooks": [],
+    "/api/users/assignable": [{ id: 1, username: "admin", is_active: true }, { id: 2, username: "op1", is_active: true }],
+  };
+}
+
+function openAt(path: string) {
+  sessionStorage.setItem("obslab.token", "tok");
+  window.history.pushState({}, "", path);
+  return render(<App />);
+}
+
+describe("danh sách sự cố: người phụ trách và hạn", () => {
+  it("hiện cột người phụ trách, hạn SLA; tab nhanh gửi đúng bộ lọc", async () => {
+    const mine = { ...base, id: 8, status: "acknowledged", acknowledged_at: past(100),
+                   assignee: { id: 1, username: "admin", is_active: true },
+                   sla: { ack: { due_at: past(10), state: "met", remaining_s: null }, resolve: { due_at: past(5), state: "breached", remaining_s: -5 } } };
+    const calls = mockFetch({ ...common(), "/api/incidents": (url: URL) => ({
+      body: { items: url.searchParams.get("page_size") === "1" ? [] : [base, mine], total: 2, page: 1, page_size: 25 } }) });
+    openAt("/su-co");
+    const row = (await screen.findAllByText("NginxDown", { selector: "td b" }))[0].closest("tr")!;
+    expect(within(row).getByText("Chưa có")).toBeInTheDocument();
+    expect(within(row).getByText("Sắp quá hạn")).toHaveClass("sla-at_risk");
+    expect(within(row).getByText("xác nhận")).toBeInTheDocument();
+    const row2 = screen.getAllByText("NginxDown", { selector: "td b" })[1].closest("tr")!;
+    expect(within(row2).getByText("admin")).toBeInTheDocument();
+    expect(within(row2).getByText("Quá SLA")).toHaveClass("sla-breached");
+
+    await userEvent.click(screen.getByRole("tab", { name: /Sự cố của tôi/ }));
+    await waitFor(() => expect(window.location.search).toContain("assignee=me"));
+    const last = () => calls.filter((c) => c.url.pathname === "/api/incidents" && c.url.searchParams.get("page_size") === "25").at(-1)!;
+    await waitFor(() => expect(last().url.searchParams.get("assignee")).toBe("me"));
+    await userEvent.click(screen.getByRole("tab", { name: /Cần chú ý SLA/ }));
+    await waitFor(() => expect(last().url.searchParams.get("sla")).toBe("attention"));
+    expect(last().url.searchParams.get("assignee")).toBeNull();
+    expect(screen.getByRole("tab", { name: /Cần chú ý SLA/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("đếm ngược hiển thị phút:giây và giờ", () => {
+    expect(countdown(275)).toBe("4:35");
+    expect(countdown(4800)).toBe("1 giờ 20");
+    expect(countdown(-190)).toBe("quá 3:10");
+  });
+});
+
+describe("chi tiết sự cố: nhận xử lý, giao việc, bắt đầu xử lý", () => {
+  it("Nhận xử lý gửi user_id của mình; Bắt đầu xử lý gọi /start", async () => {
+    let state = detail();
+    const calls = mockFetch({
+      ...common(),
+      "GET /api/incidents/7": () => ({ body: state }),
+      "POST /api/incidents/7/assign": () => {
+        state = detail({ status: "acknowledged", acknowledged_at: past(0), acknowledged_by: "admin", tta_s: 240,
+                         assignee: { id: 1, username: "admin", is_active: true }, assigned_at: past(0),
+                         sla: { ...base.sla, ack: { due_at: future(60), state: "met", remaining_s: null } },
+                         events: [...detail().events, { id: 2, at: past(0), user: "admin", type: "acknowledged", content: null },
+                                  { id: 3, at: past(0), user: "admin", type: "assigned", content: null,
+                                    data: { from_user: null, to_user: "admin" } }] });
+        return { body: state };
+      },
+      "POST /api/incidents/7/start": () => {
+        state = detail({ ...state, status: "in_progress", in_progress_at: past(0), in_progress_by: "admin" });
+        return { body: state };
+      },
+    });
+    openAt("/su-co/7");
+    expect(await screen.findByText("Sắp quá hạn")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Nhận xử lý" }));
+    expect(await screen.findByText("Bạn đã nhận xử lý sự cố #7")).toBeInTheDocument();
+    const post = calls.find((c) => c.url.pathname === "/api/incidents/7/assign")!;
+    expect(JSON.parse(String(post.init.body))).toEqual({ user_id: 1 });
+    expect(await screen.findByText("admin nhận xử lý")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nhận xử lý" })).toBeNull();  // đã là của mình
+    expect(screen.getByText("Đạt")).toBeInTheDocument();
+    expect(screen.getByText("4 phút")).toBeInTheDocument();  // TTA
+
+    await userEvent.click(screen.getByRole("button", { name: "Bắt đầu xử lý" }));
+    expect(await screen.findByText("Đang xử lý")).toHaveClass("st-in_progress");
+    expect(screen.getByRole("button", { name: "Bắt đầu xử lý" })).toBeDisabled();
+  });
+
+  it("Giao cho… chọn người và gửi lời nhắn; Bỏ giao gửi null", async () => {
+    let state: Record<string, unknown> = detail({ status: "acknowledged", acknowledged_at: past(30), assignee: { id: 1, username: "admin", is_active: true } });
+    const calls = mockFetch({
+      ...common(),
+      "GET /api/incidents/7": () => ({ body: state }),
+      "POST /api/incidents/7/assign": (_u: URL, init: RequestInit) => {
+        const b = JSON.parse(String(init.body));
+        state = { ...state, assignee: b.user_id === null ? null : { id: 2, username: "op1", is_active: true } };
+        return { body: state };
+      },
+    });
+    openAt("/su-co/7");
+    await userEvent.click(await screen.findByRole("button", { name: "Giao cho…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Giao sự cố #7" });
+    expect(within(dialog).getAllByRole("radio")[0]).toBeDisabled();  // người đang phụ trách
+    await userEvent.click(within(dialog).getAllByRole("radio")[1]);
+    await userEvent.type(within(dialog).getByLabelText(/Lời nhắn/), "Ca sau xử lý");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Giao" }));
+    expect(await screen.findByText("Đã giao sự cố #7 cho op1")).toBeInTheDocument();
+    const body = () => JSON.parse(String(calls.filter((c) => c.url.pathname === "/api/incidents/7/assign").at(-1)!.init.body));
+    expect(body()).toEqual({ user_id: 2, note: "Ca sau xử lý" });
+    await userEvent.click(await screen.findByRole("button", { name: "Bỏ giao" }));
+    await waitFor(() => expect(body()).toEqual({ user_id: null }));
+  });
+
+  it("người phụ trách đã bị khóa thì gạch ngang; dòng thời gian ghi giao việc và nhãn hàng loạt", async () => {
+    mockFetch({
+      ...common(),
+      "GET /api/incidents/7": detail({
+        status: "acknowledged", acknowledged_at: past(30), assignee: { id: 5, username: "op9", is_active: false },
+        events: [{ id: 1, at: past(30), user: "admin", type: "acknowledged", content: null, data: { bulk: true } },
+                 { id: 2, at: past(20), user: "admin", type: "assigned", content: "nhờ xem", data: { from_user: null, to_user: "op9" } }],
+      }),
+    });
+    openAt("/su-co/7");
+    expect((await screen.findAllByText("op9"))[0].closest(".assignee")).toHaveClass("locked");
+    expect(screen.getByText("admin giao cho op9: nhờ xem")).toBeInTheDocument();
+    expect(screen.getByText("hàng loạt")).toBeInTheDocument();
+  });
+});
+
+describe("quản trị SLA", () => {
+  it("bảng chính sách và sửa trong hộp thoại", async () => {
+    const pols = [
+      { severity: "critical", ack_minutes: 5, resolve_minutes: 30, warn_percent: 80, updated_at: null, updated_by: null },
+      { severity: "warning", ack_minutes: 15, resolve_minutes: 120, warn_percent: 80, updated_at: null, updated_by: null },
+      { severity: "info", ack_minutes: 60, resolve_minutes: 480, warn_percent: 80, updated_at: null, updated_by: null },
+    ];
+    const calls = mockFetch({
+      ...common(),
+      "/api/users": { items: [ADMIN], total: 1, page: 1, page_size: 100 },
+      "/api/audit": { items: [], total: 0, page: 1, page_size: 1 },
+      "GET /api/sla-policies": pols,
+      "PUT /api/sla-policies/critical": (_u: URL, init: RequestInit) => ({ body: { ...pols[0], ...JSON.parse(String(init.body)) } }),
+    });
+    openAt("/quan-tri?tab=sla");
+    const row = (await screen.findByText("30 phút")).closest("tr")!;
+    expect(within(row).getByText("5 phút")).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole("button", { name: "Sửa" }));
+    const ack = await screen.findByLabelText("Hạn xác nhận (phút)");
+    await userEvent.clear(ack);
+    await userEvent.type(ack, "10");
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Đã lưu SLA mức critical")).toBeInTheDocument();
+    const put = calls.find((c) => c.init.method === "PUT")!;
+    expect(JSON.parse(String(put.init.body))).toEqual({ ack_minutes: 10, resolve_minutes: 30, warn_percent: 80 });
+  });
+});

@@ -28,6 +28,7 @@ from app.core.clock import Clock
 from app.core.timeutil import parse_am_time
 from app.db import models as m
 from app.schemas.incidents import AlertmanagerWebhook, AMAlert
+from app.services import sla
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ def _attach(db: Session, ep: m.AlertEpisode, now: datetime, result: IngestResult
                 inc = m.Incident(alertname=ep.alertname, instance=ep.instance, host=ep.host, service=ep.service,
                                  severity=ep.severity, status="open", firing=ep.status == "firing",
                                  opened_at=now)
+                sla.apply(db, inc)  # BR-12: hạn tính lúc mở
                 db.add(inc)
                 db.flush()
             result.incidents_created += 1
@@ -85,17 +87,21 @@ def _attach(db: Session, ep: m.AlertEpisode, now: datetime, result: IngestResult
                 raise
     if SEVERITY_RANK[ep.severity] > SEVERITY_RANK.get(inc.severity, 0):
         inc.severity = ep.severity
+        sla.apply(db, inc)  # BR-12: mức độ tăng thì tính lại hạn, vẫn từ opened_at
     ep.incident_id = inc.id
     if ep.status == "firing":
-        inc.firing = True
+        inc.firing, inc.resolved_at = True, None
         _event(db, inc, now, "episode_firing", ep.annotations.get("summary"), {"episode_id": ep.id})
     return inc
 
 
-def _refresh_firing(db: Session, inc: m.Incident) -> None:
+def _refresh_firing(db: Session, inc: m.Incident, now: datetime) -> None:
     db.flush()
-    inc.firing = db.scalar(select(m.AlertEpisode.id).where(m.AlertEpisode.incident_id == inc.id,
-                                                            m.AlertEpisode.status == "firing").limit(1)) is not None
+    firing = db.scalar(select(m.AlertEpisode.id).where(m.AlertEpisode.incident_id == inc.id,
+                                                        m.AlertEpisode.status == "firing").limit(1)) is not None
+    if not firing and (inc.firing or inc.resolved_at is None):
+        inc.resolved_at = now  # lúc đợt cuối hết firing (vạch "hết cảnh báo" trên biểu đồ)
+    inc.firing = firing
 
 
 def _ingest_alert(db: Session, a: AMAlert, receipt: m.WebhookReceipt, now: datetime, result: IngestResult) -> None:
@@ -110,7 +116,7 @@ def _ingest_alert(db: Session, a: AMAlert, receipt: m.WebhookReceipt, now: datet
             ep.status, ep.ends_at, ep.resolved_received_at = "resolved", _ends_at(a), now
             inc = db.get(m.Incident, ep.incident_id) if ep.incident_id else None
             if inc is not None:
-                _refresh_firing(db, inc)
+                _refresh_firing(db, inc, now)
                 _event(db, inc, now, "episode_resolved", None, {"episode_id": ep.id})
         result.episodes_updated += 1
         return
@@ -128,7 +134,7 @@ def _ingest_alert(db: Session, a: AMAlert, receipt: m.WebhookReceipt, now: datet
     if a.status == "resolved":  # chưa từng nhận firing của đợt này
         _event(db, inc, now, "episode_resolved", "Nhận resolved khi chưa ghi nhận firing (portal có thể đã tắt)",
                {"episode_id": ep.id, "late": True})
-        _refresh_firing(db, inc)
+        _refresh_firing(db, inc, now)
     else:
         result.new_firing.append(ep.id)
     result.episodes_created += 1

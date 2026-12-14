@@ -55,7 +55,7 @@ describe("danh sách sự cố", () => {
     expect(within(row).getByText("Nghiêm trọng")).toBeInTheDocument();
     expect(within(row).getByText("Mở")).toHaveClass("st-open");
     const first = calls.find((c) => c.url.pathname === "/api/incidents")!;
-    expect(first.url.searchParams.get("status")).toBe("open,acknowledged");
+    expect(first.url.searchParams.get("status")).toBe("open,acknowledged,in_progress");
     await userEvent.selectOptions(screen.getByLabelText("Mức độ"), "critical");
     await userEvent.selectOptions(await screen.findByLabelText("Máy"), "web");
     await userEvent.click(screen.getByLabelText("Đang firing"));

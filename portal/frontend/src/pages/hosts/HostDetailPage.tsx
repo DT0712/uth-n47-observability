@@ -20,7 +20,7 @@ export function HostDetailPage() {
   const live = usePolling(() => (name ? ep.getOverview({ host: name }) : Promise.resolve(null)), [name]);
   const metrics = usePolling(() => ep.getHostMetrics(id, range), [id, range]);
   const incidents = usePolling(
-    () => (name ? ep.listIncidents({ host: name, status: "open,acknowledged", page_size: 20 }) : Promise.resolve(null)),
+    () => (name ? ep.listIncidents({ host: name, status: "open,acknowledged,in_progress", page_size: 20 }) : Promise.resolve(null)),
     [name]
   );
 

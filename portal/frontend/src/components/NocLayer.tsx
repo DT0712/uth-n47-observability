@@ -8,6 +8,7 @@ import { Maximize, Minimize, RotateCw, Siren, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as ep from "../api/endpoints";
+import { liveState } from "./Sla";
 import { flashIncidents, setNocPref, setPresent, toggleFullscreen, useFullscreen, useNocPref } from "../display";
 import { announcer, getAudioSettings, phraseReminder, phraseResolved } from "../noc/audio";
 import { AudioMenu } from "./AudioMenu";
@@ -43,9 +44,10 @@ export function NocLayer() {
   const fullscreen = useFullscreen();
   const now = useClock();
 
-  const incidents = usePolling(() => ep.getIncidents({ status: "open,acknowledged", page_size: 200 }), [], POLL_MS);
+  const incidents = usePolling(() => ep.getIncidents({ status: "open,acknowledged,in_progress", page_size: 200 }), [], POLL_MS);
   const seen = useRef<Map<number, boolean> | null>(null);  // id -> đang firing ở lần hỏi trước
   const latest = useRef<IncidentSummary[]>([]);
+  const warned = useRef<Set<number>>(new Set());  // sự cố đã đọc "sắp quá hạn"
   const [alert, setAlert] = useState<{ items: IncidentSummary[]; key: number } | null>(null);
 
   // So danh sách mới với lần hỏi trước; lần tải đầu chỉ ghi nhận (sự cố có sẵn không báo).
@@ -60,6 +62,11 @@ export function NocLayer() {
     if (!prev) return;
     const fresh = items.filter((i) => !prev.has(i.id));
     const resolved = items.filter((i) => prev.get(i.id) === true && !i.firing);
+    // BR-12: đọc một lần khi sự cố chuyển sang "sắp quá hạn xác nhận"
+    items.filter((i) => !i.acknowledged_at && i.sla?.ack?.state === "at_risk" && !warned.current.has(i.id)).forEach((i) => {
+      warned.current.add(i.id);
+      announcer.push({ tone: "warning", text: `Sự cố ${i.alertname} trên ${i.host ?? i.instance} sắp quá hạn xác nhận.`, kind: "other" });
+    });
     resolved.forEach((i) => announcer.push({ tone: "resolved", text: phraseResolved(i), kind: "other" }));
     if (fresh.length === 0) return;
     flashIncidents(fresh.map((i) => i.id));
@@ -119,6 +126,8 @@ export function NocLayer() {
   }, [go]);
 
   const total = incidents.data?.total ?? null;
+  const breached = (incidents.data?.items ?? []).filter((i) =>
+    [i.sla?.ack, i.sla?.resolve].some((x) => x && liveState(x, now.getTime()).state === "breached")).length;
   const lost = !!incidents.error;
   const status = lost ? { cls: "lost", text: "MẤT KẾT NỐI" }
     : total === null ? { cls: "wait", text: "ĐANG KIỂM TRA…" }
@@ -131,6 +140,7 @@ export function NocLayer() {
       <div className="noc-strip" role="region" aria-label="Trạng thái trung tâm giám sát">
         <span className={`noc-live${lost ? " off" : ""}`}><span className="dot" aria-hidden="true" />LIVE</span>
         <span className={`noc-status ${status.cls}`} role="status" aria-live="polite">{status.text}</span>
+        {breached > 0 && <span className="noc-status bad">QUÁ SLA: {breached}</span>}
         <span className="noc-hint">Rê chuột lên mép trên để mở menu · F toàn màn hình · ←/→ chuyển trang · Esc thoát</span>
         <div className="noc-controls">
           <button className={`noc-btn${rotate ? " on" : ""}`} aria-pressed={rotate} onClick={() => setNocPref("rotate", !rotate)}

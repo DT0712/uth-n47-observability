@@ -58,7 +58,7 @@ trong openapi.yaml), giao diện chỉ ẩn nút.
 | Nhóm | operator | admin | Không cần đăng nhập |
 |---|---|---|---|
 | auth | `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/password` | | `POST /api/auth/login` |
-| users | | `GET/POST /api/users`, `PATCH /api/users/{id}` | |
+| users | `GET /api/users/assignable` | `GET/POST /api/users`, `PATCH /api/users/{id}` | |
 | inventory | `GET /api/hosts`, `GET /api/hosts/{id}`, `GET /api/services/{id}` | `POST/PATCH/DELETE` host và service | |
 | monitoring | `GET /api/overview`, `GET /api/overview/series`, `GET /api/hosts/{id}/metrics`, `GET /api/services/{id}/metrics`, `GET /api/thresholds` | | |
 | incidents | `GET /api/incidents`, `GET /api/incidents/export`, `GET /api/incidents/{id}`, `GET .../metrics`, `POST .../acknowledge`, `.../assign`, `.../start`, `.../notes`, `.../false-positive`, `.../close`, `POST /api/incidents/bulk`, `GET /api/alerts`, `GET /api/reports/false-positives`, `GET /api/reports/incident-stats` | | |
@@ -88,7 +88,7 @@ trong openapi.yaml), giao diện chỉ ẩn nút.
 | FR-P16 | `/api/users` |
 | FR-P17 | `GET /api/audit` (ghi tự động ở mọi thao tác thay đổi) |
 | FR-P18 (C) | Chưa thiết kế; để sau |
-| FR-P19 | `POST /api/incidents/{id}/assign`; `assignee` trong IncidentSummary; lọc `?assignee=me\|none\|<id>`; `Overview.open_incidents.mine` |
+| FR-P19 | `POST /api/incidents/{id}/assign`; `GET /api/users/assignable`; `assignee` trong IncidentSummary; lọc `?assignee=me\|none\|<id>`; `Overview.open_incidents.mine` |
 | FR-P20 | `POST /api/incidents/{id}/start`; trạng thái `in_progress` |
 | FR-P21 | `tta_s`, `ttr_s`, `sla.ack`, `sla.resolve` trong IncidentSummary; lọc `?sla=`; `sort=due`; `Overview.open_incidents.sla_*` |
 | FR-P22 | `GET/PUT /api/sla-policies` |
