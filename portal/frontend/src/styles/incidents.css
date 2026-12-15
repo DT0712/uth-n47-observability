@@ -154,3 +154,9 @@
 .silence-warn svg { flex: none; }
 .field .field-label { font-size: var(--fs-small); font-weight: 500; }
 .field .chips { margin-bottom: 0; }
+
+/* Thống kê sự cố (FR-P28) */
+.stats-block { margin-bottom: var(--gap); }
+.stats-block .table-pro th.num { text-align: right; }
+.stats-note { display: flex; gap: 6px; align-items: center; margin: 0 0 var(--gap); }
+.stats-date { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font: inherit; background: var(--bg-surface); color: var(--text); }

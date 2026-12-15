@@ -152,6 +152,30 @@ export interface IncidentMetrics extends MetricSeriesSet {
   markers: { kind: "opened" | "resolved" | "acknowledged" | "closed" | "episode_firing"; at: string; label: string }[];
 }
 
+/** Một dòng thống kê (FR-P28). Tỉ lệ từ 0 tới 1; null khi chưa có sự cố nào để tính. */
+export interface IncidentStatsRow {
+  key: string;
+  incidents: number;
+  acknowledged: number;
+  closed: number;
+  false_positive: number;
+  false_positive_rate: number | null;
+  mtta_s: number | null;
+  mttr_s: number | null;
+  sla_ack_met_rate: number | null;
+  sla_resolve_met_rate: number | null;
+}
+export interface IncidentStats {
+  from: string;
+  to: string;
+  tz: string;
+  test_excluded: number;
+  summary: IncidentStatsRow;
+  by_week: IncidentStatsRow[];
+  by_host: IncidentStatsRow[];
+  by_alertname: IncidentStatsRow[];
+}
+
 /** Lịch bảo trì = một silence trong Alertmanager (BR-15); silence_state "missing" = bị xóa ngoài portal. */
 export interface Maintenance {
   id: number;

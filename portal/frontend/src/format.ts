@@ -37,6 +37,18 @@ export const STATUS_LABEL: Record<string, string> = { open: "Mở", acknowledged
 /** Sự cố chưa đóng (bộ lọc mặc định). */
 export const NOT_CLOSED = "open,acknowledged,in_progress";
 
+/** Khoảng thời gian trung bình: "45 giây", "4 phút 10 giây", "2 giờ 5 phút", "3 ngày 4 giờ". */
+export function span(v: number | null | undefined): string {
+  if (v === null || v === undefined) return "—";
+  const s = Math.round(v);
+  if (s < 60) return `${s} giây`;
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} phút ${s % 60} giây` : `${s / 60} phút`;
+  return duration(s);
+}
+
+/** Ngày thứ Hai đầu tuần "2026-11-23" -> "23/11". */
+export const weekLabel = (key: string) => key.split("-").slice(1).reverse().join("/");
+
 /** Thời gian còn lại tới một mốc: "45 phút", "2 giờ 5 phút"; dưới một phút thì "dưới 1 phút". */
 export function until(iso: string, now = Date.now()): string {
   const s = (new Date(iso).getTime() - now) / 1000;

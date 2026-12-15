@@ -804,7 +804,6 @@ paths:
         - { name: host, in: query, schema: { type: string } }
         - { name: severity, in: query, schema: { $ref: '#/components/schemas/Severity' } }
         - { name: tz, in: query, schema: { type: string, default: Asia/Ho_Chi_Minh } }
-        - { name: top, in: query, description: Số loại cảnh báo trong top, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
         - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
       responses:
         '200':
@@ -1594,7 +1593,7 @@ components:
         summary: { $ref: '#/components/schemas/IncidentStatsRow' }
         by_week: { type: array, items: { $ref: '#/components/schemas/IncidentStatsRow' }, description: 'Đủ mọi tuần trong khoảng, tuần không có sự cố có incidents = 0' }
         by_host: { type: array, items: { $ref: '#/components/schemas/IncidentStatsRow' } }
-        by_alertname: { type: array, items: { $ref: '#/components/schemas/IncidentStatsRow' }, description: 'Sắp theo số sự cố giảm dần, `top` dòng đầu là "top cảnh báo"' }
+        by_alertname: { type: array, items: { $ref: '#/components/schemas/IncidentStatsRow' }, description: 'Mọi loại cảnh báo, sắp theo số sự cố giảm dần (các dòng đầu là "top cảnh báo")' }
 
     SlaPolicyInput:
       type: object

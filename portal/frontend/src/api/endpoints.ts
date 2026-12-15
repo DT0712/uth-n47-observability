@@ -2,7 +2,7 @@
 import { api, download, qs } from "./client";
 import type {
   AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
-  RunbookSummary, BulkResult, IncidentMetrics, Maintenance, SlaPolicy, TokenResponse, User, UserRef,
+  RunbookSummary, BulkResult, IncidentMetrics, IncidentStats, Maintenance, SlaPolicy, TokenResponse, User, UserRef,
 } from "../types";
 
 export const login = (username: string, password: string) =>
@@ -114,6 +114,11 @@ export const deleteHost = (id: number) => api<void>(`/api/hosts/${id}`, { method
 export const createService = (b: ServiceInput) => api<ServiceDetail>("/api/services", json("POST", b));
 export const updateService = (id: number, b: Partial<ServiceInput>) => api<ServiceDetail>(`/api/services/${id}`, json("PATCH", b));
 export const deleteService = (id: number) => api<void>(`/api/services/${id}`, { method: "DELETE" });
+
+// Thống kê sự cố (FR-P28)
+export interface IncidentStatsQuery { from?: string; to?: string; host?: string; severity?: string; tz?: string }
+export const getIncidentStats = (q: IncidentStatsQuery) => api<IncidentStats>(`/api/reports/incident-stats${qs({ ...q })}`);
+export const exportIncidentStats = (q: IncidentStatsQuery) => download(`/api/reports/incident-stats${qs({ ...q, format: "csv" })}`);
 
 // Lịch bảo trì (BR-15, chỉ admin)
 export interface MaintenanceCreate {

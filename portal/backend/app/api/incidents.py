@@ -5,7 +5,7 @@ from __future__ import annotations
 import hmac
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from pydantic import ValidationError
@@ -34,7 +34,7 @@ from app.schemas.incidents import (
     SlaPolicyOut,
     WebhookResult,
 )
-from app.services import alert_ingest, audit, incident_context, incident_export, sla
+from app.services import alert_ingest, audit, incident_context, incident_export, incident_stats, sla
 from app.services import incidents as svc
 from app.services.inventory import grafana_url
 
@@ -296,6 +296,20 @@ def close(incident_id: int, body: CloseIn, request: Request, user: m.User = Depe
 def false_positive_report(from_: datetime | None = Query(None, alias="from"), to: datetime | None = None,
                           _: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> FalsePositiveReport:
     return svc.false_positive_report(db, from_, to)
+
+
+@report.get("/incident-stats", response_model=None)
+def incident_statistics(request: Request, from_: datetime | None = Query(None, alias="from"), to: datetime | None = None,
+                        host: str | None = None, severity: Literal["critical", "warning", "info"] | None = None,
+                        tz: str = Query("Asia/Ho_Chi_Minh", max_length=64), format: Literal["json", "csv"] = "json",  # noqa: A002
+                        _: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> dict | Response:
+    """Thống kê sự cố (UC26, FR-P28), không tính sự cố thử nghiệm."""
+    now = request.app.state.clock.now()
+    data = incident_stats.stats(db, now, from_, to, host, severity, tz)
+    if format == "json":
+        return data
+    return Response(incident_stats.to_csv(data).encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="thong-ke-su-co-{now:%Y%m%dT%H%M%SZ}.csv"'})
 
 
 # ------------------------------------------------------------------ chính sách SLA (BR-12)

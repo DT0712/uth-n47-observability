@@ -17,6 +17,7 @@ import { FaultRunPage, FaultsPage } from "../pages/FaultsPage";
 import { HostDetailPage, HostListPage, ServiceDetailPage } from "../pages/HostsPage";
 import { IncidentDetailPage } from "../pages/IncidentDetailPage";
 import { IncidentListPage } from "../pages/IncidentListPage";
+import { IncidentStatsPage } from "../pages/IncidentStatsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { OverviewPage } from "../pages/OverviewPage";
@@ -90,6 +91,7 @@ export function AppRoutes() {
         <Route path="/may-dich-vu/dich-vu/:id" element={<ServiceDetailPage />} />
         <Route path="/su-co" element={<IncidentListPage />} />
         <Route path="/su-co/:id" element={<IncidentDetailPage />} />
+        <Route path="/thong-ke-su-co" element={<IncidentStatsPage />} />
         <Route path="/runbook" element={<RunbookPage />} />
         <Route path="/kich-ban-loi" element={<FaultsPage />} />
         <Route path="/kich-ban-loi/:id" element={<FaultRunPage />} />
