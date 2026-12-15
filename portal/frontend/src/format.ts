@@ -63,8 +63,39 @@ export function countdown(seconds: number): string {
   return seconds < 0 ? `quá ${text}` : text;
 }
 
+// ------------------------------------------------------------------ hạn SLA
+/** Quá hạn lâu hơn chừng này VÀ ở mức độ dưới đây thì coi là quá SLA nghiêm trọng (màu đỏ); còn lại màu cam. */
+export const SLA_SEVERE_OVERDUE_S = 24 * 3600;
+export const SLA_SEVERE_SEVERITIES: readonly string[] = ["critical", "warning"];
+
+export function slaSevere(overdueS: number, severity: string): boolean {
+  return overdueS > SLA_SEVERE_OVERDUE_S && SLA_SEVERE_SEVERITIES.includes(severity);
+}
+
+/** Khoảng thời gian gọn, không nhầm với giờ đồng hồ: "15 ngày 1 g", "12 g 39 ph", "8 ph", "dưới 1 ph". */
+export function spanShort(seconds: number): string {
+  const min = Math.floor(Math.abs(seconds) / 60);
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  if (d) return h ? `${d} ngày ${h} g` : `${d} ngày`;
+  if (h) return m ? `${h} g ${m} ph` : `${h} g`;
+  return m ? `${m} ph` : "dưới 1 ph";
+}
+
+/** Dòng chính của cột Hạn: "Còn 2 g 10 ph", "Quá 12 g 39 ph". */
+export const slaRemaining = (seconds: number) => `${seconds < 0 ? "Quá" : "Còn"} ${spanShort(seconds)}`;
+
+/** Thời điểm chính xác cho tooltip: "15/12/2026 09:05". */
+export function exactTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const t = new Date(iso), p = (n: number) => String(n).padStart(2, "0");
+  return `${p(t.getDate())}/${p(t.getMonth() + 1)}/${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}`;
+}
+
+/** Tình trạng của cảnh báo (firing / resolved); mọi chỗ hiển thị dùng chung các chữ này. */
+export const FIRING_TEXT = { on: "Đang kích hoạt", off: "Đã hết", last: "Lần cuối", since: "Kích hoạt từ" } as const;
+
 export const EVENT_LABEL: Record<string, string> = {
-  opened: "Mở sự cố", episode_firing: "Cảnh báo bắn", episode_resolved: "Cảnh báo hết (resolved)",
+  opened: "Mở sự cố", episode_firing: "Cảnh báo kích hoạt", episode_resolved: "Cảnh báo hết",
   acknowledged: "Xác nhận", note: "Ghi chú", false_positive: "Đánh dấu báo giả", closed: "Đóng sự cố",
   fault_run: "Kịch bản lỗi", assigned: "Giao việc", in_progress: "Bắt đầu xử lý",
 };

@@ -8,7 +8,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
-import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
+import { FalsePositiveBadge, FiringState, IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { SkeletonChart, SkeletonTable, SkeletonText } from "../components/Skeleton";
 import { LoadFailed } from "../components/StatusPanel";
@@ -19,7 +19,7 @@ import { METRIC_TITLE } from "./hosts/HostShared";
 import { TextDialog } from "../components/Dialog";
 import { useToast } from "../components/Toast";
 import { RunbookView } from "../components/RunbookView";
-import { ago, dateTime, EVENT_LABEL, time } from "../format";
+import { ago, dateTime, EVENT_LABEL, FIRING_TEXT, time } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import type { AssignEventData, FaultRunEventData, IncidentDetail, IncidentEvent, IncidentMetrics, MetricSeries } from "../types";
 import { useTitle } from "../hooks/useTitle";
@@ -141,7 +141,7 @@ function InfoCard({ inc, error, onAck, onFalsePositive, onClose, onStart, onAssi
         <SeverityBadge severity={inc.severity} />
         <h1>{inc.alertname}</h1>
         <IncidentStatusBadge status={inc.status} firing={inc.firing} />
-        {inc.is_false_positive && <span className="badge-sm st-firing">báo giả</span>}
+        <FalsePositiveBadge on={inc.is_false_positive} />
         <TestBadge runId={inc.fault_run_id} />
       </div>
       {inc.summary && <p className="muted" style={{ margin: "8px 0 0" }}>{inc.summary}</p>}
@@ -175,8 +175,8 @@ function InfoCard({ inc, error, onAck, onFalsePositive, onClose, onStart, onAssi
         )}
       </div>
       <div className="sla-tiles">
-        <SlaTile title="Xác nhận (TTA)" sla={inc.sla?.ack} doneS={inc.tta_s} openedAt={inc.opened_at} now={now} />
-        <SlaTile title="Khắc phục (TTR)" sla={inc.sla?.resolve} doneS={inc.ttr_s} openedAt={inc.opened_at} now={now} />
+        <SlaTile title="Xác nhận (TTA)" sla={inc.sla?.ack} doneS={inc.tta_s} openedAt={inc.opened_at} now={now} severity={inc.severity} />
+        <SlaTile title="Khắc phục (TTR)" sla={inc.sla?.resolve} doneS={inc.ttr_s} openedAt={inc.opened_at} now={now} severity={inc.severity} />
       </div>
       {!closed && (
         <div className="actions">
@@ -192,7 +192,7 @@ function InfoCard({ inc, error, onAck, onFalsePositive, onClose, onStart, onAssi
         </div>
       )}
       {!closed && !inc.can_close && (
-        <p className="notice warn">Cảnh báo vẫn đang firing nên chưa đóng được (BR-01). Chờ cảnh báo hết, hoặc đánh dấu báo giả nếu không có vấn đề thật.</p>
+        <p className="notice warn">Cảnh báo vẫn đang kích hoạt nên chưa đóng được (BR-01). Chờ cảnh báo hết, hoặc đánh dấu báo giả nếu không có vấn đề thật.</p>
       )}
       {error && <ErrorBox>{error}</ErrorBox>}
     </section>
@@ -201,14 +201,14 @@ function InfoCard({ inc, error, onAck, onFalsePositive, onClose, onStart, onAssi
 
 function EpisodesCard({ inc }: { inc: IncidentDetail }) {
   return (
-    <Card title="Các đợt cảnh báo" sub="Mỗi lần cảnh báo bắn → hết là một đợt; cùng cảnh báo bắn lại khi sự cố chưa đóng được gộp vào đây">
+    <Card title="Các đợt cảnh báo" sub="Mỗi lần cảnh báo kích hoạt → hết là một đợt; cùng cảnh báo kích hoạt lại khi sự cố chưa đóng được gộp vào đây">
       <table className="table">
-        <thead><tr><th>#</th><th>Trạng thái</th><th>Prometheus bắn</th><th>Portal nhận</th><th>Hết lúc</th></tr></thead>
+        <thead><tr><th>#</th><th>Trạng thái</th><th>Kích hoạt lúc</th><th>Portal nhận</th><th>Hết lúc</th></tr></thead>
         <tbody>
           {inc.episodes.map((e, i) => (
             <tr key={e.id}>
               <td>{i + 1}</td>
-              <td><span className={`badge-sm ${e.status === "firing" ? "st-firing" : "st-closed"}`}>{e.status === "firing" ? "firing" : "resolved"}</span></td>
+              <td>{e.status === "firing" ? <FiringState /> : <span className="badge-sm st-closed">{FIRING_TEXT.off}</span>}</td>
               <td className="nowrap">{time(e.starts_at)}</td>
               <td className="nowrap">{time(e.first_received_at)}</td>
               <td>{e.resolved_received_at ? time(e.resolved_received_at) : "—"}</td>

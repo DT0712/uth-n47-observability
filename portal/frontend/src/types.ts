@@ -63,6 +63,10 @@ export interface IncidentSummary {
   fault_run_id: number | null;
   episode_count: number;
   summary: string | null;
+  /** Lúc bắt đầu kích hoạt; rỗng khi cảnh báo đã hết. */
+  firing_since?: string | null;
+  /** Lần cuối biết cảnh báo còn kích hoạt. */
+  last_fired_at?: string | null;
   opened_at: string;
   acknowledged_at: string | null;
   in_progress_at?: string | null;

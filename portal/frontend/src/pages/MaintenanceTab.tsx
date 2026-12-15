@@ -160,7 +160,7 @@ function CancelModal({ w, onClose, onSaved }: { w: Maintenance; onClose: () => v
                  onSaved();
                }}>
       <p><Scope w={w} /> – {w.reason}</p>
-      <p className="notice info">Cảnh báo còn firing sẽ được gửi lại ngay và có thể mở sự cố mới.</p>
+      <p className="notice info">Cảnh báo còn đang kích hoạt sẽ được gửi lại ngay và có thể mở sự cố mới.</p>
     </FormModal>
   );
 }

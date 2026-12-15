@@ -50,11 +50,11 @@ describe("danh sách sự cố: người phụ trách và hạn", () => {
     openAt("/su-co");
     const row = (await screen.findAllByText("NginxDown", { selector: "td b" }))[0].closest("tr")!;
     expect(within(row).getByText("Chưa có")).toBeInTheDocument();
-    expect(within(row).getByText("Sắp quá hạn")).toHaveClass("sla-at_risk");
-    expect(within(row).getByText("xác nhận")).toBeInTheDocument();
+    expect(within(row).getByText("Còn dưới 1 ph").parentElement).toHaveClass("due-at_risk");
+    expect(within(row).getByText("SLA xác nhận")).toBeInTheDocument();
     const row2 = screen.getAllByText("NginxDown", { selector: "td b" })[1].closest("tr")!;
     expect(within(row2).getByText("admin")).toBeInTheDocument();
-    expect(within(row2).getByText("Quá SLA")).toHaveClass("sla-breached");
+    expect(within(row2).getByText("Quá dưới 1 ph").parentElement).toHaveClass("due-breached");
 
     await userEvent.click(screen.getByRole("tab", { name: /Sự cố của tôi/ }));
     await waitFor(() => expect(window.location.search).toContain("assignee=me"));

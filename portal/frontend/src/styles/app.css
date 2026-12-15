@@ -256,12 +256,21 @@ a.kpi:hover { transform: translateY(-1px); border-color: var(--line-strong); }
 .badge.up { background: var(--status-up); }
 .badge.down { background: var(--status-down); }
 .badge.unknown { background: var(--status-unknown); }
-.status-badges { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.status-badges { display: inline-flex; gap: 4px 8px; flex-wrap: wrap; align-items: center; }
+.status-badges.stacked { display: flex; flex-direction: column; align-items: flex-start; }
+/* Tình trạng kích hoạt: chấm + chữ, khác kiểu với badge trạng thái xử lý */
+.firing-state { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; white-space: nowrap; color: var(--text-secondary); }
+.firing-state.on { color: var(--st-firing-fg); font-weight: 600; }
+.firing-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sev-critical); animation: firing-pulse 1.6s ease-in-out infinite; }
+@keyframes firing-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .firing-dot { animation: none; } }
 .badge-sm { display: inline-block; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
 .badge-sm.st-open { background: var(--st-open-bg); color: var(--st-open-fg); }
 .badge-sm.st-acknowledged { background: var(--st-ack-bg); color: var(--st-ack-fg); }
 .badge-sm.st-in_progress { background: var(--st-progress-bg); color: var(--st-progress-fg); }
 .badge-sm.st-closed { background: var(--st-closed-bg); color: var(--st-closed-fg); }
+.badge-sm.st-bad { background: var(--chip-danger-bg); color: var(--chip-danger-fg); }
+.badge-sm.st-fp { background: var(--st-fp-bg); color: var(--st-fp-fg); }
 .badge-sm.st-firing { background: var(--st-firing-bg); color: var(--st-firing-fg); }
 .badge-sm.st-test { background: var(--st-test-bg); color: var(--st-test-fg); }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }

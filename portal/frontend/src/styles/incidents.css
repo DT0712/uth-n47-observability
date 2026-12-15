@@ -82,7 +82,8 @@
 
 /* ---------------------------------------------------------- người phụ trách, SLA (BR-10, BR-12) */
 .badge-sm.sla-at_risk { background: var(--st-ack-bg); color: var(--st-ack-fg); }
-.badge-sm.sla-breached { background: var(--st-open-bg); color: var(--st-open-fg); }
+.badge-sm.sla-breached { background: var(--sla-over-bg); color: var(--sla-over-fg); }
+.badge-sm.sla-severe { background: var(--st-firing-bg); color: var(--st-firing-fg); }
 .badge-sm.sla-met { background: var(--st-closed-bg); color: var(--st-closed-fg); }
 .timeline li.ev-assigned::before { background: var(--kpi-blue-fg); }
 .timeline li.ev-in_progress::before { background: var(--st-progress-fg); }
@@ -92,12 +93,14 @@
 .assignee .avatar-dot { width: 22px; height: 22px; font-size: 0.625rem; }
 .assignee.locked .name { text-decoration: line-through; color: var(--text-muted); }
 
-.due { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; white-space: nowrap; }
+/* Cột Hạn: dòng chính (còn / quá bao lâu) + dòng phụ (loại SLA), mọi dòng cùng bố cục */
+.due { display: inline-flex; flex-direction: column; white-space: nowrap; line-height: 1.35; }
 .due-time { font-variant-numeric: tabular-nums; font-weight: 600; }
 .due-at_risk .due-time { color: var(--st-ack-fg); }
-.due-breached .due-time { color: var(--st-open-fg); }
-.due-kind { font-size: 0.75rem; }
-.due.big .due-time { font-size: 1.25rem; }
+.due-breached .due-time { color: var(--sla-over-fg); }
+.due-severe .due-time { color: var(--st-firing-fg); }
+.due-met .due-time { color: var(--st-closed-fg); }
+.due .due-kind { font-size: 0.75rem; color: var(--text-secondary); }
 
 .quick-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .quick-tabs button { border: 1px solid var(--line); background: var(--bg-card); border-radius: 999px; padding: 5px 12px;
@@ -116,12 +119,14 @@
 .sla-tile-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-small); color: var(--text-muted); }
 .sla-tile-value { font-size: 1.375rem; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .sla-tile-at_risk .sla-tile-value { color: var(--st-ack-fg); }
-.sla-tile-breached .sla-tile-value { color: var(--st-open-fg); }
+.sla-tile-breached .sla-tile-value { color: var(--sla-over-fg); }
+.sla-tile-severe .sla-tile-value { color: var(--st-firing-fg); }
 .sla-tile-note { font-size: 0.75rem; }
 .sla-bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
 .sla-bar span { display: block; height: 100%; background: var(--status-up); transition: width 0.8s linear; }
 .sla-tile-at_risk .sla-bar span { background: var(--sev-warning); }
-.sla-tile-breached .sla-bar span { background: var(--sev-critical); }
+.sla-tile-breached .sla-bar span { background: var(--sla-over-fg); }
+.sla-tile-severe .sla-bar span { background: var(--sev-critical); }
 
 .user-pick { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
 .user-pick label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
@@ -160,3 +165,11 @@
 .stats-block .table-pro th.num { text-align: right; }
 .stats-note { display: flex; gap: 6px; align-items: center; margin: 0 0 var(--gap); }
 .stats-date { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font: inherit; background: var(--bg-surface); color: var(--text); }
+
+/* ---------------------------------------------------------- bảng sự cố */
+/* Bảng rộng hơn thẻ thì cuộn ngang trong thẻ, không làm cả trang cuộn ngang */
+.table-scroll { overflow-x: auto; }
+/* Nghiêm trọng và đang kích hoạt: vạch đỏ ở mép trái dòng */
+.table tr.row-urgent > td:first-child, .incident-card.row-urgent { box-shadow: inset 4px 0 0 var(--sev-critical); }
+/* Tóm tắt một dòng, ăn phần chỗ còn lại của bảng; rê chuột xem đủ */
+.table td.summary-cell { max-width: 0; width: 28%; min-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

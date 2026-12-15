@@ -159,7 +159,7 @@ function HostCard({ h, uptimeMap }: { h: OverviewHost; uptimeMap: Map<number, nu
       <div className="incident-head">
         <h2 style={{ margin: 0 }}><Link to={`/may-dich-vu/${h.id}`}>{h.name}</Link></h2>
         <StatusBadge up={h.up} /> <MaintenanceBadge on={h.in_maintenance} />
-        {h.open_incidents > 0 && <span className="badge-sm st-open">{h.open_incidents} sự cố</span>}
+        {h.open_incidents > 0 && <span className="badge-sm st-bad">{h.open_incidents} sự cố</span>}
       </div>
       <div className="host-bars">
         <ResourceBar label="CPU" value={h.cpu_percent} />

@@ -31,12 +31,12 @@ function caseName(r: FaultRun): string {
 }
 
 function RunStatus({ r }: { r: FaultRun }) {
-  const cls = r.status === "completed" ? "st-closed" : r.status === "failed" || r.status === "cancelled" ? "st-open"
+  const cls = r.status === "completed" ? "st-closed" : r.status === "failed" || r.status === "cancelled" ? "st-bad"
     : "st-acknowledged";
   return (
     <span className="status-badges">
       <span className={`badge-sm ${cls}`}>{RUN_STATUS_LABEL[r.status] ?? r.status}</span>
-      {!r.valid && <span className="badge-sm st-firing" title={r.invalid_reasons.join("; ")}>không hợp lệ</span>}
+      {!r.valid && <span className="badge-sm st-fp" title={r.invalid_reasons.join("; ")}>không hợp lệ</span>}
     </span>
   );
 }
@@ -70,7 +70,7 @@ export function FaultsPage() {
         <div className="breadcrumb"><strong>Kịch bản lỗi</strong></div>
         <div className="spacer" />
         {simulated === true && <span className="badge-sm st-closed">Chế độ xem thử: giả lập, không đụng VM</span>}
-        {simulated === false && <span className="badge-sm st-open">Lab thật: gây lỗi trên VM</span>}
+        {simulated === false && <span className="badge-sm st-bad">Lab thật: gây lỗi trên VM</span>}
       </div>
       <div className="grid-2">
         <div className="col">

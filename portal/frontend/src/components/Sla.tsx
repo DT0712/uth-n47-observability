@@ -1,7 +1,7 @@
 // Hạn SLA (BR-12) và người phụ trách (BR-10). Trạng thái SLA do backend tính lúc đọc; giữa hai lần hỏi lại, giao diện
 // tự đếm ngược theo due_at và tự chuyển sang "Quá SLA" khi hết giờ.
 import { useEffect, useState } from "react";
-import { countdown, duration } from "../format";
+import { countdown, duration, exactTime, slaRemaining, slaSevere, spanShort } from "../format";
 import type { IncidentSummary, SlaState, UserRef } from "../types";
 
 /** Thời điểm hiện tại, cập nhật mỗi `ms` (mặc định 1 s). */
@@ -23,9 +23,9 @@ export function liveState(s: SlaState, now: number): { state: SlaState["state"];
   return { state: remaining < 0 ? "breached" : s.state, remaining };
 }
 
-export function SlaBadge({ state }: { state: SlaState["state"] }) {
+export function SlaBadge({ state, tone = state }: { state: SlaState["state"]; tone?: string }) {
   if (state === "ok") return null;
-  return <span className={`badge-sm sla-${state}`}>{SLA_TEXT[state]}</span>;
+  return <span className={`badge-sm sla-${tone}`}>{SLA_TEXT[state]}</span>;
 }
 
 /** Hạn đang chạy của sự cố: chưa xác nhận thì hạn xác nhận, còn lại hạn khắc phục. */
@@ -40,32 +40,41 @@ export function activeDue(inc: IncidentSummary): { kind: "ack" | "resolve"; sla:
   return s.resolve ? { kind: "resolve", sla: s.resolve } : null;
 }
 
-/** Ô "Hạn" trong bảng: đếm ngược + badge. */
-export function DueCell({ inc, now, big }: { inc: IncidentSummary; now: number; big?: boolean }) {
+/** Mức tô màu: quá hạn lâu ở mức độ cao thì "severe" (đỏ), quá hạn thường màu cam. */
+export function slaTone(state: SlaState["state"], overdueS: number, severity: string): SlaState["state"] | "severe" {
+  return state === "breached" && slaSevere(overdueS, severity) ? "severe" : state;
+}
+
+/** Ô "Hạn" trong bảng: dòng chính còn / quá bao lâu, dòng phụ là loại SLA. */
+export function DueCell({ inc, now }: { inc: IncidentSummary; now: number }) {
   const due = activeDue(inc);
   if (!due) return <span className="muted">—</span>;
   const { state, remaining } = liveState(due.sla, now);
-  const label = due.kind === "ack" ? "xác nhận" : "khắc phục";
+  const at = new Date(due.sla.due_at).getTime();
+  // Đã xong mốc (chỉ gặp ở sự cố đã đóng): so lúc xong với hạn
+  const done = due.kind === "ack" ? inc.acknowledged_at ?? inc.closed_at : inc.closed_at;
+  const left = remaining ?? (done ? (at - new Date(done).getTime()) / 1000 : 0);
+  const text = remaining !== null ? slaRemaining(left) : state === "met" ? "Đạt hạn" : `Trễ ${spanShort(left)}`;
   return (
-    <span className={`due due-${state}${big ? " big" : ""}`} title={`Hạn ${label}: ${new Date(due.sla.due_at).toLocaleString("vi-VN")}`}>
-      {remaining !== null && <span className="due-time">{countdown(remaining)}</span>}
-      <SlaBadge state={state} />
-      {remaining !== null && <span className="due-kind muted">{label}</span>}
+    <span className={`due due-${slaTone(state, -left, inc.severity)}`} title={`Hạn: ${exactTime(due.sla.due_at)}`}>
+      <span className="due-time">{text}</span>
+      <span className="due-kind muted">{due.kind === "ack" ? "SLA xác nhận" : "SLA khắc phục"}</span>
     </span>
   );
 }
 
 /** Ô KPI nhỏ trên trang chi tiết: TTA/TTR nếu đã xong, ngược lại đồng hồ + thanh tiến độ. */
-export function SlaTile({ title, sla, doneS, openedAt, now }: {
-  title: string; sla: SlaState | null | undefined; doneS: number | null | undefined; openedAt: string; now: number;
+export function SlaTile({ title, sla, doneS, openedAt, now, severity }: {
+  title: string; severity: string; sla: SlaState | null | undefined; doneS: number | null | undefined; openedAt: string; now: number;
 }) {
   if (!sla) return null;
   const { state, remaining } = liveState(sla, now);
   const total = (new Date(sla.due_at).getTime() - new Date(openedAt).getTime()) / 1000;
   const used = remaining === null ? 1 : Math.min(1, Math.max(0, (total - remaining) / Math.max(total, 1)));
+  const tone = slaTone(state, remaining === null ? (doneS ?? 0) - total : -remaining, severity);
   return (
-    <div className={`sla-tile sla-tile-${state}`} aria-label={`${title}: ${SLA_TEXT[state] ?? "trong hạn"}`}>
-      <div className="sla-tile-head"><span>{title}</span><SlaBadge state={state} /></div>
+    <div className={`sla-tile sla-tile-${tone}`} aria-label={`${title}: ${SLA_TEXT[state] ?? "trong hạn"}`}>
+      <div className="sla-tile-head"><span>{title}</span><SlaBadge state={state} tone={tone} /></div>
       <div className="sla-tile-value">
         {remaining === null ? (doneS != null ? durationShort(doneS) : "—") : countdown(remaining)}
       </div>

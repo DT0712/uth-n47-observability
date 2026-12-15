@@ -58,7 +58,7 @@ describe("danh sách sự cố", () => {
     expect(first.url.searchParams.get("status")).toBe("open,acknowledged,in_progress");
     await userEvent.selectOptions(screen.getByLabelText("Mức độ"), "critical");
     await userEvent.selectOptions(await screen.findByLabelText("Máy"), "web");
-    await userEvent.click(screen.getByLabelText("Đang firing"));
+    await userEvent.click(screen.getByLabelText("Đang kích hoạt"));
     await waitFor(() => expect(window.location.search).toContain("firing=true"));
     expect(window.location.search).toContain("severity=critical");
     await waitFor(() => {
@@ -91,9 +91,9 @@ describe("danh sách sự cố", () => {
     const calls = mockFetch({ ...common(), "/api/incidents": { items: [base, test], total: 2, page: 1, page_size: 25 } });
     openAt("/su-co");
     const row = (await screen.findByText("HostHighCpu", { selector: "td b" })).closest("tr")!;
-    expect(within(row).getByText("thử nghiệm")).toHaveAttribute("title", "Do kịch bản lỗi #12 gây ra");
+    expect(within(row).getByText("Thử nghiệm")).toHaveAttribute("title", "Do kịch bản lỗi #12 gây ra");
     const real = screen.getByText("NginxDown", { selector: "td b" }).closest("tr")!;
-    expect(within(real).queryByText("thử nghiệm")).toBeNull();
+    expect(within(real).queryByText("Thử nghiệm")).toBeNull();
     expect(calls.find((c) => c.url.pathname === "/api/incidents")!.url.searchParams.has("test")).toBe(false);
     await userEvent.click(screen.getByLabelText("Ẩn sự cố thử nghiệm"));
     await waitFor(() => expect(window.location.search).toContain("test=false"));
@@ -134,7 +134,7 @@ describe("chi tiết sự cố", () => {
     }) });
     openAt("/su-co/7");
     const info = await screen.findByRole("region", { name: "Thông tin sự cố" });
-    expect(within(info).getByText("thử nghiệm")).toBeInTheDocument();
+    expect(within(info).getByText("Thử nghiệm")).toBeInTheDocument();
     expect(within(info).getByRole("link", { name: "Kịch bản lỗi #12" })).toHaveAttribute("href", "/kich-ban-loi/12");
     expect(within(info).getByRole("button", { name: "Đánh dấu báo giả" })).toBeEnabled();  // không tự đánh dấu báo giả
     const timeline = screen.getByRole("region", { name: "Dòng thời gian" });

@@ -7,7 +7,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { useFlashClass } from "../display";
-import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
+import { FalsePositiveBadge, IncidentStateCell, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { CustomSelect } from "../components/CustomSelect";
 import { Assignee, DueCell, useNow } from "../components/Sla";
@@ -15,7 +15,7 @@ import { TextDialog } from "../components/Dialog";
 import { SkeletonTable } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { Pagination } from "../components/Pagination";
-import { ago, NOT_CLOSED, time } from "../format";
+import { ago, exactTime, FIRING_TEXT, NOT_CLOSED } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
 import type { BulkResult } from "../types";
@@ -169,7 +169,7 @@ export function IncidentListPage() {
         />
         <label className="check">
           <input type="checkbox" checked={get("firing") === "true"} onChange={(e) => update({ firing: e.target.checked ? "true" : undefined })} />
-          Đang firing
+          {FIRING_TEXT.on}
         </label>
         <label className="check">
           <input type="checkbox" checked={get("false_positive") === "true"}
@@ -189,6 +189,7 @@ export function IncidentListPage() {
         {result && <BulkFailures result={result} onClose={() => setResult(null)} />}
         {list.data && list.data.items.length === 0 && <Empty>Không có sự cố nào khớp bộ lọc.</Empty>}
         {list.data && list.data.items.length > 0 && (
+          <div className="table-scroll">
           <table className="table">
             <thead>
               <tr><th className="pick"><input type="checkbox" aria-label="Chọn tất cả trang này" checked={all} disabled={selectable.length === 0}
@@ -199,24 +200,25 @@ export function IncidentListPage() {
             </thead>
             <tbody>
               {list.data.items.map((i) => (
-                <tr key={i.id} className={`link${flash(i.id)}`} tabIndex={0} onClick={() => open(i.id)} onKeyDown={(e) => e.key === "Enter" && open(i.id)}>
+                <tr key={i.id} className={`link${flash(i.id)}${i.severity === "critical" && i.firing ? " row-urgent" : ""}`} tabIndex={0} onClick={() => open(i.id)} onKeyDown={(e) => e.key === "Enter" && open(i.id)}>
                   <td className="pick" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                     <input type="checkbox" aria-label={`Chọn sự cố #${i.id}`} checked={picked.has(i.id) && i.status !== "closed"}
                            disabled={i.status === "closed"} onChange={() => toggle(i.id)} /></td>
                   <td><SeverityBadge severity={i.severity} /></td>
-                  <td><b>{i.alertname}</b>{i.is_false_positive && <span className="badge-sm st-firing" style={{ marginLeft: 6 }}>báo giả</span>}
+                  <td><b>{i.alertname}</b><FalsePositiveBadge on={i.is_false_positive} inline />
                     <TestBadge runId={i.fault_run_id} inline /></td>
-                  <td>{i.host ?? "—"}<div className="muted">{i.instance}</div></td>
-                  <td><IncidentStatusBadge status={i.status} firing={i.firing} /></td>
+                  <td>{i.host ?? i.instance}{i.host && i.instance !== i.host && <div className="muted">{i.instance}</div>}</td>
+                  <td><IncidentStateCell inc={i} now={now} /></td>
                   <td><Assignee user={i.assignee} me={user?.id} /></td>
                   <td><DueCell inc={i} now={now} /></td>
                   <td className="num">{i.episode_count}</td>
-                  <td className="muted">{i.summary ?? "—"}</td>
-                  <td className="nowrap" title={time(i.opened_at)}>{ago(i.opened_at)}</td>
+                  <td className="muted summary-cell" title={i.summary ?? undefined}>{i.summary ?? "—"}</td>
+                  <td className="nowrap" title={exactTime(i.opened_at)}>{ago(i.opened_at)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         )}
         {list.data && <Pagination page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={(p) => update({ page: String(p) })} />}
       </Card>
@@ -234,7 +236,7 @@ export function IncidentListPage() {
       )}
       {closing && (
         <TextDialog title={`Đóng ${ids.length} sự cố`} label="Kết luận chung" minLength={5} submitLabel="Đóng sự cố"
-                    hint="Kết luận này ghi vào mọi sự cố đã chọn. Sự cố còn firing sẽ không đóng được (BR-01). Sự cố đã đóng không mở lại được."
+                    hint="Kết luận này ghi vào mọi sự cố đã chọn. Sự cố còn đang kích hoạt sẽ không đóng được (BR-01). Sự cố đã đóng không mở lại được."
                     onSubmit={(text) => bulk("close", text)} onClose={() => setClosing(false)} />
       )}
     </div>

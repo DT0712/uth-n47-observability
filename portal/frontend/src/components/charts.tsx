@@ -114,7 +114,7 @@ export function LineChartCard({ series, unit, label, markers = NO_MARKERS, band 
           data: [...thresholdLine, ...markerLines],
         } : { data: [] },  // rỗng thay vì undefined: khi gộp option (Trình chiếu) đường ngưỡng cũ không bị giữ lại
         markArea: i === 0 && band ? {
-          silent: true, itemStyle: { color: token("--st-open-bg", "#fde4e4"), opacity: 0.45 },
+          silent: true, itemStyle: { color: token("--chip-danger-bg", "#fde4e4"), opacity: 0.45 },
           data: [[{ xAxis: band[0] }, { xAxis: band[1] }]],
         } : { data: [] },
       })),

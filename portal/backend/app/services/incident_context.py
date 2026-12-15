@@ -68,7 +68,7 @@ def incident_window(inc: m.Incident, now: datetime) -> tuple[mon.Window, bool]:
 def markers(inc: m.Incident) -> list[dict]:
     out = [{"kind": "opened", "at": inc.opened_at, "label": "Mở sự cố"}]
     for ep in sorted(inc.episodes, key=lambda e: e.first_received_at)[1:]:
-        out.append({"kind": "episode_firing", "at": ep.first_received_at, "label": "Bắn lại"})
+        out.append({"kind": "episode_firing", "at": ep.first_received_at, "label": "Kích hoạt lại"})
     if inc.acknowledged_at:
         out.append({"kind": "acknowledged", "at": inc.acknowledged_at, "label": "Xác nhận"})
     if inc.resolved_at and not inc.firing:
