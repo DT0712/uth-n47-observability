@@ -110,7 +110,7 @@ Quy tắc nghiệp vụ:
   báo giả (không có khắc phục thật).
 - **BR-13** Sự cố liên quan của một sự cố là các sự cố **cùng máy** có `opened_at` lệch không quá **10 phút**. Chỉ hiển
   thị để operator tham khảo, **không** gộp và không đổi trạng thái của nhau (giữ BR-08).
-- **BR-14** Thao tác hàng loạt (xác nhận, đóng) xử lý **từng sự cố độc lập** như thao tác đơn: mỗi sự cố kiểm BR-01 và
+- **BR-14** Thao tác hàng loạt (xác nhận, giao việc, báo giả, đóng) xử lý **từng sự cố độc lập** như thao tác đơn: mỗi sự cố kiểm BR-01 và
   ghi người, thời điểm riêng (BR-02). Một sự cố không thỏa (vd. còn firing) chỉ làm sự cố đó thất bại, các sự cố khác vẫn
   được xử lý; kết quả trả về từng sự cố. Tối đa 100 sự cố mỗi lần.
 - **BR-15** Lịch bảo trì: chỉ **admin** tạo và hủy; phạm vi là **một máy** hoặc **một dịch vụ trên một máy**; thời hạn từ

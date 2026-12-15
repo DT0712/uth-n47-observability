@@ -112,6 +112,8 @@ class IncidentSummary(BaseModel):
     fault_run_id: int | None  # khác rỗng: sự cố thử nghiệm (BR-09)
     episode_count: int
     summary: str | None
+    firing_since: datetime | None = None  # rỗng khi không còn firing
+    last_fired_at: datetime | None = None  # lần cuối biết cảnh báo còn firing
     opened_at: datetime
     acknowledged_at: datetime | None
     in_progress_at: datetime | None = None
@@ -120,6 +122,23 @@ class IncidentSummary(BaseModel):
     tta_s: float | None = None  # BR-12
     ttr_s: float | None = None
     sla: SlaPair | None = None
+
+
+class IncidentCounts(BaseModel):
+    """Số sự cố chưa đóng."""
+    total: int = 0
+    critical: int = 0
+    warning: int = 0
+    firing: int = 0
+    unassigned: int = 0
+    mine: int = 0
+    sla_breached: int = 0
+    sla_attention: int = 0  # sắp quá hạn hoặc đã quá SLA
+
+
+class IncidentOverview(BaseModel):
+    real: IncidentCounts
+    test: IncidentCounts  # sự cố thử nghiệm (BR-09), không cộng vào KPI
 
 
 class RelatedIncident(IncidentSummary):
@@ -176,9 +195,11 @@ class CloseIn(BaseModel):
 
 class BulkIn(BaseModel):
     """Thao tác hàng loạt (BR-14)."""
-    action: Literal["acknowledge", "close"]
+    action: Literal["acknowledge", "close", "assign", "false_positive"]
     ids: list[int] = Field(min_length=1, max_length=100)
     conclusion: str | None = Field(None, min_length=5, max_length=5000)
+    user_id: int | None = None  # assign: bắt buộc có trường; null = bỏ giao
+    reason: str | None = Field(None, min_length=5, max_length=2000)
 
     @model_validator(mode="after")
     def _check(self) -> BulkIn:
@@ -186,6 +207,10 @@ class BulkIn(BaseModel):
             raise ValueError("ids không được trùng")
         if self.action == "close" and not (self.conclusion and len(self.conclusion.strip()) >= 5):
             raise ValueError("Đóng sự cố cần kết luận (ít nhất 5 ký tự)")
+        if self.action == "false_positive" and not (self.reason and len(self.reason.strip()) >= 5):
+            raise ValueError("Đánh dấu báo giả cần lý do (ít nhất 5 ký tự)")
+        if self.action == "assign" and "user_id" not in self.model_fields_set:
+            raise ValueError("Giao việc cần user_id (null để bỏ giao)")
         return self
 
 

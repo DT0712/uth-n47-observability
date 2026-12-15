@@ -9,7 +9,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from pydantic import ValidationError
-from sqlalchemy import case, func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import bearer_token, get_db, require_admin, require_operator
@@ -26,6 +26,7 @@ from app.schemas.incidents import (
     FalsePositiveReport,
     IncidentDetail,
     IncidentEvent,
+    IncidentOverview,
     IncidentSummary,
     RelatedIncident,
     NoteIn,
@@ -45,12 +46,9 @@ report = APIRouter(prefix="/api/reports", tags=["incidents"])
 sla_router = APIRouter(prefix="/api/sla-policies", tags=["sla"])
 
 STATUSES = set(m.INCIDENT_STATUSES)
-SEVERITY_ORDER = case({"critical": 0, "warning": 1, "info": 2}, value=m.Incident.severity, else_=3)
 # Hạn gần nhất chưa xong: chưa xác nhận -> hạn xác nhận, ngược lại hạn khắc phục; sự cố đã đóng xuống cuối
-DUE_ORDER = (m.Incident.closed_at.is_not(None),
-             case((m.Incident.acknowledged_at.is_(None), m.Incident.ack_due_at), else_=m.Incident.resolve_due_at),
-             m.Incident.id)
-EVENT_DATA_TYPES = {"fault_run", "assigned", "acknowledged", "closed", "episode_resolved"}
+DUE_ORDER = (m.Incident.closed_at.is_not(None), svc.ACTIVE_DUE, m.Incident.id)
+EVENT_DATA_TYPES = {"fault_run", "assigned", "acknowledged", "closed", "episode_resolved", "false_positive"}
 
 
 # ------------------------------------------------------------------ webhook
@@ -173,7 +171,8 @@ class IncidentFilter:
             stmt = stmt.where(m.Incident.id.in_(self._sla_ids(db, stmt, now)))
         order = {"opened_at": (m.Incident.opened_at, m.Incident.id),
                  "-opened_at": (m.Incident.opened_at.desc(), m.Incident.id.desc()),
-                 "severity": (SEVERITY_ORDER, m.Incident.opened_at.desc()), "due": DUE_ORDER}[self.sort]
+                 "severity": (svc.SEVERITY_ORDER, m.Incident.opened_at.desc()), "due": DUE_ORDER,
+                 "priority": svc.priority_order(now)}[self.sort]
         return stmt.order_by(*order)
 
     def _sla_ids(self, db: Session, stmt, now: datetime) -> list[int]:
@@ -199,7 +198,7 @@ def incident_filter(
     from_: datetime | None = Query(None, alias="from"), to: datetime | None = None,
     assignee: str | None = Query(None, pattern=r"^(me|none|[0-9]+)$", description="me | none | id người dùng"),
     sla_: str | None = Query(None, alias="sla", pattern="^(at_risk|breached|attention)$"),
-    sort: str = Query("-opened_at", pattern="^(opened_at|-opened_at|severity|due)$"),
+    sort: str = Query("-opened_at", pattern="^(opened_at|-opened_at|severity|due|priority)$"),
 ) -> IncidentFilter:
     return IncidentFilter(status, firing, severity, host, service, alertname, false_positive, test, from_, to,
                           assignee, sla_, sort)
@@ -214,7 +213,13 @@ def list_incidents(request: Request, f: IncidentFilter = Depends(incident_filter
     return {"items": svc.summaries(db, rows, now), "total": total, "page": p.page, "page_size": p.page_size}
 
 
-# /export và /bulk khai báo trước /{incident_id} để không bị hiểu là id
+@incidents.get("/summary", response_model=IncidentOverview)
+def incident_counts(request: Request, user: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> dict:
+    """Số liệu hàng KPI và tab nhanh của trang Sự cố."""
+    return svc.counts(db, user, request.app.state.clock.now())
+
+
+# /summary, /export và /bulk khai báo trước /{incident_id} để không bị hiểu là id
 @incidents.get("/export", response_class=Response)
 def export_incidents(request: Request, f: IncidentFilter = Depends(incident_filter),
                      user: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> Response:
@@ -228,8 +233,8 @@ def export_incidents(request: Request, f: IncidentFilter = Depends(incident_filt
 @incidents.post("/bulk", response_model=BulkResult)
 def bulk(body: BulkIn, request: Request, user: m.User = Depends(require_operator),
          db: Session = Depends(get_db)) -> BulkResult:
-    """Xác nhận / đóng nhiều sự cố (UC23, BR-14). Luôn 200 kèm kết quả từng sự cố."""
-    results = svc.bulk(db, request, user, body.action, body.ids, body.conclusion)
+    """Xác nhận / giao / đánh dấu báo giả / đóng nhiều sự cố (UC23, BR-14). Luôn 200 kèm kết quả từng sự cố."""
+    results = svc.bulk(db, request, user, body)
     n = {o: sum(1 for r in results if r.outcome == o) for o in ("ok", "skipped", "failed")}
     return BulkResult(action=body.action, succeeded=n["ok"], skipped=n["skipped"], failed=n["failed"], results=results)
 

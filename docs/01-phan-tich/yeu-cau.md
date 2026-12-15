@@ -55,7 +55,7 @@
 | FR-P22 | Admin xem và sửa chính sách SLA theo mức độ (thời hạn xác nhận, khắc phục, % sắp quá hạn) | UC27 | C |
 | FR-P23 | Sự cố liên quan cùng máy ±10 phút trong chi tiết sự cố, chỉ hiển thị (BR-13) | UC22 | S |
 | FR-P24 | Biểu đồ nhỏ chỉ số liên quan tới cảnh báo quanh thời điểm sự cố (15 phút trước lúc mở tới 15 phút sau khi hết), có vạch lúc mở, lúc hết cảnh báo và đường ngưỡng | UC22 | S |
-| FR-P25 | Xác nhận và đóng nhiều sự cố một lần, kết quả từng sự cố (BR-14) | UC23 | S |
+| FR-P25 | Xác nhận, giao, đánh dấu báo giả và đóng nhiều sự cố một lần, kết quả từng sự cố (BR-14) | UC23 | S |
 | FR-P26 | Xuất danh sách sự cố theo bộ lọc hiện tại ra CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt) | UC24 | S |
 | FR-P27 | Lịch bảo trì: admin tạo/xem/hủy silence của Alertmanager theo máy hoặc dịch vụ, có thời hạn, lý do, người tạo; audit; đối soát khi hết hạn; kiểm điều kiện đo của kịch bản lỗi (BR-15) | UC25 | S |
 | FR-P28 | Trang thống kê sự cố: MTTA/MTTR trung bình theo tuần, theo máy, theo loại cảnh báo; top cảnh báo nhiều nhất; tỉ lệ báo giả; tỉ lệ đạt SLA; không tính sự cố thử nghiệm; xuất CSV | UC26 | S |

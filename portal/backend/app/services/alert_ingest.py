@@ -142,7 +142,7 @@ def _ingest_alert(db: Session, a: AMAlert, receipt: m.WebhookReceipt, now: datet
     db.flush()
     inc = _attach(db, ep, now, result)
     if a.status == "resolved":  # chưa từng nhận firing của đợt này
-        _event(db, inc, now, "episode_resolved", "Nhận resolved khi chưa ghi nhận firing (portal có thể đã tắt)",
+        _event(db, inc, now, "episode_resolved", "Nhận thông báo hết cảnh báo khi chưa ghi nhận lúc kích hoạt (portal có thể đã tắt)",
                {"episode_id": ep.id, "late": True})
         _refresh_firing(db, inc, now)
     else:

@@ -166,7 +166,7 @@ def test_resolved_khi_chua_thay_firing(client, operator_h):
     send(client, payload(alert(status="resolved")))
     inc = only_incident(client, operator_h)
     assert inc["firing"] is False and inc["episodes"][0]["status"] == "resolved"
-    assert "chưa ghi nhận firing" in inc["events"][-1]["content"]
+    assert "chưa ghi nhận lúc kích hoạt" in inc["events"][-1]["content"]
 
 
 def test_mot_alert_loi_khong_lam_hong_ca_payload(client, operator_h):

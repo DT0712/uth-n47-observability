@@ -376,13 +376,31 @@ paths:
         - { name: to, in: query, description: opened_at < to, schema: { type: string, format: date-time } }
         - $ref: '#/components/parameters/AssigneeFilter'
         - $ref: '#/components/parameters/SlaFilter'
-        - { name: sort, in: query, schema: { type: string, enum: [opened_at, -opened_at, severity, due], default: -opened_at, description: 'due: hạn gần nhất chưa xong lên trước (hạn xác nhận nếu chưa xác nhận, ngược lại hạn khắc phục)' } }
+        - { name: sort, in: query, schema: { type: string, enum: [opened_at, -opened_at, severity, due, priority], default: -opened_at, description: 'priority (giao diện dùng mặc định): chưa đóng trước, mức độ cao trước, đang firing trước, quá SLA lâu hơn trước, mới hơn trước. due: hạn gần nhất chưa xong lên trước (hạn xác nhận nếu chưa xác nhận, ngược lại hạn khắc phục)' } }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentPage' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /api/incidents/summary:
+    get:
+      tags: [incidents]
+      summary: Số sự cố chưa đóng cho hàng KPI và tab nhanh của trang Sự cố
+      description: Tách sự cố thật (`real`) và sự cố thử nghiệm (`test`, BR-09); KPI chỉ dùng `real`.
+      x-min-role: operator
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [real, test]
+                properties:
+                  real: { $ref: '#/components/schemas/IncidentCounts' }
+                  test: { $ref: '#/components/schemas/IncidentCounts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/incidents/export:
     get:
       tags: [incidents]
@@ -407,7 +425,7 @@ paths:
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - $ref: '#/components/parameters/AssigneeFilter'
         - $ref: '#/components/parameters/SlaFilter'
-        - { name: sort, in: query, schema: { type: string, enum: [opened_at, -opened_at, severity, due], default: -opened_at } }
+        - { name: sort, in: query, schema: { type: string, enum: [opened_at, -opened_at, severity, due, priority], default: -opened_at } }
       responses:
         '200':
           description: 'File tải về, Content-Disposition: attachment; filename="su-co-<UTC>.csv"'
@@ -417,11 +435,12 @@ paths:
   /api/incidents/bulk:
     post:
       tags: [incidents]
-      summary: Xác nhận hoặc đóng nhiều sự cố (UC23, FR-P25, BR-14)
+      summary: Xác nhận, giao, đánh dấu báo giả hoặc đóng nhiều sự cố (UC23, FR-P25, BR-14)
       description: |
-        Mỗi sự cố xử lý trong **transaction riêng** đúng như thao tác đơn (`/acknowledge`, `/close`), nên kiểm BR-01, ghi
+        Mỗi sự cố xử lý trong **transaction riêng** đúng như thao tác đơn (`/acknowledge`, `/assign`, `/false-positive`, `/close`), nên kiểm BR-01, ghi
         dòng thời gian (`data.bulk = true`) và audit riêng. Luôn trả 200 kèm kết quả từng sự cố, kể cả khi tất cả thất bại.
-        `skipped` = đã ở trạng thái đích (xác nhận sự cố đã qua *mở*; đóng sự cố đã đóng), không coi là lỗi.
+        `skipped` = đã ở trạng thái đích (xác nhận sự cố đã qua *mở*; đóng sự cố đã đóng; giao đúng người hiện tại;
+        đã là báo giả), không coi là lỗi. Người được giao không hợp lệ thì 422 `assignee_invalid` cho cả yêu cầu.
       x-min-role: operator
       requestBody:
         required: true
@@ -431,9 +450,11 @@ paths:
               type: object
               required: [action, ids]
               properties:
-                action: { type: string, enum: [acknowledge, close] }
+                action: { type: string, enum: [acknowledge, close, assign, false_positive] }
                 ids: { type: array, items: { type: integer }, minItems: 1, maxItems: 100, uniqueItems: true }
                 conclusion: { type: string, minLength: 5, maxLength: 5000, description: 'Bắt buộc khi action = close; dùng chung cho mọi sự cố' }
+                user_id: { type: [integer, 'null'], description: 'Bắt buộc có trường khi action = assign; null = bỏ giao' }
+                reason: { type: string, minLength: 5, maxLength: 2000, description: Bắt buộc khi action = false_positive }
       responses:
         '200':
           description: Kết quả từng sự cố, cùng thứ tự với ids
@@ -1281,6 +1302,18 @@ components:
         id: { type: integer }
         username: { type: string }
         is_active: { type: boolean, description: 'false: người phụ trách đã bị khóa, cần giao lại' }
+    IncidentCounts:
+      type: object
+      required: [total, critical, warning, firing, unassigned, mine, sla_breached, sla_attention]
+      properties:
+        total: { type: integer }
+        critical: { type: integer }
+        warning: { type: integer }
+        firing: { type: integer }
+        unassigned: { type: integer }
+        mine: { type: integer, description: Người phụ trách là người đang gọi }
+        sla_breached: { type: integer }
+        sla_attention: { type: integer, description: Sắp quá hạn hoặc đã quá SLA }
     IncidentSummary:
       type: object
       required: [id, alertname, instance, status, firing, severity, opened_at]
@@ -1299,6 +1332,8 @@ components:
           description: 'Khác rỗng: sự cố thử nghiệm (BR-09), id lần chạy kịch bản lỗi đầu tiên có cảnh báo root/expected/extra rơi vào sự cố này'
         episode_count: { type: integer }
         summary: { type: string, description: annotations.summary của đợt mới nhất }
+        firing_since: { type: [string, 'null'], format: date-time, description: Lúc bắt đầu của đợt đang firing lâu nhất; null khi không còn firing }
+        last_fired_at: { type: [string, 'null'], format: date-time, description: 'Lần cuối biết cảnh báo còn firing: còn firing thì là lần nhận thông báo gần nhất, hết rồi thì là lúc đợt cuối kết thúc' }
         opened_at: { type: string, format: date-time }
         acknowledged_at: { type: [string, 'null'], format: date-time }
         in_progress_at: { type: [string, 'null'], format: date-time }
