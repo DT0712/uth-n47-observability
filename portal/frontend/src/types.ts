@@ -145,6 +145,12 @@ export interface IncidentEvent {
 export interface FaultRunEventData { fault_run_id: number; case: string; scenario: string; target_host: string; injected_at: string; role: string }
 export interface AssignEventData { from_user: string | null; to_user: string | null }
 
+export interface IncidentMetrics extends MetricSeriesSet {
+  metrics_available: boolean;
+  truncated: boolean;
+  markers: { kind: "opened" | "resolved" | "acknowledged" | "closed" | "episode_firing"; at: string; label: string }[];
+}
+
 export interface SlaPolicy {
   severity: Severity;
   ack_minutes: number;
@@ -193,6 +199,8 @@ export interface IncidentDetail extends IncidentSummary {
   closed_by: string | null;
   assigned_at?: string | null;
   resolved_at?: string | null;
+  /** Cùng máy, mở lệch ≤ 10 phút (BR-13); offset_s = lệch so với sự cố này. */
+  related?: (IncidentSummary & { offset_s: number })[];
   false_positive_reason: string | null;
   conclusion: string | null;
   can_close: boolean;

@@ -3,23 +3,25 @@
 // Quy tắc nghiệp vụ được backend kiểm (BR-01, BR-04, BR-10–BR-12); giao diện chỉ bật/tắt nút theo `status`, `can_close`
 // và hiện nguyên thông báo lỗi của backend nếu thao tác bị từ chối.
 import { Check, CircleCheckBig, ExternalLink, Hand, Play, UserPlus, UserX } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
-import { SkeletonTable, SkeletonText } from "../components/Skeleton";
+import { SkeletonChart, SkeletonTable, SkeletonText } from "../components/Skeleton";
 import { LoadFailed } from "../components/StatusPanel";
 import { Assignee, SlaTile, useNow } from "../components/Sla";
 import { FormModal } from "../components/Modal";
+import { LineChartCard, type ChartMarker } from "../components/charts";
+import { METRIC_TITLE } from "./hosts/HostShared";
 import { TextDialog } from "../components/Dialog";
 import { useToast } from "../components/Toast";
 import { RunbookView } from "../components/RunbookView";
 import { ago, dateTime, EVENT_LABEL, time } from "../format";
 import { usePolling } from "../hooks/usePolling";
-import type { AssignEventData, FaultRunEventData, IncidentDetail, IncidentEvent } from "../types";
+import type { AssignEventData, FaultRunEventData, IncidentDetail, IncidentEvent, IncidentMetrics, MetricSeries } from "../types";
 import { useTitle } from "../hooks/useTitle";
 
 type DialogKind = "false_positive" | "close" | "assign" | null;
@@ -81,6 +83,8 @@ export function IncidentDetailPage() {
                     onStart={() => act(() => ep.startIncident(inc.id), `Sự cố #${inc.id} chuyển sang đang xử lý`).catch(() => null)}
                     onAssign={(uid, msg) => act(() => ep.assignIncident(inc.id, uid), msg).catch(() => null)}
                     onAssignOther={() => setDialog("assign")} />
+          <MetricsCard inc={inc} />
+          <RelatedCard inc={inc} />
           <EpisodesCard inc={inc} />
           <TimelineCard inc={inc} onNote={(text) => act(() => ep.addNote(inc.id, text), "Đã thêm ghi chú")} />
         </div>
@@ -313,5 +317,80 @@ function AssignDialog({ inc, onSubmit, onClose }: {
         <textarea id="assign-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </FormModal>
+  );
+}
+
+// ------------------------------------------------------------------ chỉ số quanh sự cố (UC22), sự cố liên quan (BR-13)
+const MARKER_TONE: Record<string, ChartMarker["tone"]> = { opened: "bad", episode_firing: "bad", resolved: "ok", closed: "ok" };
+
+function MetricsCard({ inc }: { inc: IncidentDetail }) {
+  // Hỏi lại thưa hơn trang (1 phút); vạch mốc đổi khi trạng thái sự cố đổi
+  const metrics = usePolling(() => ep.getIncidentMetrics(inc.id), [inc.id, inc.status, inc.firing], 60000);
+  return (
+    <Card title="Chỉ số quanh sự cố" sub="Từ 15 phút trước lúc mở tới 15 phút sau khi hết cảnh báo; vùng tô: từ lúc mở tới lúc hết cảnh báo">
+      <IncidentCharts data={metrics.data} error={metrics.error} />
+    </Card>
+  );
+}
+
+function IncidentCharts({ data, error }: { data: IncidentMetrics | null; error: Error | null }) {
+  const { markers, band, range, groups } = useMemo(() => {
+    if (!data) return { markers: [], band: null, range: null, groups: [] as [string, MetricSeries[]][] };
+    const ms = (iso: string) => new Date(iso).getTime();
+    const mk: ChartMarker[] = data.markers.map((x) => ({ at: ms(x.at), label: x.label, tone: MARKER_TONE[x.kind] ?? "muted" }));
+    const open = data.markers.find((x) => x.kind === "opened");
+    const end = data.markers.find((x) => x.kind === "resolved");
+    const bandRange: [number, number] = [open ? ms(open.at) : ms(data.start), end ? ms(end.at) : ms(data.end)];
+    const g = new Map<string, MetricSeries[]>();
+    for (const s of data.series) g.set(s.metric, [...(g.get(s.metric) ?? []), s]);
+    const span: [number, number] = [ms(data.start), ms(data.end)];
+    return { markers: mk, band: bandRange, range: span, groups: [...g.entries()] };
+  }, [data]);
+  if (error) return <ErrorBox>Không tải được chỉ số: {error.message}</ErrorBox>;
+  if (!data) return <SkeletonChart label="Đang tải biểu đồ quanh sự cố" />;
+  if (!data.metrics_available) return <p className="notice info">Không đọc được Prometheus nên chưa vẽ được biểu đồ; phần còn lại của sự cố vẫn dùng bình thường.</p>;
+  if (groups.length === 0) return <Empty>Không có dữ liệu chỉ số trong khoảng này.</Empty>;
+  return (
+    <>
+      {data.truncated && <p className="notice info">Sự cố kéo dài hơn 24 giờ: chỉ vẽ 24 giờ cuối.</p>}
+      <div className="incident-charts">
+        {groups.map(([metric, series]) => {
+          const [title, unit] = METRIC_TITLE[metric] ?? [metric, series[0].unit];
+          return (
+            <div key={metric}>
+              <div className="mini-title">{title}</div>
+              <LineChartCard series={series} unit={unit} label={`${title} quanh sự cố`} markers={markers} band={band} range={range} alwaysThreshold />
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function offsetText(s: number): string {
+  const m = Math.round(Math.abs(s) / 60);
+  if (m === 0) return "cùng lúc";
+  return `${s < 0 ? "−" : "+"}${m} phút`;
+}
+
+function RelatedCard({ inc }: { inc: IncidentDetail }) {
+  const items = inc.related ?? [];
+  if (items.length === 0) return null;
+  return (
+    <Card title="Sự cố liên quan" sub={`Cùng máy ${inc.host ?? ""}, mở cách nhau tối đa 10 phút. Chỉ để tham khảo, không gộp.`}>
+      <ul className="related-list">
+        {items.map((r) => (
+          <li key={r.id}>
+            <span className="offset nowrap">{offsetText(r.offset_s)}</span>
+            <SeverityBadge severity={r.severity} />
+            <Link to={`/su-co/${r.id}`}><b>#{r.id} {r.alertname}</b></Link>
+            <span className="muted">{r.service ?? r.instance}</span>
+            <span className="spacer" />
+            <IncidentStatusBadge status={r.status} firing={r.firing} />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

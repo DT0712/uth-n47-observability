@@ -122,12 +122,17 @@ class IncidentSummary(BaseModel):
     sla: SlaPair | None = None
 
 
+class RelatedIncident(IncidentSummary):
+    offset_s: float  # opened_at của sự cố liên quan − opened_at của sự cố này (BR-13)
+
+
 class IncidentDetail(IncidentSummary):
     acknowledged_by: str | None
     in_progress_by: str | None = None
     closed_by: str | None
     assigned_at: datetime | None = None
     resolved_at: datetime | None = None
+    related: list[RelatedIncident] = []
     false_positive_reason: str | None
     conclusion: str | None
     can_close: bool

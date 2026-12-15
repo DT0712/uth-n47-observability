@@ -70,7 +70,7 @@ export function SlaTile({ title, sla, doneS, openedAt, now }: {
         {remaining === null ? (doneS != null ? durationShort(doneS) : "—") : countdown(remaining)}
       </div>
       <div className="sla-tile-note muted">
-        {remaining === null ? `hạn ${durationShort(total)}` : `còn lại / hạn ${durationShort(total)}`}
+        {remaining === null ? `hạn ${durationShort(total)}` : remaining < 0 ? `hạn ${durationShort(total)}` : `còn lại / hạn ${durationShort(total)}`}
       </div>
       {remaining !== null && (
         <div className="sla-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used * 100)}>

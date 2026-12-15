@@ -241,3 +241,65 @@ def test_danh_sach_nguoi_nhan_cho_operator(client, operator_h, admin_h):
     assert r.status_code == 200 and [u["username"] for u in r.json()] == ["admin", "op1"]
     assert set(r.json()[0]) == {"id", "username", "is_active"}
     assert client.get("/api/users", headers=operator_h).status_code == 403
+
+
+# ------------------------------------------------------------------ phần 2: sự cố liên quan (BR-13)
+def test_su_co_lien_quan_cung_may_trong_10_phut(client, clock, operator_h):
+    a = _new(client, operator_h, fp="a")                                      # web, 07:00
+    clock.advance(180)
+    b = _new(client, operator_h, fp="b", name="HostHighCpu", severity="warning", service="")  # web, +3 phút
+    c = _new(client, operator_h, fp="c", name="PostgresDown", instance="db", host="db", service="postgresql")  # máy khác
+    clock.advance(480)
+    d = _new(client, operator_h, fp="d", name="EndpointSlow", severity="warning", service="demo-app")  # web, +11 phút so với a
+    rel = client.get(f"/api/incidents/{a}", headers=operator_h).json()["related"]
+    assert [(r["id"], r["offset_s"]) for r in rel] == [(b, 180.0)]
+    rel = client.get(f"/api/incidents/{b}", headers=operator_h).json()["related"]
+    assert [(r["id"], r["offset_s"]) for r in rel] == [(a, -180.0), (d, 480.0)]
+    assert rel[0]["status"] == "open" and rel[0]["sla"]["ack"] is not None  # dòng tóm tắt đầy đủ
+    assert client.get(f"/api/incidents/{c}", headers=operator_h).json()["related"] == []
+    assert client.get(f"/api/incidents/{a}", headers=operator_h).json()["status"] == "open"  # chỉ hiển thị, không gộp
+
+
+# ------------------------------------------------------------------ phần 2: chỉ số quanh sự cố
+def test_chi_so_quanh_su_co_theo_loai_canh_bao(client, clock, operator_h, prom):
+    inc = _new(client, operator_h)  # NginxDown trên web/nginx
+    clock.advance(600)
+    prom.now = clock.now().timestamp()
+    body = client.get(f"/api/incidents/{inc}/metrics", headers=operator_h).json()
+    assert body["metrics_available"] is True and body["truncated"] is False
+    assert [s["metric"] for s in body["series"]] == ["up", "request_rate"]
+    assert body["start"].startswith("2026-11-26T06:45:00") and body["end"].startswith("2026-11-26T07:10:00")
+    assert [x["kind"] for x in body["markers"]] == ["opened"]
+
+    client.post(f"/api/incidents/{inc}/acknowledge", headers=operator_h)
+    clock.advance(60)
+    send(client, payload(alert(status="resolved")))
+    clock.advance(3600)
+    prom.now = clock.now().timestamp()
+    h = login(client, "op1", "op1-pass-123")  # token cũ đã hết hạn theo đồng hồ giả
+    body = client.get(f"/api/incidents/{inc}/metrics", headers=h).json()
+    assert [x["kind"] for x in body["markers"]] == ["opened", "acknowledged", "resolved"]
+    assert body["end"].startswith("2026-11-26T07:26:00")  # hết cảnh báo 07:11 + 15 phút
+
+
+def test_chi_so_cpu_co_nguong_va_canh_bao_la_dung_cpu_ram(client, operator_h, prom):
+    prom.set("lab:threshold:host_cpu_usage_percent", {}, 85)
+    cpu = _new(client, operator_h, fp="cpu", name="HostHighCpu", severity="warning", service="")
+    s = client.get(f"/api/incidents/{cpu}/metrics", headers=operator_h).json()["series"]
+    assert [(x["metric"], x["threshold"]) for x in s] == [("cpu", 85.0)]
+    other = _new(client, operator_h, fp="x", name="TargetDown", service="")
+    assert [x["metric"] for x in client.get(f"/api/incidents/{other}/metrics", headers=operator_h).json()["series"]] == \
+        ["cpu", "memory"]
+
+
+def test_chi_so_khi_prometheus_loi_va_su_co_dai(client, clock, operator_h, prom):
+    inc = _new(client, operator_h)
+    prom.fail = True
+    r = client.get(f"/api/incidents/{inc}/metrics", headers=operator_h)
+    assert r.status_code == 200 and r.json()["metrics_available"] is False and r.json()["series"] == []
+    prom.fail = False
+    clock.advance(30 * 3600)
+    h = login(client, "op1", "op1-pass-123")
+    body = client.get(f"/api/incidents/{inc}/metrics", headers=h).json()
+    assert body["truncated"] is True and body["markers"] == []  # lúc mở nằm ngoài 24 giờ cuối
+    assert client.get("/api/incidents/9999/metrics", headers=h).status_code == 404

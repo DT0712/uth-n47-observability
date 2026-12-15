@@ -70,6 +70,7 @@ describe("danh sách sự cố: người phụ trách và hạn", () => {
     expect(countdown(275)).toBe("4:35");
     expect(countdown(4800)).toBe("1 giờ 20");
     expect(countdown(-190)).toBe("quá 3:10");
+    expect(countdown(-(14 * 24 + 23) * 3600)).toBe("quá 14 ngày 23 giờ");
   });
 });
 
@@ -175,5 +176,44 @@ describe("quản trị SLA", () => {
     expect(await screen.findByText("Đã lưu SLA mức critical")).toBeInTheDocument();
     const put = calls.find((c) => c.init.method === "PUT")!;
     expect(JSON.parse(String(put.init.body))).toEqual({ ack_minutes: 10, resolve_minutes: 30, warn_percent: 80 });
+  });
+});
+
+describe("chi tiết sự cố: chỉ số quanh sự cố và sự cố liên quan", () => {
+  const t0 = Date.parse("2026-11-26T07:00:00Z") / 1000;
+  const metrics = {
+    start: "2026-11-26T06:45:00Z", end: "2026-11-26T07:26:00Z", step_s: 30, metrics_available: true, truncated: false,
+    series: [
+      { metric: "up", label: "", unit: "0/1", threshold: null, points: [[t0 - 60, 1], [t0, 0]] },
+      { metric: "request_rate", label: "", unit: "rps", threshold: null, points: [[t0 - 60, 2], [t0, 0]] },
+    ],
+    markers: [{ kind: "opened", at: "2026-11-26T07:00:00Z", label: "Mở sự cố" },
+              { kind: "resolved", at: "2026-11-26T07:11:00Z", label: "Hết cảnh báo" }],
+  };
+
+  it("vẽ biểu đồ theo loại cảnh báo, có vạch Mở / Hết cảnh báo và vùng tô; liệt kê sự cố liên quan", async () => {
+    const related = [{ ...base, id: 9, alertname: "HostHighCpu", severity: "warning", offset_s: 180 },
+                     { ...base, id: 4, alertname: "EndpointSlow", severity: "warning", offset_s: -300 }];
+    mockFetch({ ...common(), "GET /api/incidents/7": detail({ related }), "GET /api/incidents/7/metrics": metrics });
+    openAt("/su-co/7");
+    const chart = await screen.findByRole("img", { name: "Request/giây quanh sự cố" });
+    expect(screen.getByRole("img", { name: "Trạng thái up (1 = up) quanh sự cố" })).toBeInTheDocument();
+    const option = JSON.parse(chart.getAttribute("data-option")!);
+    const s0 = option.series[0];
+    expect(s0.markLine.data.map((d: { label: { formatter: string } }) => d.label.formatter)).toEqual(["Mở sự cố", "Hết cảnh báo"]);
+    expect(s0.markArea.data[0].map((d: { xAxis: number }) => d.xAxis)).toEqual([t0 * 1000, (t0 + 660) * 1000]);
+
+    const card = screen.getByText("Sự cố liên quan").closest("section")!;
+    expect(within(card).getByRole("link", { name: "#9 HostHighCpu" })).toHaveAttribute("href", "/su-co/9");
+    expect(within(card).getByText("+3 phút")).toBeInTheDocument();
+    expect(within(card).getByText("−5 phút")).toBeInTheDocument();
+  });
+
+  it("không có sự cố liên quan thì ẩn thẻ; Prometheus lỗi thì báo nhẹ", async () => {
+    mockFetch({ ...common(), "GET /api/incidents/7": detail({ related: [] }),
+                "GET /api/incidents/7/metrics": { ...metrics, metrics_available: false, series: [] } });
+    openAt("/su-co/7");
+    expect(await screen.findByText(/Không đọc được Prometheus nên chưa vẽ được biểu đồ/)).toBeInTheDocument();
+    expect(screen.queryByText("Sự cố liên quan")).toBeNull();
   });
 });

@@ -9,8 +9,9 @@ configure({ asyncUtilTimeout: 3000 });
 vi.mock("../components/EChart", async () => {
   const React = await import("react");
   return {
-    EChart: ({ label, className }: { label: string; className?: string }) =>
-      React.createElement("div", { role: "img", "aria-label": label, className }),
+    // data-option: option đã nhận (bỏ hàm) để test kiểm vạch mốc, vùng tô, đường ngưỡng
+    EChart: ({ label, className, option }: { label: string; className?: string; option?: unknown }) =>
+      React.createElement("div", { role: "img", "aria-label": label, className, "data-option": JSON.stringify(option ?? null) }),
     token: (_: string, fallback: string) => fallback,
   };
 });

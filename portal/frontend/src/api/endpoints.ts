@@ -2,7 +2,7 @@
 import { api, download, qs } from "./client";
 import type {
   AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
-  RunbookSummary, SlaPolicy, TokenResponse, User, UserRef,
+  RunbookSummary, IncidentMetrics, SlaPolicy, TokenResponse, User, UserRef,
 } from "../types";
 
 export const login = (username: string, password: string) =>
@@ -44,6 +44,7 @@ export const getIncident = (id: number) => api<IncidentDetail>(`/api/incidents/$
 export const acknowledge = (id: number) => api<IncidentDetail>(`/api/incidents/${id}/acknowledge`, { method: "POST" });
 export const assignIncident = (id: number, user_id: number | null, note?: string) =>
   api<IncidentDetail>(`/api/incidents/${id}/assign`, { method: "POST", body: JSON.stringify({ user_id, note: note || undefined }) });
+export const getIncidentMetrics = (id: number) => api<IncidentMetrics>(`/api/incidents/${id}/metrics`);
 export const startIncident = (id: number) => api<IncidentDetail>(`/api/incidents/${id}/start`, { method: "POST" });
 export const listAssignable = () => api<UserRef[]>("/api/users/assignable");
 export const listSlaPolicies = () => api<SlaPolicy[]>("/api/sla-policies");

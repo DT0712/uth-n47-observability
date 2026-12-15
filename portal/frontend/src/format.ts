@@ -37,11 +37,11 @@ export const STATUS_LABEL: Record<string, string> = { open: "Mở", acknowledged
 /** Sự cố chưa đóng (bộ lọc mặc định). */
 export const NOT_CLOSED = "open,acknowledged,in_progress";
 
-/** Đếm ngược tới hạn SLA: "4:35", "1 giờ 20", "quá 3:10". */
+/** Đếm ngược tới hạn SLA: "4:35", "1 giờ 20", "quá 3:10", "quá 14 ngày 23 giờ". */
 export function countdown(seconds: number): string {
   const s = Math.abs(Math.round(seconds));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
-  const text = h ? `${h} giờ ${String(m).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+  const text = h >= 48 ? `${Math.floor(h / 24)} ngày ${h % 24} giờ` : h ? `${h} giờ ${String(m).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
   return seconds < 0 ? `quá ${text}` : text;
 }
 

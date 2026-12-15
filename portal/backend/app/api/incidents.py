@@ -25,13 +25,14 @@ from app.schemas.incidents import (
     IncidentDetail,
     IncidentEvent,
     IncidentSummary,
+    RelatedIncident,
     NoteIn,
     RunbookRef,
     SlaPolicyIn,
     SlaPolicyOut,
     WebhookResult,
 )
-from app.services import alert_ingest, audit, sla
+from app.services import alert_ingest, audit, incident_context, sla
 from app.services import incidents as svc
 from app.services.inventory import grafana_url
 
@@ -87,13 +88,17 @@ def _event_data(e: m.IncidentEvent) -> dict | None:
 
 def _detail(db: Session, request: Request, inc: m.Incident) -> IncidentDetail:
     db.refresh(inc)
-    summary = svc.summaries(db, [inc], request.app.state.clock.now())[0]
+    now = request.app.state.clock.now()
+    summary = svc.summaries(db, [inc], now)[0]
+    rel = incident_context.related(db, inc)
+    rel_summaries = svc.summaries(db, [r for r, _ in rel], now)
     names = _usernames(db, {inc.acknowledged_by, inc.closed_by, inc.in_progress_by} | {e.user_id for e in inc.events})
     runbook = db.scalar(select(m.Runbook).where(m.Runbook.alertname == inc.alertname))
     host = db.scalar(select(m.Host).where(m.Host.name == inc.host)) if inc.host else None
     return IncidentDetail(
         **summary.model_dump(), acknowledged_by=names.get(inc.acknowledged_by), closed_by=names.get(inc.closed_by),
         in_progress_by=names.get(inc.in_progress_by), assigned_at=inc.assigned_at, resolved_at=inc.resolved_at,
+        related=[RelatedIncident(**s.model_dump(), offset_s=off) for s, (_, off) in zip(rel_summaries, rel)],
         false_positive_reason=inc.false_positive_reason, conclusion=inc.conclusion, can_close=svc.can_close(inc),
         episodes=[AlertEpisode.model_validate(e) for e in inc.episodes],
         events=[IncidentEvent(id=e.id, at=e.at, user=names.get(e.user_id), type=e.type, content=e.content,
@@ -219,6 +224,16 @@ def get_incident(incident_id: int, request: Request, _: m.User = Depends(require
 def acknowledge(incident_id: int, request: Request, user: m.User = Depends(require_operator),
                 db: Session = Depends(get_db)) -> IncidentDetail:
     return _detail(db, request, svc.acknowledge(db, request, incident_id, user))
+
+
+@incidents.get("/{incident_id}/metrics")
+def incident_metrics(incident_id: int, request: Request, _: m.User = Depends(require_operator),
+                     db: Session = Depends(get_db)) -> dict:
+    """Chỉ số quanh thời điểm sự cố (UC22, FR-P24). Prometheus lỗi vẫn trả 200 với metrics_available=false."""
+    inc = db.get(m.Incident, incident_id)
+    if inc is None:
+        raise not_found("sự cố")
+    return incident_context.metrics(db, request.app.state.prometheus, inc, request.app.state.clock.now())
 
 
 @incidents.post("/{incident_id}/assign", response_model=IncidentDetail)

@@ -48,7 +48,16 @@ function axisValue(unit: string, v: number): string {
  * nét 1,5 px, làm mượt nhẹ, lấy mẫu LTTB; màu cố định theo máy; tooltip có đường dọc và giá trị mọi đường;
  * chú thích gọn ở góc trên phải, bấm để ẩn/hiện; trục Y tự chọn khoảng đẹp; lưới rất nhạt; đường ngưỡng nét đứt.
  */
-export function LineChartCard({ series, unit, label }: { series: MetricSeries[]; unit: string; label: string }) {
+/** Vạch dọc (mốc sự cố) và vùng tô nhạt trên trục thời gian; thời điểm tính bằng mili giây. */
+export interface ChartMarker { at: number; label: string; tone?: "bad" | "ok" | "muted" }
+const NO_MARKERS: ChartMarker[] = [];  // hằng để useMemo không tính lại mỗi lần vẽ
+
+export function LineChartCard({ series, unit, label, markers = NO_MARKERS, band = null, range = null, alwaysThreshold = false }: {
+  series: MetricSeries[]; unit: string; label: string; markers?: ChartMarker[]; band?: [number, number] | null;
+  /** Khoảng trục X cố định (ms); bỏ trống thì theo dữ liệu. */
+  range?: [number, number] | null;
+  alwaysThreshold?: boolean;
+}) {
   const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
   const { theme } = useTheme();
   const option = useMemo<EChartsOption>(() => {
@@ -61,10 +70,20 @@ export function LineChartCard({ series, unit, label }: { series: MetricSeries[];
     const threshold = series.find((s) => s.threshold !== null)?.threshold ?? null;
     const maxValue = Math.max(0, ...series.flatMap((s) => s.points.map(([, v]) => v ?? 0)));
     // Chỉ vẽ đường ngưỡng khi nó nằm gần vùng dữ liệu, để không ép trục Y lên tận ngưỡng (vd 85 % khi CPU chỉ 3 %)
-    const showThreshold = threshold !== null && maxValue >= threshold * 0.5;
+    const showThreshold = threshold !== null && (alwaysThreshold || maxValue >= threshold * 0.5);
+    const toneColor = { bad: token("--sev-critical", "#d93636"), ok: token("--status-up", "#2e9e52"), muted: muted };
+    const thresholdLine = showThreshold ? [{
+      yAxis: threshold, label: { position: "insideEndTop", formatter: `ngưỡng ${fmtValue(unit, threshold)}` },
+      lineStyle: { type: "dashed", color: token("--chart-threshold", "#e59a9a"), width: present ? 1.5 : 1 },
+    }] : [];
+    const markerLines = markers.map((mk, i) => ({
+      // nhãn so le hai hàng để hai mốc gần nhau không đè chữ
+      xAxis: mk.at, label: { position: "end", distance: 4 + (i % 2) * 13, formatter: mk.label, color: toneColor[mk.tone ?? "muted"] },
+      lineStyle: { type: "solid", color: toneColor[mk.tone ?? "muted"], width: 1.5 },
+    }));
     return {
       ...chartMotion(present),
-      grid: { left: 8, right: 12, top: 34, bottom: 8, containLabel: true },
+      grid: { left: 8, right: 12, top: markers.length ? 50 : 34, bottom: 8, containLabel: true },
       legend: {
         top: 0, right: 0, icon: "roundRect", itemWidth: 12, itemHeight: 3, itemGap: 12,
         textStyle: { color: muted, fontSize: chartFont(11) }, inactiveColor: isDark ? "#404040" : "#c9ced6",
@@ -76,7 +95,7 @@ export function LineChartCard({ series, unit, label }: { series: MetricSeries[];
         valueFormatter: (v: number) => fmtValue(unit, v),
       },
       xAxis: {
-        type: "time", boundaryGap: false, axisLine: { lineStyle: { color: grid } }, axisTick: { show: false },
+        type: "time", boundaryGap: false, ...(range ? { min: range[0], max: range[1] } : {}), axisLine: { lineStyle: { color: grid } }, axisTick: { show: false },
         axisLabel: { color: muted, fontSize: chartFont(11), hideOverlap: true }, splitLine: { show: false },
       },
       yAxis: {
@@ -90,14 +109,17 @@ export function LineChartCard({ series, unit, label }: { series: MetricSeries[];
         color: seriesColor(s.label, i), lineStyle: { width: present ? 2.5 : 1.5 },
         emphasis: { focus: "series", lineStyle: { width: present ? 3 : 2 } },
         data: s.points.map(([t, v]) => [t * 1000, v]),
-        markLine: i === 0 && showThreshold ? {
-          silent: true, symbol: "none", label: { show: true, position: "insideEndTop", color: muted, fontSize: chartFont(10),
-                                                   formatter: `ngưỡng ${fmtValue(unit, threshold)}` },
-          lineStyle: { type: "dashed", color: token("--chart-threshold", "#e59a9a"), width: present ? 1.5 : 1 }, data: [{ yAxis: threshold }],
+        markLine: i === 0 ? {
+          silent: true, symbol: "none", label: { show: true, color: muted, fontSize: chartFont(10) },
+          data: [...thresholdLine, ...markerLines],
         } : { data: [] },  // rỗng thay vì undefined: khi gộp option (Trình chiếu) đường ngưỡng cũ không bị giữ lại
+        markArea: i === 0 && band ? {
+          silent: true, itemStyle: { color: token("--st-open-bg", "#fde4e4"), opacity: 0.45 },
+          data: [[{ xAxis: band[0] }, { xAxis: band[1] }]],
+        } : { data: [] },
       })),
     };
-  }, [series, unit, present, theme]);
+  }, [series, unit, present, theme, markers, band, range, alwaysThreshold]);
   return <EChart className="chart" option={option} smooth={present} label={label} />;
 }
 
