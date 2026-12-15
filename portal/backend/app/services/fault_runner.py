@@ -26,6 +26,7 @@ from app.core.errors import ApiError
 from app.db import models as m
 from app.services import fault_catalog as cat
 from app.services import reports
+from app.services.maintenance import hosts_in_maintenance
 from app.services.fault_ssh import FaultSSH, FaultSSHError
 from app.services.lab_checks import EVAL_LAG_LIMIT_S, LabChecksAPI
 
@@ -58,6 +59,8 @@ class FaultRunner:
                                                        m.FaultRun.status.in_(m.FAULT_RUN_ACTIVE)))
         if active:
             reasons.append(f"VM {host} đang có lần chạy #{active}")
+        if host in hosts_in_maintenance(db, self.clock.now()):
+            reasons.append(f"Máy {host} đang bảo trì, cảnh báo bị chặn nên không đo được (BR-15)")
         lag = self.checks.eval_lag()
         if lag is None or abs(lag) > EVAL_LAG_LIMIT_S:
             reasons.append(f"Prometheus đánh giá luật trễ {'không rõ' if lag is None else f'{lag:.1f}s'} "

@@ -37,6 +37,7 @@ export interface OverviewHost {
   network_rx_bps: number | null;
   network_tx_bps: number | null;
   uptime_s: number | null;
+  in_maintenance?: boolean; // đang có lịch bảo trì hiệu lực (BR-15)
   open_incidents: number;
   grafana_url: string | null;
   services: OverviewService[];
@@ -149,6 +150,25 @@ export interface IncidentMetrics extends MetricSeriesSet {
   metrics_available: boolean;
   truncated: boolean;
   markers: { kind: "opened" | "resolved" | "acknowledged" | "closed" | "episode_firing"; at: string; label: string }[];
+}
+
+/** Lịch bảo trì = một silence trong Alertmanager (BR-15); silence_state "missing" = bị xóa ngoài portal. */
+export interface Maintenance {
+  id: number;
+  host: string;
+  service: string | null;
+  matchers: { name: string; value: string }[];
+  starts_at: string;
+  ends_at: string;
+  reason: string;
+  state: "scheduled" | "active" | "expired" | "cancelled";
+  silence_id: string;
+  silence_state: "pending" | "active" | "expired" | "missing" | "unknown";
+  created_by: string;
+  created_at: string;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  reconciled_at: string | null;
 }
 
 /** Kết quả thao tác hàng loạt (BR-14): skipped = đã ở trạng thái đích. */

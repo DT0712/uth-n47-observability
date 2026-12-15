@@ -225,6 +225,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' } # maintenance_exists (BR-15)
   /api/services:
     post:
       tags: [inventory]
@@ -273,6 +274,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' } # maintenance_exists (BR-15)
 
   # ------------------------------------------------------------------ monitoring
   /api/overview:

@@ -208,6 +208,7 @@ def incident_filter(
 @incidents.get("", response_model=Page[IncidentSummary])
 def list_incidents(request: Request, f: IncidentFilter = Depends(incident_filter), p: PageParams = Depends(),
                    user: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> dict:
+    request.app.state.maintenance.reconcile_due(db)  # BR-15
     now = request.app.state.clock.now()
     rows, total = p.apply(db, f.statement(db, user, now))
     return {"items": svc.summaries(db, rows, now), "total": total, "page": p.page, "page_size": p.page_size}
@@ -236,6 +237,7 @@ def bulk(body: BulkIn, request: Request, user: m.User = Depends(require_operator
 @incidents.get("/{incident_id}", response_model=IncidentDetail)
 def get_incident(incident_id: int, request: Request, _: m.User = Depends(require_operator),
                  db: Session = Depends(get_db)) -> IncidentDetail:
+    request.app.state.maintenance.reconcile_due(db)
     inc = db.get(m.Incident, incident_id)
     if inc is None:
         raise not_found("sự cố")

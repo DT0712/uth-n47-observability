@@ -20,7 +20,7 @@ from app.core.clock import FakeClock
 from app.core.config import Settings
 from app.db.migrate import upgrade
 from app.main import create_app
-from tests.fakes import FakeFaultSSH, FakeLabChecks, FakePrometheus
+from tests.fakes import FakeAlertmanager, FakeFaultSSH, FakeLabChecks, FakePrometheus
 
 
 TEST_DATABASE_URL = os.environ.get("PORTAL_TEST_DATABASE_URL", "")
@@ -71,9 +71,15 @@ def checks() -> FakeLabChecks:
 
 
 @pytest.fixture
-def app(settings: Settings, clock: FakeClock, prom: FakePrometheus, ssh: FakeFaultSSH, checks: FakeLabChecks):
-    # Không bao giờ gọi Prometheus hay SSH thật trong test
-    application = create_app(settings, clock, prom, ssh, checks)
+def am(clock: FakeClock) -> FakeAlertmanager:
+    return FakeAlertmanager(clock)
+
+
+@pytest.fixture
+def app(settings: Settings, clock: FakeClock, prom: FakePrometheus, ssh: FakeFaultSSH, checks: FakeLabChecks,
+        am: FakeAlertmanager):
+    # Không bao giờ gọi Prometheus, Alertmanager hay SSH thật trong test
+    application = create_app(settings, clock, prom, ssh, checks, am)
     upgrade(application.state.db.engine)
     yield application
     application.state.db.engine.dispose()

@@ -173,7 +173,9 @@ def overview(db: Session, prom: PrometheusAPI, now: datetime, grafana_base: str,
              service: str | None = None, viewer_id: int | None = None) -> dict:
     from app.services import sla
     from app.services.incidents import summaries
+    from app.services.maintenance import hosts_in_maintenance
 
+    in_maintenance = hosts_in_maintenance(db, now)
     hosts = _selected(db, host, service)
     names = [h.prom_instance for h in hosts]
     probes = [s.probe_instance for h in hosts for s in _services(h, service) if s.probe_instance]
@@ -214,6 +216,7 @@ def overview(db: Session, prom: PrometheusAPI, now: datetime, grafana_base: str,
         out_hosts.append({
             "id": h.id, "name": h.name, "up": flag(get("up")), "cpu_percent": get("cpu"), "memory_percent": get("memory"),
             "disk_percent": get("disk"), "network_rx_bps": get("rx"), "network_tx_bps": get("tx"), "uptime_s": get("uptime"),
+            "in_maintenance": h.name in in_maintenance,
             "open_incidents": sum(1 for i in open_rows if i.host == h.name),
             "grafana_url": grafana_url(grafana_base, h.grafana_dashboard_uid, inst),
             "services": [{"id": s.id, "name": s.name, "up": flag(service_up.get(s.id)),

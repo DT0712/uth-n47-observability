@@ -37,6 +37,12 @@ export const STATUS_LABEL: Record<string, string> = { open: "Mở", acknowledged
 /** Sự cố chưa đóng (bộ lọc mặc định). */
 export const NOT_CLOSED = "open,acknowledged,in_progress";
 
+/** Thời gian còn lại tới một mốc: "45 phút", "2 giờ 5 phút"; dưới một phút thì "dưới 1 phút". */
+export function until(iso: string, now = Date.now()): string {
+  const s = (new Date(iso).getTime() - now) / 1000;
+  return s < 60 ? "dưới 1 phút" : duration(s);
+}
+
 /** Đếm ngược tới hạn SLA: "4:35", "1 giờ 20", "quá 3:10", "quá 14 ngày 23 giờ". */
 export function countdown(seconds: number): string {
   const s = Math.abs(Math.round(seconds));

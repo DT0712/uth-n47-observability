@@ -104,6 +104,16 @@ def _refresh_firing(db: Session, inc: m.Incident, now: datetime) -> None:
     inc.firing = firing
 
 
+def resolve_hidden(db: Session, ep: m.AlertEpisode, now: datetime, maintenance_id: int) -> None:
+    """Đợt hết trong lúc bị silence mà portal không nhận được resolved (BR-15, services/maintenance.py)."""
+    ep.status, ep.ends_at, ep.resolved_received_at = "resolved", now, now
+    inc = db.get(m.Incident, ep.incident_id) if ep.incident_id else None
+    if inc is not None:
+        _refresh_firing(db, inc, now)
+        _event(db, inc, now, "episode_resolved", "Cảnh báo đã hết trong lúc bảo trì (portal đối soát khi lịch kết thúc)",
+               {"episode_id": ep.id, "reconciled": True, "maintenance_id": maintenance_id})
+
+
 def _ingest_alert(db: Session, a: AMAlert, receipt: m.WebhookReceipt, now: datetime, result: IngestResult) -> None:
     starts = parse_am_time(a.startsAt)
     if starts is None:

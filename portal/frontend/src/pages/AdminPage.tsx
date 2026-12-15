@@ -1,7 +1,7 @@
-// Quản trị (chỉ admin; UC13, UC14, UC21, FR-P07, FR-P16, FR-P17, FR-P21): tab Máy & dịch vụ, Người dùng, SLA, Nhật ký.
+// Quản trị (chỉ admin; UC13, UC14, UC21, FR-P07, FR-P16, FR-P17, FR-P21): tab Máy & dịch vụ, Người dùng, SLA, Lịch bảo trì, Nhật ký.
 // Tab nằm trên URL (?tab=nguoi-dung). Quy tắc (tự khóa, admin cuối, trùng tên…) do backend kiểm; giao diện hiện nguyên lỗi.
 import { Activity, Boxes, Hourglass, KeyRound, Lock, LockOpen, Pencil, Plus, ScrollText, Server, Settings2, Shield, ShieldCheck,
-         Trash2, Users } from "lucide-react";
+         Trash2, Users, Wrench } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
@@ -18,6 +18,7 @@ import { usePolling, type Polled } from "../hooks/usePolling";
 import { SeverityBadge } from "../components/Badges";
 import type { HostDetail, Page, ServiceDetail, SlaPolicy, User } from "../types";
 import { useTitle } from "../hooks/useTitle";
+import { MaintenanceTab } from "./MaintenanceTab";
 
 const TABS = [
   { id: "may", label: "Máy & dịch vụ", icon: Server,
@@ -26,6 +27,8 @@ const TABS = [
     desc: "Tài khoản, vai trò Quản trị viên / Vận hành, khóa và đặt lại mật khẩu." },
   { id: "sla", label: "SLA", icon: Hourglass,
     desc: "Hạn xác nhận và khắc phục sự cố theo mức độ; chỉ áp dụng cho sự cố mở sau khi lưu." },
+  { id: "bao-tri", label: "Lịch bảo trì", icon: Wrench,
+    desc: "Tạm chặn cảnh báo của một máy hoặc một dịch vụ trong lúc bảo trì, có thời hạn và lý do." },
   { id: "nhat-ky", label: "Nhật ký thao tác", icon: ScrollText,
     desc: "Mọi thao tác thay đổi dữ liệu, đăng nhập, chạy và dừng kịch bản lỗi." },
 ];
@@ -62,6 +65,7 @@ export function AdminPage() {
       {tab === "may" && <InventoryTab hosts={hosts} />}
       {tab === "nguoi-dung" && <UsersTab users={users} />}
       {tab === "sla" && <SlaTab />}
+      {tab === "bao-tri" && <MaintenanceTab hosts={hosts.data} />}
       {tab === "nhat-ky" && <AuditTab users={users.data} />}
     </div>
   );
@@ -486,7 +490,7 @@ const ACTION_LABEL: Record<string, string> = {
   create: "Tạo", update: "Sửa", delete: "Xóa", acknowledged: "Xác nhận sự cố", incident_note: "Ghi chú sự cố",
   false_positive: "Báo giả", closed: "Đóng sự cố", fault_start: "Chạy kịch bản lỗi", fault_stop: "Dừng kịch bản lỗi",
   runbooks_reload: "Nạp lại runbook", incident_assign: "Giao sự cố", incident_start: "Bắt đầu xử lý",
-  sla_policy_update: "Sửa SLA",
+  sla_policy_update: "Sửa SLA", maintenance_create: "Tạo lịch bảo trì", maintenance_cancel: "Hủy lịch bảo trì",
 };
 const PAGE_SIZE = 50;
 
@@ -495,7 +499,7 @@ function actionTone(a: string): string {
   if (a === "login_failed" || a === "login_locked" || a === "delete") return "act-danger";
   if (a === "login" || a === "logout" || a === "password_change") return "act-auth";
   if (a === "create") return "act-create";
-  if (a === "update" || a === "runbooks_reload" || a === "sla_policy_update") return "act-update";
+  if (a === "update" || a === "runbooks_reload" || a === "sla_policy_update" || a.startsWith("maintenance_")) return "act-update";
   if (["acknowledged", "incident_note", "false_positive", "closed", "incident_assign", "incident_start"].includes(a)) return "act-incident";
   if (a.startsWith("fault_")) return "act-fault";
   return "act-other";

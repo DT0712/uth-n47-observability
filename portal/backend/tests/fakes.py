@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.services.alertmanager import AlertmanagerError, SimulatedAlertmanager
 from app.services.prometheus import PrometheusError
 
 SEL = re.compile(r"(?P<name>[a-zA-Z_:][\w:]*)?\{(?P<body>[^}]*)\}|(?P<bare>[a-zA-Z_:][\w:]*)")
@@ -145,6 +146,35 @@ class FakeFaultSSH:
                     "params": " ".join(words[2:]), "started_ts": ts, "until_ts": ts + 300}
         self.active.pop(host, None)
         return {"ok": True, "action": "stop", "host": host, "ts": ts, "active": False}
+
+
+class FakeAlertmanager(SimulatedAlertmanager):
+    """Silence trong bộ nhớ; `alerts` là fingerprint các cảnh báo Alertmanager còn giữ; `fail` giả lập mất kết nối."""
+
+    def __init__(self, clock) -> None:
+        self.alerts: set[str] = set()
+        self.fail = False
+        super().__init__(clock.now, lambda: set(self.alerts))
+
+    def _check(self) -> None:
+        if self.fail:
+            raise AlertmanagerError("không kết nối được (giả lập)")
+
+    def create_silence(self, *a, **kw):
+        self._check()
+        return super().create_silence(*a, **kw)
+
+    def expire_silence(self, silence_id):
+        self._check()
+        super().expire_silence(silence_id)
+
+    def silence_states(self):
+        self._check()
+        return super().silence_states()
+
+    def active_fingerprints(self, matchers):
+        self._check()
+        return super().active_fingerprints(matchers)
 
 
 class FakeLabChecks:

@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, Gauge, RefreshCw, Search, Server } from "lucid
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import * as ep from "../../api/endpoints";
-import { StatusBadge, StatusDot } from "../../components/Badges";
+import { MaintenanceBadge, StatusBadge, StatusDot } from "../../components/Badges";
 import { Card, Empty, ErrorBox } from "../../components/Card";
 import { KpiTile } from "../../components/KpiTile";
 import { SkeletonText } from "../../components/Skeleton";
@@ -158,7 +158,7 @@ function HostCard({ h, uptimeMap }: { h: OverviewHost; uptimeMap: Map<number, nu
     <section className="card host-card" aria-label={`Máy ${h.name}`}>
       <div className="incident-head">
         <h2 style={{ margin: 0 }}><Link to={`/may-dich-vu/${h.id}`}>{h.name}</Link></h2>
-        <StatusBadge up={h.up} />
+        <StatusBadge up={h.up} /> <MaintenanceBadge on={h.in_maintenance} />
         {h.open_incidents > 0 && <span className="badge-sm st-open">{h.open_incidents} sự cố</span>}
       </div>
       <div className="host-bars">

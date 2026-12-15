@@ -40,6 +40,7 @@ Xem dạng giao diện: extension *OpenAPI (Swagger) Editor* của VS Code, ho�
 | 422 | `export_too_large` | Xuất CSV quá 10 000 dòng; thu hẹp bộ lọc |
 | 409 | `maintenance_host_busy` | Tạo lịch bảo trì trên máy đang chạy kịch bản lỗi (BR-15, BR-06) |
 | 409 | `maintenance_not_active` | Hủy lịch đã hết hạn hoặc đã hủy |
+| 409 | `maintenance_exists` | Xóa máy / dịch vụ đang có lịch bảo trì chưa kết thúc (lịch cũ xóa theo) |
 | 503 | `alertmanager_unavailable` | Alertmanager không trả lời (timeout 5 s) khi tạo/hủy lịch bảo trì; không lưu gì |
 | 409 | `fault_host_busy` | VM đang có lần chạy khác (BR-06) |
 | 409 | `fault_vm_refused` | VM từ chối lệnh (vd. dịch vụ đang không chạy nên không dừng được) |

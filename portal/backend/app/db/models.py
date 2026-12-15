@@ -10,6 +10,7 @@ Các quy tắc nghiệp vụ quan trọng có ràng buộc CSDL làm lớp chặ
   BR-09  sự cố thử nghiệm = incidents.fault_run_id khác rỗng (gắn khi cảnh báo khớp một lần chạy kịch bản lỗi)
   BR-11  đã xác nhận / đang xử lý thì có mốc xác nhận; đang xử lý thì có mốc bắt đầu -> ck_incidents_ack_at, _progress_at
   BR-12  chính sách SLA theo mức độ                              -> sla_policies, ck_sla_policies_limits
+  BR-15  lịch bảo trì = silence của Alertmanager                 -> maintenance_windows
 """
 
 from __future__ import annotations
@@ -234,6 +235,30 @@ class Runbook(Base):
     source_path: Mapped[str] = mapped_column(String(256))
     source_sha256: Mapped[str] = mapped_column(String(64))
     loaded_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class MaintenanceWindow(Base):
+    """Lịch bảo trì = một silence trong Alertmanager (BR-15). Trạng thái tính theo giờ hiện tại, không lưu."""
+    __tablename__ = "maintenance_windows"
+    __table_args__ = (CheckConstraint("ends_at > starts_at", name="span"),
+                      Index("ix_maintenance_windows_host_ends", "host_id", "ends_at"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id"))
+    service_id: Mapped[int | None] = mapped_column(ForeignKey("services.id"))  # rỗng = cả máy
+    matchers: Mapped[list[dict[str, str]]] = mapped_column(JSON)
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    ends_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    reason: Mapped[str] = mapped_column(Text)
+    silence_id: Mapped[str] = mapped_column(String(64), unique=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    cancelled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    reconciled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # đã đối soát sau khi kết thúc
+
+    host: Mapped[Host] = relationship()
+    service: Mapped[Service | None] = relationship()
 
 
 class FaultRun(Base):

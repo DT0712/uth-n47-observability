@@ -400,11 +400,14 @@ sequenceDiagram
 
   Note over API,AM: Đối soát khi lịch hủy, hoặc lần đọc đầu tiên sau ends_at (reconciled_at rỗng)
   API->>AM: GET /api/v2/alerts?filter=host="web"
-  API->>DB: Đợt firing trong phạm vi mà Alertmanager không còn fingerprint đó
+  API->>API: Đọc ALERTS{alertstate="firing"} từ Prometheus
+  API->>DB: Đợt firing trong phạm vi mà cả Alertmanager lẫn Prometheus đều không còn báo
   API->>DB: Đánh dấu resolved (ends_at = lúc đối soát), cập nhật incidents.firing, events {reconciled: true}, reconciled_at
   API-->>FE: 200 Maintenance (state=cancelled / expired)
 ```
 
+- Đối soát cần cả hai nguồn: Alertmanager vừa khởi động lại có danh sách cảnh báo trống trong khoảng một phút, chỉ tin nó
+  thì sẽ đánh dấu hết nhầm. Một nguồn không trả lời thì để `reconciled_at` rỗng và thử lại sau 60 s.
 - Silence lưu trong volume `alertmanager-data`, nên khởi động lại Alertmanager không mất lịch. Ai đó xóa silence trên giao
   diện Alertmanager thì danh sách hiện `silence_state = missing` để admin biết.
 - Preflight kịch bản lỗi (luồng 5) thêm một điều kiện: máy đang có lịch bảo trì hiệu lực → `clean = false` với lý do

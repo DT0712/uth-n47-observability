@@ -2,7 +2,7 @@
 import { api, download, qs } from "./client";
 import type {
   AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
-  RunbookSummary, BulkResult, IncidentMetrics, SlaPolicy, TokenResponse, User, UserRef,
+  RunbookSummary, BulkResult, IncidentMetrics, Maintenance, SlaPolicy, TokenResponse, User, UserRef,
 } from "../types";
 
 export const login = (username: string, password: string) =>
@@ -114,6 +114,15 @@ export const deleteHost = (id: number) => api<void>(`/api/hosts/${id}`, { method
 export const createService = (b: ServiceInput) => api<ServiceDetail>("/api/services", json("POST", b));
 export const updateService = (id: number, b: Partial<ServiceInput>) => api<ServiceDetail>(`/api/services/${id}`, json("PATCH", b));
 export const deleteService = (id: number) => api<void>(`/api/services/${id}`, { method: "DELETE" });
+
+// Lịch bảo trì (BR-15, chỉ admin)
+export interface MaintenanceCreate {
+  host_id: number; service_id: number | null; starts_at: string | null; reason: string; ends_at?: string; duration_minutes?: number;
+}
+export const listMaintenance = (q: { state?: string; page?: number; page_size?: number }) =>
+  api<Page<Maintenance>>(`/api/maintenance${qs(q)}`);
+export const createMaintenance = (b: MaintenanceCreate) => api<Maintenance>("/api/maintenance", json("POST", b));
+export const cancelMaintenance = (id: number) => api<Maintenance>(`/api/maintenance/${id}`, { method: "DELETE" });
 
 export const listUsers = (page = 1) => api<Page<User>>(`/api/users${qs({ page, page_size: 100 })}`);
 export const createUser = (b: { username: string; password: string; role: string }) => api<User>("/api/users", json("POST", b));

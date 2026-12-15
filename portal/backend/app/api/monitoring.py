@@ -25,6 +25,7 @@ def _prom(request: Request):
 def overview(request: Request, host: str | None = None, service: str | None = None,
              user: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> dict:
     """Trang tổng quan (FR-P03). Prometheus lỗi vẫn trả 200 với metrics_available=false."""
+    request.app.state.maintenance.reconcile_due(db)  # BR-15
     return mon.overview(db, _prom(request), request.app.state.clock.now(),
                         request.app.state.settings.grafana_public_url, host, service, viewer_id=user.id)
 

@@ -8,7 +8,7 @@ import { Activity, AlarmClockOff, AlertTriangle, BellRing, Cpu, Database, FlaskC
 import { useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
-import { IncidentStatusBadge, SeverityBadge, StatusBadge, StatusDot, TestBadge } from "../components/Badges";
+import { MaintenanceBadge, IncidentStatusBadge, SeverityBadge, StatusBadge, StatusDot, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { DonutCard, GaugeCard, LineChartCard } from "../components/charts";
 import { token } from "../components/EChart";
@@ -237,7 +237,7 @@ function ServerTable({ o }: { o: Overview | null }) {
             {o.hosts.map((h) => (
               <tr key={h.id}>
                 <td>{h.name}</td>
-                <td><StatusBadge up={h.up} /></td>
+                <td><StatusBadge up={h.up} /> <MaintenanceBadge on={h.in_maintenance} /></td>
                 <td className="num">{pct(h.cpu_percent)}</td>
                 <td className="num">{pct(h.memory_percent)}</td>
                 <td className="num">{pct(h.disk_percent)}</td>

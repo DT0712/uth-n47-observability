@@ -146,3 +146,11 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18); font-size: var(--fs-small); }
 .bulk-failures { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
 .bulk-failures ul { margin: 0; padding-left: 18px; }
+
+/* Lịch bảo trì (BR-15) */
+.badge-sm.st-off { background: var(--chip-off-bg); color: var(--chip-off-fg); }
+.maintenance-badge svg { vertical-align: -1px; margin-right: 4px; }
+.silence-warn { display: flex; gap: 4px; align-items: center; margin-top: 4px; color: var(--st-ack-fg); max-width: 240px; white-space: normal; }
+.silence-warn svg { flex: none; }
+.field .field-label { font-size: var(--fs-small); font-weight: 500; }
+.field .chips { margin-bottom: 0; }
