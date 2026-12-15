@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, Query, Request
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from pydantic import ValidationError
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
@@ -19,6 +19,8 @@ from app.schemas.common import Page, PageParams
 from app.schemas.incidents import (
     AlertEpisode,
     AssignIn,
+    BulkIn,
+    BulkResult,
     CloseIn,
     FalsePositiveIn,
     FalsePositiveReport,
@@ -32,7 +34,7 @@ from app.schemas.incidents import (
     SlaPolicyOut,
     WebhookResult,
 )
-from app.services import alert_ingest, audit, incident_context, sla
+from app.services import alert_ingest, audit, incident_context, incident_export, sla
 from app.services import incidents as svc
 from app.services.inventory import grafana_url
 
@@ -209,6 +211,26 @@ def list_incidents(request: Request, f: IncidentFilter = Depends(incident_filter
     now = request.app.state.clock.now()
     rows, total = p.apply(db, f.statement(db, user, now))
     return {"items": svc.summaries(db, rows, now), "total": total, "page": p.page, "page_size": p.page_size}
+
+
+# /export và /bulk khai báo trước /{incident_id} để không bị hiểu là id
+@incidents.get("/export", response_class=Response)
+def export_incidents(request: Request, f: IncidentFilter = Depends(incident_filter),
+                     user: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> Response:
+    """CSV theo bộ lọc của danh sách (UC24, FR-P26)."""
+    now = request.app.state.clock.now()
+    body = incident_export.to_csv(db, f.statement(db, user, now), now)
+    return Response(body.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="su-co-{now:%Y%m%dT%H%M%SZ}.csv"'})
+
+
+@incidents.post("/bulk", response_model=BulkResult)
+def bulk(body: BulkIn, request: Request, user: m.User = Depends(require_operator),
+         db: Session = Depends(get_db)) -> BulkResult:
+    """Xác nhận / đóng nhiều sự cố (UC23, BR-14). Luôn 200 kèm kết quả từng sự cố."""
+    results = svc.bulk(db, request, user, body.action, body.ids, body.conclusion)
+    n = {o: sum(1 for r in results if r.outcome == o) for o in ("ok", "skipped", "failed")}
+    return BulkResult(action=body.action, succeeded=n["ok"], skipped=n["skipped"], failed=n["failed"], results=results)
 
 
 @incidents.get("/{incident_id}", response_model=IncidentDetail)

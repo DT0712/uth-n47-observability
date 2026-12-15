@@ -217,3 +217,59 @@ describe("chi tiết sự cố: chỉ số quanh sự cố và sự cố liên q
     expect(screen.queryByText("Sự cố liên quan")).toBeNull();
   });
 });
+
+describe("thao tác hàng loạt và xuất CSV", () => {
+  const rows = [{ ...base, id: 11 }, { ...base, id: 12, alertname: "HostHighCpu" }, { ...base, id: 13, alertname: "PostgresDown", status: "closed" }];
+  const list = { items: rows, total: 3, page: 1, page_size: 25 };
+
+  it("chọn tất cả (trừ sự cố đã đóng), xác nhận; phần lỗi được liệt kê và vẫn giữ chọn", async () => {
+    const calls = mockFetch({ ...common(), "/api/incidents": list,
+      "POST /api/incidents/bulk": { action: "acknowledge", succeeded: 1, skipped: 0, failed: 1,
+        results: [{ id: 11, outcome: "ok", code: null, message: null },
+                  { id: 12, outcome: "failed", code: "incident_closed", message: "Sự cố đã đóng, không thể thao tác thêm" }] } });
+    openAt("/su-co?status=all");
+    expect(await screen.findByLabelText("Chọn sự cố #13")).toBeDisabled();
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
+    await userEvent.click(screen.getByLabelText("Chọn sự cố #11"));
+    expect(window.location.pathname).toBe("/su-co");  // bấm ô chọn không mở chi tiết
+    await userEvent.click(screen.getByLabelText("Chọn tất cả trang này"));
+    const bar = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    expect(within(bar).getByText("Đã chọn 2")).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole("button", { name: "Xác nhận" }));
+    expect(await screen.findByText("Đã xác nhận 1 sự cố, 1 không thực hiện được")).toBeInTheDocument();
+    const post = calls.find((c) => c.url.pathname === "/api/incidents/bulk")!;
+    expect(JSON.parse(String(post.init.body))).toEqual({ action: "acknowledge", ids: [11, 12] });
+    expect(screen.getByText(/Sự cố đã đóng, không thể thao tác thêm/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Chọn sự cố #12")).toBeChecked();
+    expect(screen.getByLabelText("Chọn sự cố #11")).not.toBeChecked();
+  });
+
+  it("đóng hàng loạt bắt buộc kết luận; đổi bộ lọc thì bỏ chọn", async () => {
+    const calls = mockFetch({ ...common(), "/api/incidents": list,
+      "POST /api/incidents/bulk": { action: "close", succeeded: 1, skipped: 0, failed: 0, results: [{ id: 11, outcome: "ok", code: null, message: null }] } });
+    openAt("/su-co?status=all");
+    await userEvent.click(await screen.findByLabelText("Chọn sự cố #11"));
+    await userEvent.click(screen.getByRole("button", { name: "Đóng…" }));
+    const dialog = screen.getByRole("dialog", { name: "Đóng 1 sự cố" });
+    const submit = within(dialog).getByRole("button", { name: "Đóng sự cố" });
+    expect(submit).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText("Kết luận chung"), "Bảo trì định kỳ");
+    await userEvent.click(submit);
+    expect(await screen.findByText("Đã đóng 1 sự cố")).toBeInTheDocument();
+    expect(JSON.parse(String(calls.find((c) => c.url.pathname === "/api/incidents/bulk")!.init.body)))
+      .toEqual({ action: "close", ids: [11], conclusion: "Bảo trì định kỳ" });
+    await userEvent.click(screen.getByLabelText("Chọn sự cố #12"));
+    await userEvent.click(screen.getByRole("tab", { name: /Sự cố của tôi/ }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull());
+  });
+
+  it("xuất CSV gửi đúng bộ lọc, không gửi phân trang; lỗi thì báo", async () => {
+    const calls = mockFetch({ ...common(), "/api/incidents": list,
+      "/api/incidents/export": () => ({ status: 422, body: { error: { code: "export_too_large", message: "Hãy thu hẹp bộ lọc." } } }) });
+    openAt("/su-co?host=web&assignee=me&sort=due");
+    await userEvent.click(await screen.findByRole("button", { name: "Xuất CSV" }));
+    expect(await screen.findByText("Không xuất được CSV: Hãy thu hẹp bộ lọc.")).toBeInTheDocument();
+    const q = Object.fromEntries(calls.find((c) => c.url.pathname === "/api/incidents/export")!.url.searchParams);
+    expect(q).toEqual({ status: "open,acknowledged,in_progress", host: "web", assignee: "me", sort: "due" });
+  });
+});

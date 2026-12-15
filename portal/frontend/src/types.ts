@@ -151,6 +151,12 @@ export interface IncidentMetrics extends MetricSeriesSet {
   markers: { kind: "opened" | "resolved" | "acknowledged" | "closed" | "episode_firing"; at: string; label: string }[];
 }
 
+/** Kết quả thao tác hàng loạt (BR-14): skipped = đã ở trạng thái đích. */
+export interface BulkResult {
+  action: string; succeeded: number; skipped: number; failed: number;
+  results: { id: number; outcome: "ok" | "skipped" | "failed"; code: string | null; message: string | null }[];
+}
+
 export interface SlaPolicy {
   severity: Severity;
   ack_minutes: number;

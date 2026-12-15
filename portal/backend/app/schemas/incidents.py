@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Severity = Literal["critical", "warning", "info"]
 IncidentStatus = Literal["open", "acknowledged", "in_progress", "closed"]
@@ -172,6 +172,36 @@ class FalsePositiveIn(BaseModel):
 
 class CloseIn(BaseModel):
     conclusion: str = Field(min_length=5, max_length=5000)
+
+
+class BulkIn(BaseModel):
+    """Thao tác hàng loạt (BR-14)."""
+    action: Literal["acknowledge", "close"]
+    ids: list[int] = Field(min_length=1, max_length=100)
+    conclusion: str | None = Field(None, min_length=5, max_length=5000)
+
+    @model_validator(mode="after")
+    def _check(self) -> BulkIn:
+        if len(set(self.ids)) != len(self.ids):
+            raise ValueError("ids không được trùng")
+        if self.action == "close" and not (self.conclusion and len(self.conclusion.strip()) >= 5):
+            raise ValueError("Đóng sự cố cần kết luận (ít nhất 5 ký tự)")
+        return self
+
+
+class BulkItem(BaseModel):
+    id: int
+    outcome: Literal["ok", "skipped", "failed"]
+    code: str | None = None
+    message: str | None = None
+
+
+class BulkResult(BaseModel):
+    action: str
+    succeeded: int
+    skipped: int
+    failed: int
+    results: list[BulkItem]
 
 
 class AssignIn(BaseModel):

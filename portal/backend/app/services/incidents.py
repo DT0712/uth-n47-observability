@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, not_found
 from app.db import models as m
-from app.schemas.incidents import FalsePositiveGroup, FalsePositiveReport, IncidentSummary, SlaPair, UserRef
+from app.schemas.incidents import BulkItem, FalsePositiveGroup, FalsePositiveReport, IncidentSummary, SlaPair, UserRef
 from app.services import audit, sla
 
 
@@ -67,8 +67,8 @@ def _set_assignee(db: Session, request: Request, inc: m.Incident, actor: m.User,
          {"from_user": previous.username if previous else None, "to_user": target.username if target else None})
 
 
-def acknowledge(db: Session, request: Request, incident_id: int, user: m.User, *, bulk: bool = False,
-                commit: bool = True) -> m.Incident:
+def acknowledge(db: Session, request: Request, incident_id: int, user: m.User, *,
+                bulk: bool = False) -> m.Incident:
     inc = lock(db, incident_id)
     if inc.status != "open":
         _not_closed(inc)
@@ -76,8 +76,7 @@ def acknowledge(db: Session, request: Request, incident_id: int, user: m.User, *
     _ack(db, request, inc, user, {"bulk": True} if bulk else None)
     if inc.assignee_id is None:  # BR-10: người xác nhận nhận luôn
         _set_assignee(db, request, inc, user, user)
-    if commit:
-        db.commit()
+    db.commit()
     return inc
 
 
@@ -132,8 +131,8 @@ def mark_false_positive(db: Session, request: Request, incident_id: int, user: m
     return inc
 
 
-def close(db: Session, request: Request, incident_id: int, user: m.User, conclusion: str, *, bulk: bool = False,
-          commit: bool = True) -> m.Incident:
+def close(db: Session, request: Request, incident_id: int, user: m.User, conclusion: str, *,
+          bulk: bool = False) -> m.Incident:
     inc = lock(db, incident_id)
     _not_closed(inc)
     if not can_close(inc):
@@ -141,9 +140,30 @@ def close(db: Session, request: Request, incident_id: int, user: m.User, conclus
                        "Không thể đóng sự cố khi còn cảnh báo firing (BR-01). Chờ resolved hoặc đánh dấu báo giả.")
     inc.status, inc.closed_at, inc.closed_by, inc.conclusion = "closed", request.app.state.clock.now(), user.id, conclusion
     _log(db, request, inc, user, "closed", conclusion, {"bulk": True} if bulk else None)
-    if commit:
-        db.commit()
+    db.commit()
     return inc
+
+
+# Mã lỗi nghĩa là "đã ở trạng thái đích": bỏ qua chứ không tính là thất bại (BR-14)
+BULK_SKIP = {"acknowledge": {"incident_not_open"}, "close": {"incident_closed"}}
+
+
+def bulk(db: Session, request: Request, user: m.User, action: str, ids: list[int],
+         conclusion: str | None) -> list[BulkItem]:
+    """BR-14: mỗi sự cố một transaction, đúng như thao tác đơn; một sự cố lỗi không ảnh hưởng sự cố khác."""
+    out = []
+    for incident_id in ids:
+        try:
+            if action == "acknowledge":
+                acknowledge(db, request, incident_id, user, bulk=True)
+            else:
+                close(db, request, incident_id, user, conclusion or "", bulk=True)
+            out.append(BulkItem(id=incident_id, outcome="ok"))
+        except ApiError as e:
+            db.rollback()  # nhả khóa dòng trước khi sang sự cố sau
+            out.append(BulkItem(id=incident_id, outcome="skipped" if e.code in BULK_SKIP[action] else "failed",
+                                code=e.code, message=e.message))
+    return out
 
 
 def false_positive_report(db: Session, start: datetime | None, end: datetime | None) -> FalsePositiveReport:

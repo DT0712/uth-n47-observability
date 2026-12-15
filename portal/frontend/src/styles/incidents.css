@@ -136,3 +136,13 @@
 .related-list li:last-child { border-bottom: 0; }
 .related-list .offset { min-width: 64px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .related-list .spacer { flex: 1; }
+
+/* ---------------------------------------------------------- thao tác hàng loạt (BR-14) */
+.table th.pick, .table td.pick { width: 34px; text-align: center; cursor: default; }
+.table .pick input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--btn-primary-bg); }
+.table .pick input:disabled { cursor: not-allowed; opacity: 0.4; }
+.bulk-bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 10px; width: fit-content;
+  margin: 12px auto 0; padding: 10px 16px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18); font-size: var(--fs-small); }
+.bulk-failures { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+.bulk-failures ul { margin: 0; padding-left: 18px; }

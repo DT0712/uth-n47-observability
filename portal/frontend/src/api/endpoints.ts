@@ -2,7 +2,7 @@
 import { api, download, qs } from "./client";
 import type {
   AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
-  RunbookSummary, IncidentMetrics, SlaPolicy, TokenResponse, User, UserRef,
+  RunbookSummary, BulkResult, IncidentMetrics, SlaPolicy, TokenResponse, User, UserRef,
 } from "../types";
 
 export const login = (username: string, password: string) =>
@@ -40,6 +40,10 @@ export interface IncidentQuery {
 }
 
 export const listIncidents = (q: IncidentQuery) => api<Page<IncidentSummary>>(`/api/incidents${qs({ ...q })}`);
+export const bulkIncidents = (action: "acknowledge" | "close", ids: number[], conclusion?: string) =>
+  api<BulkResult>("/api/incidents/bulk", { method: "POST", body: JSON.stringify({ action, ids, conclusion }) });
+/** Tải CSV theo đúng bộ lọc đang chọn (không phân trang). */
+export const exportIncidents = ({ page: _p, page_size: _s, ...q }: IncidentQuery) => download(`/api/incidents/export${qs(q)}`);
 export const getIncident = (id: number) => api<IncidentDetail>(`/api/incidents/${id}`);
 export const acknowledge = (id: number) => api<IncidentDetail>(`/api/incidents/${id}/acknowledge`, { method: "POST" });
 export const assignIncident = (id: number, user_id: number | null, note?: string) =>

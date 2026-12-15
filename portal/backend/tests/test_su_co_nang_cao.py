@@ -1,7 +1,11 @@
-"""Nâng cấp xử lý sự cố, phần 1: người phụ trách (BR-10), đang xử lý (BR-11), SLA và TTA/TTR (BR-12)."""
+"""Nâng cấp xử lý sự cố: người phụ trách, đang xử lý, SLA (BR-10–12), liên quan, chỉ số (BR-13), hàng loạt, CSV (BR-14)."""
 
 from __future__ import annotations
 
+import csv
+import io
+
+from app.services.incident_export import COLUMNS
 from tests.conftest import login
 from tests.test_incidents import _err, alert, payload, send
 
@@ -303,3 +307,81 @@ def test_chi_so_khi_prometheus_loi_va_su_co_dai(client, clock, operator_h, prom)
     body = client.get(f"/api/incidents/{inc}/metrics", headers=h).json()
     assert body["truncated"] is True and body["markers"] == []  # lúc mở nằm ngoài 24 giờ cuối
     assert client.get("/api/incidents/9999/metrics", headers=h).status_code == 404
+
+
+# ------------------------------------------------------------------ phần 3: thao tác hàng loạt (BR-14)
+def test_xac_nhan_hang_loat_moi_su_co_mot_ket_qua(client, operator_h, admin_h):
+    a = _new(client, operator_h, fp="a")
+    b = _new(client, operator_h, fp="b", name="HostHighCpu", severity="warning")
+    client.post(f"/api/incidents/{b}/start", headers=operator_h)
+    r = client.post("/api/incidents/bulk", headers=operator_h, json={"action": "acknowledge", "ids": [b, 9999, a]})
+    body = r.json()
+    assert r.status_code == 200 and (body["succeeded"], body["skipped"], body["failed"]) == (1, 1, 1)
+    assert [(x["id"], x["outcome"], x["code"]) for x in body["results"]] == \
+        [(b, "skipped", "incident_not_open"), (9999, "failed", "not_found"), (a, "ok", None)]  # đúng thứ tự ids
+    d = client.get(f"/api/incidents/{a}", headers=operator_h).json()
+    assert d["status"] == "acknowledged" and d["assignee"]["username"] == "op1"  # như thao tác đơn (BR-10)
+    assert next(e for e in d["events"] if e["type"] == "acknowledged")["data"] == {"bulk": True}
+    assert client.get(f"/api/incidents/{b}", headers=operator_h).json()["status"] == "in_progress"  # không lùi
+    logs = client.get("/api/audit?action=acknowledged", headers=admin_h).json()["items"]
+    assert [x["object_id"] for x in logs if (x["detail"] or {}).get("bulk")] == [str(a)]
+
+
+def test_dong_hang_loat_van_kiem_br01(client, operator_h):
+    firing = _new(client, operator_h, fp="a")
+    done = _new(client, operator_h, fp="b", name="HostHighCpu", severity="warning")
+    fake = _new(client, operator_h, fp="c", name="EndpointSlow", severity="warning")
+    send(client, payload(alert(status="resolved", fp="b", name="HostHighCpu", severity="warning")))
+    client.post(f"/api/incidents/{fake}/false-positive", headers=operator_h, json={"reason": "Tải hợp lệ"})
+    req = {"action": "close", "ids": [firing, done, fake], "conclusion": "Đã kiểm, ổn định"}
+    body = client.post("/api/incidents/bulk", headers=operator_h, json=req).json()
+    assert [(x["outcome"], x["code"]) for x in body["results"]] == \
+        [("failed", "incident_still_firing"), ("ok", None), ("ok", None)]  # sự cố firing lỗi không chặn hai sự cố sau
+    assert client.get(f"/api/incidents/{firing}", headers=operator_h).json()["status"] == "open"
+    d = client.get(f"/api/incidents/{done}", headers=operator_h).json()
+    assert d["status"] == "closed" and d["conclusion"] == "Đã kiểm, ổn định" and d["closed_by"] == "op1"
+    again = client.post("/api/incidents/bulk", headers=operator_h, json=req).json()
+    assert [x["outcome"] for x in again["results"]] == ["failed", "skipped", "skipped"]
+    # xác nhận sự cố đã đóng là lỗi, không phải "đã ở trạng thái đích"
+    r = client.post("/api/incidents/bulk", headers=operator_h, json={"action": "acknowledge", "ids": [done]}).json()
+    assert (r["results"][0]["outcome"], r["results"][0]["code"]) == ("failed", "incident_closed")
+
+
+def test_hang_loat_kiem_dau_vao(client, operator_h):
+    for body in ({"action": "close", "ids": [1]}, {"action": "close", "ids": [1], "conclusion": "       "},
+                 {"action": "acknowledge", "ids": []}, {"action": "acknowledge", "ids": [1, 1]},
+                 {"action": "acknowledge", "ids": list(range(1, 102))}, {"action": "start", "ids": [1]}):
+        r = client.post("/api/incidents/bulk", headers=operator_h, json=body)
+        assert r.status_code == 422 and _err(r) == "validation_error", body
+    assert client.post("/api/incidents/bulk", json={"action": "acknowledge", "ids": [1]}).status_code == 401
+
+
+# ------------------------------------------------------------------ phần 3: xuất CSV
+def test_xuat_csv_theo_bo_loc(client, clock, operator_h):
+    a = _new(client, operator_h, fp="a", summary='=HYPERLINK("http://x"), dòng "lạ"')
+    _new(client, operator_h, fp="b", name="PostgresDown", instance="db", host="db", service="postgresql")
+    clock.advance(60)
+    client.post(f"/api/incidents/{a}/acknowledge", headers=operator_h)
+    r = client.get("/api/incidents/export?host=web", headers=operator_h)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert r.headers["content-disposition"] == 'attachment; filename="su-co-20261126T070100Z.csv"'
+    assert r.content.startswith(b"\xef\xbb\xbf")
+    rows = list(csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))))
+    assert list(rows[0]) == COLUMNS and [x["id"] for x in rows] == [str(a)]  # đúng bộ lọc
+    row = rows[0]
+    assert (row["status"], row["assignee"], row["firing"], row["test"]) == ("acknowledged", "op1", "true", "false")
+    assert (row["opened_at"], row["tta_s"], row["ttr_s"], row["sla_ack"], row["sla_resolve"]) == \
+        ("2026-11-26T07:00:00Z", "60.0", "", "met", "ok")
+    assert row["summary"] == '\'=HYPERLINK("http://x"), dòng "lạ"'  # không để Excel chạy thành công thức
+    n = len(list(csv.reader(io.StringIO(client.get("/api/incidents/export", headers=operator_h).text))))
+    assert n == 3  # tiêu đề + 2 sự cố, không phân trang
+
+
+def test_xuat_csv_qua_lon_va_rong(client, operator_h, monkeypatch):
+    r = client.get("/api/incidents/export", headers=operator_h)
+    assert r.status_code == 200 and len(r.text.strip().splitlines()) == 1
+    _new(client, operator_h)
+    monkeypatch.setattr("app.services.incident_export.MAX_ROWS", 0)
+    r = client.get("/api/incidents/export", headers=operator_h)
+    assert r.status_code == 422 and _err(r) == "export_too_large"
+    assert client.get("/api/incidents/export").status_code == 401

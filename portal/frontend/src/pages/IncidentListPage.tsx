@@ -1,6 +1,8 @@
 // Danh sách sự cố (UC05, FR-P09, FR-P19–P21): bộ lọc trên URL, tab nhanh (của tôi, chưa có người, cần chú ý SLA),
-// một thẻ bảng rộng có cột người phụ trách và hạn SLA, phân trang (giao-dien.md mục 5, 5b).
-import { useMemo } from "react";
+// một thẻ bảng rộng có cột người phụ trách và hạn SLA, phân trang; chọn nhiều để xác nhận / đóng hàng loạt (BR-14),
+// xuất CSV theo bộ lọc (giao-dien.md mục 5, 5b).
+import { Check, CircleCheckBig, Download, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
@@ -9,11 +11,14 @@ import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Bad
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { CustomSelect } from "../components/CustomSelect";
 import { Assignee, DueCell, useNow } from "../components/Sla";
+import { TextDialog } from "../components/Dialog";
 import { SkeletonTable } from "../components/Skeleton";
+import { useToast } from "../components/Toast";
 import { Pagination } from "../components/Pagination";
 import { ago, NOT_CLOSED, time } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
+import type { BulkResult } from "../types";
 
 const PAGE_SIZE = 25;
 const STATUS_OPTIONS = [
@@ -58,12 +63,55 @@ export function IncidentListPage() {
   };
   const open = (id: number) => navigate(`/su-co/${id}`);
   const flash = useFlashClass();
+  const toast = useToast();
+
+  // Chọn nhiều: chỉ trong trang đang xem; đổi bộ lọc hoặc sang trang khác thì bỏ chọn
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [closing, setClosing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<BulkResult | null>(null);
+  useEffect(() => { setPicked(new Set()); setResult(null); }, [query]);
+  const items = list.data?.items ?? [];
+  const selectable = items.filter((i) => i.status !== "closed");
+  const ids = selectable.filter((i) => picked.has(i.id)).map((i) => i.id);
+  const all = selectable.length > 0 && ids.length === selectable.length;
+  const toggle = (id: number) => setPicked((old) => {
+    const next = new Set(old);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
+
+  async function bulk(action: "acknowledge" | "close", conclusion?: string) {
+    setBusy(true);
+    try {
+      const r = await ep.bulkIncidents(action, ids, conclusion);
+      const verb = action === "close" ? "đóng" : "xác nhận";
+      const text = `Đã ${verb} ${r.succeeded} sự cố${r.skipped ? `, bỏ qua ${r.skipped}` : ""}${r.failed ? `, ${r.failed} không thực hiện được` : ""}`;
+      (r.failed ? toast.error : toast.success)(text);
+      setResult(r.failed ? r : null);
+      setPicked(new Set(r.results.filter((x) => x.outcome === "failed").map((x) => x.id)));  // giữ chọn phần lỗi để xử lý tiếp
+      list.refresh();
+      counts.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function exportCsv() {
+    try {
+      await ep.exportIncidents(query);
+      toast.success("Đã xuất danh sách sự cố ra CSV");
+    } catch (e) {
+      toast.error(`Không xuất được CSV: ${e instanceof Error ? e.message : "lỗi không xác định"}`);
+    }
+  }
 
   return (
     <div className="page">
       <div className="toolbar">
         <div className="breadcrumb"><strong>Sự cố</strong></div>
         <div className="spacer" />
+        <button className="btn" onClick={() => void exportCsv()} title="Xuất mọi sự cố khớp bộ lọc đang chọn">
+          <Download size={15} aria-hidden="true" />Xuất CSV</button>
         <CustomSelect
           className="range-select"
           aria-label="Sắp xếp"
@@ -137,17 +185,24 @@ export function IncidentListPage() {
 
       <Card title="Danh sách sự cố" sub={list.data ? `${list.data.total} sự cố` : " "}>
         {list.error && <ErrorBox>Không tải được danh sách: {list.error.message}</ErrorBox>}
-        {!list.data && !list.error && <SkeletonTable rows={6} cols={8} label="Đang tải danh sách sự cố" />}
+        {!list.data && !list.error && <SkeletonTable rows={6} cols={9} label="Đang tải danh sách sự cố" />}
+        {result && <BulkFailures result={result} onClose={() => setResult(null)} />}
         {list.data && list.data.items.length === 0 && <Empty>Không có sự cố nào khớp bộ lọc.</Empty>}
         {list.data && list.data.items.length > 0 && (
           <table className="table">
             <thead>
-              <tr><th>Mức độ</th><th>Cảnh báo</th><th>Máy / instance</th><th>Trạng thái</th><th>Người phụ trách</th>
+              <tr><th className="pick"><input type="checkbox" aria-label="Chọn tất cả trang này" checked={all} disabled={selectable.length === 0}
+                                          ref={(el) => { if (el) el.indeterminate = ids.length > 0 && !all; }}
+                                          onChange={() => setPicked(all ? new Set() : new Set(selectable.map((i) => i.id)))} /></th>
+                  <th>Mức độ</th><th>Cảnh báo</th><th>Máy / instance</th><th>Trạng thái</th><th>Người phụ trách</th>
                   <th>Hạn</th><th className="num">Số đợt</th><th>Tóm tắt</th><th>Mở lúc</th></tr>
             </thead>
             <tbody>
               {list.data.items.map((i) => (
                 <tr key={i.id} className={`link${flash(i.id)}`} tabIndex={0} onClick={() => open(i.id)} onKeyDown={(e) => e.key === "Enter" && open(i.id)}>
+                  <td className="pick" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                    <input type="checkbox" aria-label={`Chọn sự cố #${i.id}`} checked={picked.has(i.id) && i.status !== "closed"}
+                           disabled={i.status === "closed"} onChange={() => toggle(i.id)} /></td>
                   <td><SeverityBadge severity={i.severity} /></td>
                   <td><b>{i.alertname}</b>{i.is_false_positive && <span className="badge-sm st-firing" style={{ marginLeft: 6 }}>báo giả</span>}
                     <TestBadge runId={i.fault_run_id} inline /></td>
@@ -165,6 +220,23 @@ export function IncidentListPage() {
         )}
         {list.data && <Pagination page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={(p) => update({ page: String(p) })} />}
       </Card>
+      {ids.length > 0 && (
+        <div className="bulk-bar" role="region" aria-label="Thao tác hàng loạt">
+          <b>Đã chọn {ids.length}</b>
+          <button className="btn btn-sm btn-primary" disabled={busy}
+                  onClick={() => void bulk("acknowledge").catch((e: Error) => toast.error(e.message))}>
+            <Check size={14} aria-hidden="true" />Xác nhận</button>
+          <button className="btn btn-sm" disabled={busy} onClick={() => setClosing(true)}>
+            <CircleCheckBig size={14} aria-hidden="true" />Đóng…</button>
+          <button className="btn btn-sm" disabled={busy} onClick={() => setPicked(new Set())}>
+            <X size={14} aria-hidden="true" />Bỏ chọn</button>
+        </div>
+      )}
+      {closing && (
+        <TextDialog title={`Đóng ${ids.length} sự cố`} label="Kết luận chung" minLength={5} submitLabel="Đóng sự cố"
+                    hint="Kết luận này ghi vào mọi sự cố đã chọn. Sự cố còn firing sẽ không đóng được (BR-01). Sự cố đã đóng không mở lại được."
+                    onSubmit={(text) => bulk("close", text)} onClose={() => setClosing(false)} />
+      )}
     </div>
   );
 }
@@ -197,6 +269,18 @@ function QuickTabs({ current, counts, onPick }: { current: Quick | null; counts:
           {i > 0 && counts && <span className="count">({counts[i - 1]})</span>}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Sự cố không thực hiện được trong lần thao tác hàng loạt vừa rồi, kèm lý do của backend. */
+function BulkFailures({ result, onClose }: { result: BulkResult; onClose: () => void }) {
+  return (
+    <div className="notice warn bulk-failures" role="alert">
+      <ul>
+        {result.results.filter((r) => r.outcome === "failed").map((r) => <li key={r.id}><b>#{r.id}</b>: {r.message}</li>)}
+      </ul>
+      <button className="btn btn-xs" onClick={onClose}>Ẩn</button>
     </div>
   );
 }
