@@ -243,14 +243,16 @@ def test_dung_promql_an_toan():
 
 
 # ------------------------------------------------------------------ Prometheus giả sinh số (chế độ xem thử)
-def test_prometheus_gia_sinh_so_cho_tong_quan(settings, clock):
+def test_prometheus_gia_sinh_so_cho_tong_quan(settings):
     from fastapi.testclient import TestClient
 
+    from app.core.clock import Clock
     from app.db.migrate import upgrade
     from app.main import create_app
     from tests.conftest import login
     settings.fake_prometheus = True
-    app = create_app(settings, clock)
+    # Đồng hồ thật: bộ sinh số giả chỉ có dữ liệu 16 ngày tính từ giờ thật, đồng hồ giả cố định sẽ rơi ra ngoài
+    app = create_app(settings, Clock())
     upgrade(app.state.db.engine)
     with TestClient(app) as c:
         h = login(c, "admin", "admin-pass-123")
