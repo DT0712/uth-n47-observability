@@ -157,3 +157,23 @@ def test_tu_choi_thoi_gian_khong_mui_gio(db):
     db.add(_incident(opened_at=datetime(2026, 11, 26, 7, 0, 0)))
     with pytest.raises(StatementError):
         db.commit()
+
+
+def test_nang_cap_csdl_sqlite_da_co_su_co(tmp_path):
+    """Migration dựng lại bảng incidents: CSDL cũ có sẵn dữ liệu phải nâng được, không mất dòng con, khóa ngoại vẫn bật."""
+    from sqlalchemy import text
+
+    from app.db.base import make_engine
+    from app.db.migrate import upgrade
+    engine = make_engine(f"sqlite:///{(tmp_path / 'cu.db').as_posix()}")
+    upgrade(engine, "7c1e2a9b4d30")
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO incidents (id, alertname, instance, severity, status, firing, opened_at, is_false_positive) "
+                       "VALUES (1, 'NginxDown', 'web', 'critical', 'open', 1, '2026-12-01 00:00:00', 0)"))
+        c.execute(text("INSERT INTO incident_events (incident_id, at, type) VALUES (1, '2026-12-01 00:00:00', 'opened')"))
+    upgrade(engine)
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM incidents WHERE ack_due_at IS NOT NULL")).scalar() == 1
+        assert c.execute(text("SELECT count(*) FROM incident_events")).scalar() == 1
+        assert c.execute(text("PRAGMA foreign_keys")).scalar() == 1
+    engine.dispose()

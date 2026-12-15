@@ -24,6 +24,9 @@ npm run dev
 start http://localhost:5173
 ```
 
+Cổng 8000 bị chương trình khác dùng (backend báo `WinError 10013` hoặc `10048`): chạy backend với `--port 8001`, và ở cửa sổ 2
+đặt `$env:PORTAL_API_URL = "http://127.0.0.1:8001"` trước `npm run dev`.
+
 Đăng nhập: `admin` / `change-me-lab-only` (mặc định của `.env.example`) hoặc `op1` / `op1-pass-123` (vai trò operator,
 không thấy menu Quản trị). `PORTAL_FAKE_PROMETHEUS=true` cho biểu đồ, chỉ số máy và đồng hồ độ trễ số liệu dao động giống
 lab (`app/services/fake_prometheus.py`); sự cố, cảnh báo và thời gian phát hiện TB lấy từ dữ liệu mẫu của `app.dev_seed`.
