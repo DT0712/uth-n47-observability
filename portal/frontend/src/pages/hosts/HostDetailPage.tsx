@@ -37,7 +37,7 @@ export function HostDetailPage() {
         <div className="breadcrumb"><Link to="/may-dich-vu">Máy & dịch vụ</Link> › <strong>{h?.name ?? "…"}</strong></div>
         <div className="spacer" />
         {h && (
-          <Link className="btn" to={`/su-co?host=${encodeURIComponent(h.name)}`}>
+          <Link className="btn" to={`/su-co?host=${encodeURIComponent(h.name)}&test=all`}>
             <AlertTriangle size={14} strokeWidth={1.65} aria-hidden="true" /> Sự cố máy này
           </Link>
         )}

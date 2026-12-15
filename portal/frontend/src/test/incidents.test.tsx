@@ -83,10 +83,10 @@ describe("danh sách sự cố", () => {
     openAt("/su-co");
     expect(await screen.findByText("1–25 / 60")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Sau ›" }));
-    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/incidents").at(-1)!.url.searchParams.get("page")).toBe("2"));
+    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/incidents" && c.url.searchParams.get("test") === "false").at(-1)!.url.searchParams.get("page")).toBe("2"));
   });
 
-  it("sự cố thử nghiệm có nhãn; ô 'Ẩn sự cố thử nghiệm' gửi test=false", async () => {
+  it("sự cố thử nghiệm có nhãn; mặc định ẩn (test=false), bỏ chọn thì hiện cả hai", async () => {
     const test = { ...base, id: 8, alertname: "HostHighCpu", fault_run_id: 12 };
     const calls = mockFetch({ ...common(), "/api/incidents": { items: [base, test], total: 2, page: 1, page_size: 25 } });
     openAt("/su-co");
@@ -94,10 +94,11 @@ describe("danh sách sự cố", () => {
     expect(within(row).getByText("Thử nghiệm")).toHaveAttribute("title", "Do kịch bản lỗi #12 gây ra");
     const real = screen.getByText("NginxDown", { selector: "td b" }).closest("tr")!;
     expect(within(real).queryByText("Thử nghiệm")).toBeNull();
-    expect(calls.find((c) => c.url.pathname === "/api/incidents")!.url.searchParams.has("test")).toBe(false);
+    expect(calls.find((c) => c.url.pathname === "/api/incidents")!.url.searchParams.get("test")).toBe("false");
+    expect(screen.getByLabelText("Ẩn sự cố thử nghiệm")).toBeChecked();
     await userEvent.click(screen.getByLabelText("Ẩn sự cố thử nghiệm"));
-    await waitFor(() => expect(window.location.search).toContain("test=false"));
-    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/incidents").at(-1)!.url.searchParams.get("test")).toBe("false"));
+    await waitFor(() => expect(window.location.search).toContain("test=all"));
+    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/incidents").at(-1)!.url.searchParams.has("test")).toBe(false));
   });
 
   it("không có sự cố", async () => {

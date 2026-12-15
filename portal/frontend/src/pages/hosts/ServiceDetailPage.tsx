@@ -65,7 +65,7 @@ export function ServiceDetailPage() {
         </div>
         <div className="spacer" />
         {host.data && (
-          <Link className="btn" to={`/su-co?host=${encodeURIComponent(host.data.name)}`}>
+          <Link className="btn" to={`/su-co?host=${encodeURIComponent(host.data.name)}&test=all`}>
             <AlertTriangle size={14} strokeWidth={1.65} aria-hidden="true" /> Sự cố liên quan
           </Link>
         )}

@@ -270,6 +270,6 @@ describe("thao tác hàng loạt và xuất CSV", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Xuất CSV" }));
     expect(await screen.findByText("Không xuất được CSV: Hãy thu hẹp bộ lọc.")).toBeInTheDocument();
     const q = Object.fromEntries(calls.find((c) => c.url.pathname === "/api/incidents/export")!.url.searchParams);
-    expect(q).toEqual({ status: "open,acknowledged,in_progress", host: "web", assignee: "me", sort: "due" });
+    expect(q).toEqual({ status: "open,acknowledged,in_progress", host: "web", assignee: "me", sort: "due", test: "false" });
   });
 });

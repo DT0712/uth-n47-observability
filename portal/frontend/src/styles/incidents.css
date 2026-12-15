@@ -173,3 +173,14 @@
 .table tr.row-urgent > td:first-child, .incident-card.row-urgent { box-shadow: inset 4px 0 0 var(--sev-critical); }
 /* Tóm tắt một dòng, ăn phần chỗ còn lại của bảng; rê chuột xem đủ */
 .table td.summary-cell { max-width: 0; width: 28%; min-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Hàng KPI đầu trang: gọn hơn ô ở Tổng quan (icon nằm cạnh số), vừa 7 ô trên một hàng */
+.incident-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.incident-kpis .kpi { min-height: 0; padding: 10px 12px; }
+.incident-kpis .kpi .label { margin-top: 6px; }
+.incident-kpis .kpi .value { font-size: 1.375rem; }
+.incident-kpis .kpi .value .note { font-size: 0.7188rem; }
+.incident-kpis .kpi .value.text { font-size: 1.125rem; }
+.incident-kpis .kpi-icon { width: 28px; height: 28px; border-radius: 8px; }
+.kpi.active { border-color: var(--brand-600); box-shadow: 0 0 0 1px var(--brand-600); }
+.hidden-note { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-small); color: var(--text-secondary); }

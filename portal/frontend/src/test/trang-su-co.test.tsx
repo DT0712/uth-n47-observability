@@ -109,5 +109,54 @@ describe("bảng sự cố", () => {
   });
 });
 
-// Dùng ở các phần sau
-void userEvent;
+describe("mặc định, sắp xếp, KPI", () => {
+  const real = { total: 9, critical: 3, warning: 5, firing: 4, unassigned: 6, mine: 2, sla_breached: 7, sla_attention: 8 };
+  const test = { total: 2, critical: 1, warning: 1, firing: 2, unassigned: 2, mine: 0, sla_breached: 1, sla_attention: 1 };
+  const routes = { ...common, "/api/incidents/summary": { real, test },
+    "/api/reports/incident-stats": { summary: { mtta_s: 130, mttr_s: 7500 } },
+    "/api/incidents": (url: URL) => ({ body: page([inc()], url.searchParams.get("test") === "true" ? 2 : 1) }) };
+  const lastList = (calls: ReturnType<typeof mockFetch>) =>
+    calls.filter((c) => c.url.pathname === "/api/incidents" && c.url.searchParams.get("page_size") === "25").at(-1)!.url.searchParams;
+
+  it("mặc định ưu tiên xử lý; đổi sắp xếp thì lên URL và được nhớ", async () => {
+    const calls = mockFetch(routes);
+    const { unmount } = openAt("/su-co");
+    await screen.findByText("NginxDown", { selector: "td b" });
+    expect(lastList(calls).get("sort")).toBe("priority");
+    await userEvent.selectOptions(screen.getByLabelText("Sắp xếp"), "-opened_at");
+    await waitFor(() => expect(window.location.search).toContain("sort=-opened_at"));
+    unmount();
+    openAt("/su-co");
+    await screen.findByText("NginxDown", { selector: "td b" });
+    expect(lastList(calls).get("sort")).toBe("-opened_at");
+    expect(screen.getByLabelText("Sắp xếp")).toHaveValue("-opened_at");
+  });
+
+  it("giá trị sắp xếp đã lưu không hợp lệ thì về mặc định", async () => {
+    localStorage.setItem("obslab.incidents.sort", "xau");
+    const calls = mockFetch(routes);
+    openAt("/su-co");
+    await screen.findByText("NginxDown", { selector: "td b" });
+    expect(lastList(calls).get("sort")).toBe("priority");
+  });
+
+  it("KPI không tính thử nghiệm; bấm thì lọc, bấm lại thì bỏ lọc; tab nhanh theo bộ lọc thử nghiệm", async () => {
+    const calls = mockFetch(routes);
+    openAt("/su-co");
+    expect(await screen.findByLabelText("Chưa có người phụ trách: 6")).toBeInTheDocument();
+    expect(await screen.findByLabelText("MTTA: 2 ph (30 ngày gần nhất)")).toBeInTheDocument();
+    expect(screen.getByLabelText("MTTR: 2 g 5 ph (30 ngày gần nhất)")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Chưa có người/ })).toHaveTextContent("(6)");
+    await userEvent.click(screen.getByLabelText("Nghiêm trọng: 3"));
+    await waitFor(() => expect(lastList(calls).get("severity")).toBe("critical"));
+    expect(lastList(calls).get("test")).toBe("false");
+    expect(lastList(calls).get("status")).toBe("open,acknowledged,in_progress");
+    expect(screen.getByLabelText("Nghiêm trọng: 3")).toHaveAttribute("aria-current", "true");
+    await userEvent.click(screen.getByLabelText("Nghiêm trọng: 3"));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    await userEvent.click(await screen.findByRole("button", { name: "Hiện" }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Chưa có người/ })).toHaveTextContent("(8)"));
+    expect(screen.getByLabelText("Chưa có người phụ trách: 6")).toBeInTheDocument();
+    expect(screen.queryByText(/Đang ẩn/)).toBeNull();
+  });
+});

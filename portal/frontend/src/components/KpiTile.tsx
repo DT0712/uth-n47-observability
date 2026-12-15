@@ -7,8 +7,10 @@ import { Skeleton } from "./Skeleton";
 
 export type Tone = "peach" | "lavender" | "pink" | "blue" | "mint";
 
-export function KpiTile({ icon: Icon, label, value, tone, to, note, loading = false }: {
+export function KpiTile({ icon: Icon, label, value, tone, to, note, loading = false, active }: {
   icon: LucideIcon; label: string; value: string | number; tone: Tone; to?: string; note?: string; loading?: boolean;
+  /** Ô dùng làm bộ lọc: đang được áp dụng hay không. */
+  active?: boolean;
 }) {
   const aria = loading ? `${label}: đang tải` : `${label}: ${value}${note ? ` (${note})` : ""}`;
   const isText = typeof value === "string" && !/^[\d,.\s]+(s|%)?$/.test(value);
@@ -27,7 +29,7 @@ export function KpiTile({ icon: Icon, label, value, tone, to, note, loading = fa
     </>
   );
   return to ? (
-    <Link className={`kpi ${tone}`} to={to} aria-label={aria}>
+    <Link className={`kpi ${tone}${active ? " active" : ""}`} to={to} aria-label={aria} aria-current={active ? "true" : undefined}>
       {body}
     </Link>
   ) : (

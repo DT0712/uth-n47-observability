@@ -77,6 +77,13 @@ export interface IncidentSummary {
   sla?: { ack: SlaState | null; resolve: SlaState | null } | null;
 }
 
+/** Số sự cố chưa đóng; test: sự cố thử nghiệm, không cộng vào KPI. */
+export interface IncidentCounts {
+  total: number; critical: number; warning: number; firing: number; unassigned: number; mine: number;
+  sla_breached: number; sla_attention: number;
+}
+export interface IncidentOverview { real: IncidentCounts; test: IncidentCounts }
+
 export interface Overview {
   generated_at: string;
   metrics_available: boolean;

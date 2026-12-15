@@ -1,4 +1,4 @@
-// Danh sách sự cố (UC05, FR-P09, FR-P19–P21): bộ lọc trên URL, tab nhanh (của tôi, chưa có người, cần chú ý SLA),
+// Danh sách sự cố (UC05, FR-P09, FR-P19–P21): hàng KPI, bộ lọc trên URL (mặc định: chưa đóng, ẩn thử nghiệm, ưu tiên xử lý), tab nhanh (của tôi, chưa có người, cần chú ý SLA),
 // một thẻ bảng rộng có cột người phụ trách và hạn SLA, phân trang; chọn nhiều để xác nhận / đóng hàng loạt (BR-14),
 // xuất CSV theo bộ lọc (giao-dien.md mục 5, 5b).
 import { Check, CircleCheckBig, Download, X } from "lucide-react";
@@ -18,9 +18,34 @@ import { Pagination } from "../components/Pagination";
 import { ago, exactTime, FIRING_TEXT, NOT_CLOSED } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
+import { IncidentKpis } from "./incidents/IncidentKpis";
 import type { BulkResult } from "../types";
 
 const PAGE_SIZE = 25;
+const SORTS = [
+  { value: "priority", label: "Ưu tiên xử lý" },
+  { value: "-opened_at", label: "Mới nhất trước" },
+  { value: "opened_at", label: "Cũ nhất trước" },
+  { value: "severity", label: "Mức độ cao trước" },
+  { value: "due", label: "Sắp hết hạn trước" },
+];
+// Sắp xếp nằm trên URL như các bộ lọc; nhớ thêm ở localStorage để mở lại trang từ menu vẫn giữ
+const SORT_KEY = "obslab.incidents.sort";
+function savedSort(): string {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    return SORTS.some((s) => s.value === v) ? v! : "priority";
+  } catch {
+    return "priority";
+  }
+}
+function saveSort(v: string) {
+  try {
+    localStorage.setItem(SORT_KEY, v);
+  } catch {
+    /* trình duyệt chặn lưu trữ: URL vẫn giữ lựa chọn */
+  }
+}
 const STATUS_OPTIONS = [
   { value: NOT_CLOSED, label: "Chưa đóng" },
   { value: "open", label: "Mở" },
@@ -37,21 +62,28 @@ export function IncidentListPage() {
   const get = (k: string) => params.get(k) ?? undefined;
   const status = get("status") ?? NOT_CLOSED;
   const page = Number(get("page") ?? 1);
+  const sort = get("sort") ?? savedSort();
+  // Ẩn sự cố thử nghiệm là mặc định; test=all hiện cả hai, test=true chỉ sự cố thử nghiệm
+  const test = get("test") ?? "false";
   const query = useMemo<ep.IncidentQuery>(() => ({
     status: status === "all" ? undefined : status, severity: get("severity"), host: get("host"), alertname: get("alertname"),
-    firing: get("firing"), false_positive: get("false_positive"), test: get("test"), assignee: get("assignee"), sla: get("sla"),
-    sort: get("sort") ?? "-opened_at", page, page_size: PAGE_SIZE,
+    firing: get("firing"), false_positive: get("false_positive"), test: test === "all" ? undefined : test, assignee: get("assignee"), sla: get("sla"),
+    sort, page, page_size: PAGE_SIZE,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [params.toString()]);
+  }), [params.toString(), sort]);
 
   const list = usePolling(() => ep.listIncidents(query), [JSON.stringify(query)]);
   const hosts = usePolling(() => ep.listHosts(), [], 300000);
   const runbooks = usePolling(() => ep.listRunbooks(), [], 300000);
-  // Số đếm trên tab nhanh: sự cố chưa đóng của tôi / chưa có người / cần chú ý SLA
-  const counts = usePolling(() => Promise.all(["assignee=me", "assignee=none", "sla=attention"].map((q) => {
-    const [k, v] = q.split("=");
-    return ep.listIncidents({ status: NOT_CLOSED, [k]: v, page_size: 1 }).then((r) => r.total);
-  })), [], 30000);
+  const summary = usePolling(() => ep.getIncidentSummary(), [], 15000);
+  // Số trên tab nhanh theo đúng những gì bảng sẽ hiện: có tính sự cố thử nghiệm hay không
+  const tabCount = (k: "mine" | "unassigned" | "sla_attention") => {
+    const c = summary.data;
+    return c && (test === "true" ? 0 : c.real[k]) + (test === "false" ? 0 : c.test[k]);
+  };
+  // Đang ẩn bao nhiêu sự cố thử nghiệm khớp các bộ lọc còn lại
+  const hidden = usePolling(() => test !== "false" ? Promise.resolve(0)
+    : ep.listIncidents({ ...query, test: "true", page: 1, page_size: 1 }).then((r) => r.total), [JSON.stringify({ ...query, page: 0 })], 30000);
   const { user } = useAuth();
   const now = useNow();
 
@@ -91,7 +123,7 @@ export function IncidentListPage() {
       setResult(r.failed ? r : null);
       setPicked(new Set(r.results.filter((x) => x.outcome === "failed").map((x) => x.id)));  // giữ chọn phần lỗi để xử lý tiếp
       list.refresh();
-      counts.refresh();
+      summary.refresh();
     } finally {
       setBusy(false);
     }
@@ -115,17 +147,13 @@ export function IncidentListPage() {
         <CustomSelect
           className="range-select"
           aria-label="Sắp xếp"
-          value={get("sort") ?? "-opened_at"}
-          onChange={(v) => update({ sort: v })}
-          options={[
-            { value: "-opened_at", label: "Mới nhất trước" },
-            { value: "opened_at", label: "Cũ nhất trước" },
-            { value: "severity", label: "Mức độ cao trước" },
-            { value: "due", label: "Sắp hết hạn trước" },
-          ]}
+          value={sort}
+          onChange={(v) => { saveSort(v); update({ sort: v }); }}
+          options={SORTS}
         />
       </div>
-      <QuickTabs current={quickTab(params)} counts={counts.data}
+      <IncidentKpis counts={summary.data?.real ?? null} params={params} />
+      <QuickTabs current={quickTab(params)} counts={[tabCount("mine"), tabCount("unassigned"), tabCount("sla_attention")]}
                  onPick={(t) => update({ ...QUICK[t].set, ...(t === "all" ? {} : { status: NOT_CLOSED }) })} />
       <div className="chips" aria-label="Bộ lọc">
         <CustomSelect
@@ -177,13 +205,17 @@ export function IncidentListPage() {
           Báo giả
         </label>
         <label className="check" title="Sự cố do kịch bản lỗi gây ra (phát hiện đúng, không phải báo giả)">
-          <input type="checkbox" checked={get("test") === "false"}
-                 onChange={(e) => update({ test: e.target.checked ? "false" : undefined })} />
+          <input type="checkbox" checked={test === "false"}
+                 onChange={(e) => update({ test: e.target.checked ? undefined : "all" })} />
           Ẩn sự cố thử nghiệm
         </label>
       </div>
 
       <Card title="Danh sách sự cố" sub={list.data ? `${list.data.total} sự cố` : " "}>
+        {!!hidden.data && (
+          <p className="hidden-note">Đang ẩn {hidden.data} sự cố thử nghiệm
+            <button className="btn btn-xs" onClick={() => update({ test: "all" })}>Hiện</button></p>
+        )}
         {list.error && <ErrorBox>Không tải được danh sách: {list.error.message}</ErrorBox>}
         {!list.data && !list.error && <SkeletonTable rows={6} cols={9} label="Đang tải danh sách sự cố" />}
         {result && <BulkFailures result={result} onClose={() => setResult(null)} />}
@@ -261,14 +293,14 @@ function quickTab(p: URLSearchParams): Quick | null {
   return null;
 }
 
-function QuickTabs({ current, counts, onPick }: { current: Quick | null; counts: number[] | null; onPick: (q: Quick) => void }) {
+function QuickTabs({ current, counts, onPick }: { current: Quick | null; counts: (number | null)[]; onPick: (q: Quick) => void }) {
   const order: Quick[] = ["all", "mine", "none", "sla"];
   return (
     <div className="quick-tabs" role="tablist" aria-label="Lọc nhanh">
       {order.map((q, i) => (
         <button key={q} role="tab" aria-selected={current === q} className={current === q ? "active" : undefined} onClick={() => onPick(q)}>
           {QUICK[q].label}
-          {i > 0 && counts && <span className="count">({counts[i - 1]})</span>}
+          {i > 0 && counts[i - 1] !== null && <span className="count">({counts[i - 1]})</span>}
         </button>
       ))}
     </div>
