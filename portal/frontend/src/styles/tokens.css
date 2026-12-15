@@ -39,6 +39,7 @@
   --table-row-alt: #fafcfc;
   --table-row-hover: #eef8f6;
   --table-bg: #ffffff;
+  --row-hover-solid: #f9fafb;  /* ô ghim phải có nền đặc */
 
   /* Chip / badge phụ */
   --chip-mono-bg: #eef2f4;    --chip-mono-fg: #34434f;
@@ -140,6 +141,7 @@
   --table-head-fg: var(--text-muted);
   --table-row-alt: transparent;
   --table-row-hover: #141414;
+  --row-hover-solid: #141414;
   --table-bg: var(--bg-surface);
   --chip-mono-bg: #171717;                   --chip-mono-fg: #d4d4d4;
   --chip-off-bg: #171717;                    --chip-off-fg: #a3a3a3;

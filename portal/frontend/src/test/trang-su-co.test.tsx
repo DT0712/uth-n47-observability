@@ -243,3 +243,49 @@ describe("thao tác nhanh", () => {
     await waitFor(() => expect(sent()).toEqual({ action: "false_positive", ids: [12], reason: "Tải đột biến ngắn" }));
   });
 });
+
+describe("màn hình nhỏ và chọn cột", () => {
+  /** Giả bề rộng cửa sổ cho matchMedia("(max-width: Npx)"). */
+  const width = (px: number) => vi.stubGlobal("matchMedia", (q: string) => ({
+    matches: px <= Number(/max-width: (\d+)px/.exec(q)?.[1] ?? -1), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+  const heads = () => screen.getAllByRole("columnheader").map((h) => h.textContent).filter(Boolean);
+
+  it("màn hình rộng đủ cột; hẹp thì ẩn cột phụ, bật lại được và được nhớ", async () => {
+    mockFetch({ ...common, "/api/incidents": page([inc()]) });
+    const wide = openAt("/su-co");
+    await screen.findByText("NginxDown", { selector: "td b" });
+    expect(heads()).toEqual(["Mức độ", "Cảnh báo", "Máy / instance", "Trạng thái", "Người phụ trách", "Hạn", "Số đợt", "Tóm tắt", "Mở lúc"]);
+    wide.unmount();
+    width(1200);
+    const narrow = openAt("/su-co");
+    await screen.findByText("NginxDown", { selector: "td b" });
+    expect(heads()).toEqual(["Mức độ", "Cảnh báo", "Máy / instance", "Trạng thái", "Người phụ trách", "Hạn", "Mở lúc"]);
+    await userEvent.click(screen.getByRole("button", { name: "Cột" }));
+    const menu = within(screen.getByRole("group", { name: "Cột hiển thị" }));
+    await userEvent.click(menu.getByLabelText("Tóm tắt"));
+    await userEvent.click(menu.getByLabelText("Mở lúc"));
+    const now = ["Mức độ", "Cảnh báo", "Máy / instance", "Trạng thái", "Người phụ trách", "Hạn", "Tóm tắt"];
+    expect(heads()).toEqual(now);
+    narrow.unmount();
+    openAt("/su-co");
+    await screen.findByText("NginxDown", { selector: "td b" });
+    expect(heads()).toEqual(now);
+  });
+
+  it("điện thoại: mỗi sự cố một thẻ, vẫn chọn, nhận việc và mở menu được", async () => {
+    width(390);
+    const calls = mockFetch({ ...common, "/api/incidents": page([inc(), inc({ id: 8, alertname: "HostHighCpu", severity: "warning" })]),
+                              "POST /api/incidents/7/assign": inc() });
+    openAt("/su-co");
+    const card = (await screen.findByText("NginxDown", { selector: "li b" })).closest("li")!;
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(card).toHaveClass("row-urgent");
+    expect(within(card).getByText("Quá 5 ph")).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole("button", { name: "Nhận sự cố #7" }));
+    await waitFor(() => expect(calls.some((c) => c.url.pathname === "/api/incidents/7/assign")).toBe(true));
+    await userEvent.click(screen.getByLabelText("Chọn tất cả trang này"));
+    expect(screen.getByRole("region", { name: "Thao tác hàng loạt" })).toHaveTextContent("Đã chọn 2");
+    await userEvent.click(within(card).getByRole("button", { name: /Thao tác khác/ }));
+    expect(screen.getByRole("menuitem", { name: "Đánh dấu báo giả" })).toBeInTheDocument();
+  });
+});

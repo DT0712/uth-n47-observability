@@ -6,6 +6,7 @@ import { useFlashClass } from "../../display";
 import { ago, exactTime } from "../../format";
 import type { IncidentSummary } from "../../types";
 import type { AskKind, IncidentActions } from "./actions";
+import type { Columns } from "./columns";
 import { RowActions } from "./RowActions";
 
 export interface IncidentListProps {
@@ -38,7 +39,8 @@ export function PickBox({ inc, picked, onToggle }: { inc: IncidentSummary; picke
   return <input type="checkbox" aria-label={`Chọn sự cố #${inc.id}`} checked={picked.has(inc.id) && !closed} disabled={closed} onChange={() => onToggle(inc.id)} />;
 }
 
-export function IncidentTable({ items, now, me, picked, onToggle, onToggleAll, actions, onAsk, onOpen }: IncidentListProps) {
+export function IncidentTable({ items, now, me, picked, onToggle, onToggleAll, actions, onAsk, onOpen, columns }: IncidentListProps & { columns: Columns }) {
+  const show = columns.shows;
   const flash = useFlashClass();
   const selectable = items.filter((i) => i.status !== "closed");
   const n = selectable.filter((i) => picked.has(i.id)).length;
@@ -51,8 +53,9 @@ export function IncidentTable({ items, now, me, picked, onToggle, onToggleAll, a
           <tr>
             <th className="pick"><input type="checkbox" aria-label="Chọn tất cả trang này" checked={all} disabled={selectable.length === 0}
                                         ref={(el) => { if (el) el.indeterminate = n > 0 && !all; }} onChange={onToggleAll} /></th>
-            <th>Mức độ</th><th>Cảnh báo</th><th>Máy / instance</th><th>Trạng thái</th><th>Người phụ trách</th>
-            <th>Hạn</th><th className="num">Số đợt</th><th>Tóm tắt</th><th>Mở lúc</th><th className="actions-col" aria-label="Thao tác" />
+            <th className="stick-sev">Mức độ</th><th className="stick-name">Cảnh báo</th>
+            {show("host") && <th>Máy / instance</th>}<th>Trạng thái</th>{show("assignee") && <th>Người phụ trách</th>}
+            <th>Hạn</th>{show("episodes") && <th className="num">Số đợt</th>}{show("summary") && <th>Tóm tắt</th>}{show("opened") && <th>Mở lúc</th>}<th className="actions-col" aria-label="Thao tác" />
           </tr>
         </thead>
         <tbody>
@@ -60,15 +63,15 @@ export function IncidentTable({ items, now, me, picked, onToggle, onToggleAll, a
             <tr key={i.id} className={`link${flash(i.id)}${urgentClass(i)}`} tabIndex={0} onClick={() => onOpen(i.id)}
                 onKeyDown={(e) => e.key === "Enter" && onOpen(i.id)}>
               <td className="pick" onClick={stop} onKeyDown={stop}><PickBox inc={i} picked={picked} onToggle={onToggle} /></td>
-              <td><SeverityBadge severity={i.severity} /></td>
-              <td><b>{i.alertname}</b><FalsePositiveBadge on={i.is_false_positive} inline /><TestBadge runId={i.fault_run_id} inline /></td>
-              <td>{i.host ?? i.instance}{i.host && i.instance !== i.host && <div className="muted">{i.instance}</div>}</td>
+              <td className="stick-sev"><SeverityBadge severity={i.severity} /></td>
+              <td className="stick-name"><b>{i.alertname}</b><FalsePositiveBadge on={i.is_false_positive} inline /><TestBadge runId={i.fault_run_id} inline /></td>
+              {show("host") && <td>{i.host ?? i.instance}{i.host && i.instance !== i.host && <div className="muted">{i.instance}</div>}</td>}
               <td><IncidentStateCell inc={i} now={now} /></td>
-              <td><AssigneeCell inc={i} me={me} actions={actions} /></td>
+              {show("assignee") && <td><AssigneeCell inc={i} me={me} actions={actions} /></td>}
               <td><DueCell inc={i} now={now} /></td>
-              <td className="num">{i.episode_count}</td>
-              <td className="muted summary-cell" title={i.summary ?? undefined}>{i.summary ?? "—"}</td>
-              <td className="nowrap" title={exactTime(i.opened_at)}>{ago(i.opened_at, now)}</td>
+              {show("episodes") && <td className="num">{i.episode_count}</td>}
+              {show("summary") && <td className="muted summary-cell" title={i.summary ?? undefined}>{i.summary ?? "—"}</td>}
+              {show("opened") && <td className="nowrap" title={exactTime(i.opened_at)}>{ago(i.opened_at, now)}</td>}
               <td className="actions-col" onClick={stop} onKeyDown={stop}><RowActions inc={i} actions={actions} onAsk={onAsk} onOpen={onOpen} /></td>
             </tr>
           ))}

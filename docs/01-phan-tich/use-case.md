@@ -111,8 +111,8 @@ Luồng phụ: chọn *Giao cho…* một tài khoản đang hoạt động khá
 **UC20 Bắt đầu xử lý.** Tiền điều kiện: sự cố ở *mở* hoặc *đã xác nhận*. Hệ thống chuyển sang *đang xử lý*, ghi mốc; nếu
 chưa có người phụ trách thì gán người bấm; nếu đang *mở* thì ghi luôn mốc xác nhận.
 
-**UC23 Xác nhận / đóng hàng loạt.** Operator chọn nhiều dòng ở danh sách → *Xác nhận* hoặc *Đóng* (nhập một kết luận dùng
-chung) → hệ thống xử lý từng sự cố, trả bảng kết quả: thành công, bỏ qua (đã ở trạng thái đích), thất bại kèm lý do (vd.
+**UC23 Xác nhận / đóng hàng loạt.** Operator chọn nhiều dòng ở danh sách → *Xác nhận*, *Gán người phụ trách*, *Đánh dấu báo giả*
+(một lý do dùng chung) hoặc *Đóng* (một kết luận dùng chung) → hệ thống xử lý từng sự cố, trả bảng kết quả: thành công, bỏ qua (đã ở trạng thái đích), thất bại kèm lý do (vd.
 còn firing). Giao diện báo bằng toast và đánh dấu các dòng lỗi.
 
 **UC25 Quản lý lịch bảo trì.** Admin chọn máy (và tùy chọn một dịch vụ), thời điểm bắt đầu (mặc định ngay), thời lượng

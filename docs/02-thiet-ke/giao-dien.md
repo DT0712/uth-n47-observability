@@ -125,7 +125,7 @@ Dùng lại thẻ, `table-pro`, badge, toast, hộp thoại, `CustomSelect`, mà
 
 | Chỗ | Bổ sung |
 |---|---|
-| Danh sách sự cố | Tab nhanh **Tất cả · Sự cố của tôi (N) · Chưa có người phụ trách · Cần chú ý SLA**; cột *Người phụ trách* (chữ cái đầu trong vòng tròn + tên; "đã khóa" gạch ngang) và *Hạn* (đếm ngược `mm:ss`/`h giờ`, badge vàng **Sắp quá hạn**, đỏ **Quá SLA**, xanh **Đạt**); ô chọn ở đầu mỗi dòng và ô chọn tất cả trang này → thanh thao tác nổi phía dưới bảng "Đã chọn N · Xác nhận · Đóng… · Bỏ chọn"; nút **Xuất CSV** cạnh bộ lọc (tải theo bộ lọc đang chọn) |
+| Danh sách sự cố | Tab nhanh **Tất cả · Sự cố của tôi (N) · Chưa có người phụ trách · Cần chú ý SLA**; cột *Người phụ trách* (chữ cái đầu trong vòng tròn + tên; "đã khóa" gạch ngang) và *Hạn* (xem 5c); ô chọn ở đầu mỗi dòng và ô chọn tất cả trang này → thanh thao tác nổi phía dưới bảng "Đã chọn N · Xác nhận · Gán người phụ trách… · Đánh dấu báo giả… · Đóng… · Bỏ chọn"; nút **Xuất CSV** cạnh bộ lọc (tải theo bộ lọc đang chọn) |
 | Chi tiết sự cố | Dải trên cùng: badge trạng thái (thêm **Đang xử lý** màu xanh dương), người phụ trách + nút **Nhận xử lý** (khi chưa phải mình) / **Giao cho…** (hộp thoại chọn người + lời nhắn) / **Bỏ giao**; nút **Bắt đầu xử lý**. Hai ô KPI nhỏ "Xác nhận" và "Khắc phục": TTA/TTR nếu đã xong, ngược lại đồng hồ đếm ngược tới hạn với thanh tiến độ đổi màu xanh → vàng (≥ 80 %) → đỏ. Thẻ **Chỉ số quanh sự cố**: 1–2 biểu đồ nhỏ (ECharts sẵn có) với vùng tô nhạt từ lúc mở tới lúc hết, vạch dọc "Mở", "Hết cảnh báo", đường ngưỡng đứt nét. Thẻ **Sự cố liên quan** (cùng máy ±10 phút): dòng gọn tên cảnh báo, badge mức độ/trạng thái, "+3 phút"/"−5 phút", link; trống thì ẩn thẻ |
 | Dòng thời gian | Thêm biểu tượng cho *giao việc* ("A giao cho B: lời nhắn"), *bắt đầu xử lý*, nhãn nhỏ "hàng loạt", "đối soát bảo trì" |
 | Tổng quan | Ô "Sự cố của tôi" và "Quá SLA" bấm được, mở danh sách đã lọc; thẻ máy đang bảo trì có badge xám **Bảo trì** (biểu tượng cờ lê) |
@@ -133,6 +133,27 @@ Dùng lại thẻ, `table-pro`, badge, toast, hộp thoại, `CustomSelect`, mà
 | Quản trị → Lịch bảo trì | Bảng: phạm vi (chip máy + dịch vụ), bắt đầu–kết thúc, còn lại, lý do, người tạo, badge trạng thái (Sắp tới, Đang hiệu lực, Đã hết, Đã hủy) và cảnh báo nhỏ khi silence lệch; form tạo trong hộp thoại (chọn máy → dịch vụ tùy chọn, nút nhanh 30 phút / 1 giờ / 4 giờ / tùy chọn, lý do); nút Hủy có xác nhận |
 | Quản trị → SLA | Bảng 3 mức độ: hạn xác nhận, hạn khắc phục, % sắp quá hạn, người sửa gần nhất; sửa trong hộp thoại; ghi rõ "Chỉ áp dụng cho sự cố mở sau khi lưu" |
 | Chế độ Trình chiếu / NOC | Dải trạng thái thêm "QUÁ SLA: N" đỏ khi N > 0; bảng sự cố hiện cột Hạn với đếm ngược lớn; giọng đọc thêm "Sự cố … sắp quá hạn xác nhận" một lần khi sự cố chuyển sang *sắp quá hạn* (theo cài đặt âm báo hiện có) |
+
+## 5c. Trang Sự cố bản gọn
+
+- **Màu đỏ** chỉ dùng cho mức *Nghiêm trọng*, *đang kích hoạt* và quá SLA nghiêm trọng (quá hơn 24 giờ **và** mức Cao trở lên;
+  hằng số `SLA_SEVERE_*` trong `format.ts`). Quá SLA thường màu cam; trạng thái *Mở* màu xám. Dòng Nghiêm trọng đang kích
+  hoạt có vạch đỏ ở mép trái.
+- **Từ ngữ**: `firing` hiển thị là *Đang kích hoạt* (chữ ở `FIRING_TEXT`), dạng chấm nhấp nháy + chữ + thời lượng, dưới badge
+  trạng thái xử lý; hết rồi thì *Lần cuối … trước*. Tắt nhấp nháy khi người dùng chọn giảm chuyển động.
+- **Cột Hạn**: dòng chính "Còn 2 g 10 ph" / "Quá 15 ngày 1 g" (đã đóng: "Đạt hạn" / "Trễ …"), dòng phụ "SLA xác nhận" /
+  "SLA khắc phục", tooltip `dd/MM/yyyy HH:mm`.
+- **Sắp xếp** mặc định *Ưu tiên xử lý* (backend `sort=priority`): mức độ → đang kích hoạt → quá SLA lâu hơn → mới hơn; đã đóng
+  xuống cuối. Lựa chọn nằm trên URL và nhớ ở `localStorage` (`obslab.incidents.sort`).
+- **KPI**: Nghiêm trọng, Mức Cao, Đang kích hoạt, Chưa có người phụ trách, Quá SLA (bấm để lọc, bấm lại để bỏ) và MTTA, MTTR
+  30 ngày. Chỉ đếm sự cố chưa đóng, không tính thử nghiệm.
+- **Sự cố thử nghiệm** ẩn theo mặc định (`test=all` trên URL để hiện cả hai), có dòng "Đang ẩn N sự cố thử nghiệm". Liên kết từ
+  Tổng quan và trang máy dùng `test=all` vì số ở đó gồm cả thử nghiệm.
+- **Thao tác trên dòng**: nút nhanh khi rê chuột hoặc Tab tới dòng, menu "⋯" luôn có; chỉ hiện thao tác hợp lệ. Cập nhật lạc
+  quan, lỗi thì trả lại như cũ và báo toast.
+- **Bề rộng**: cột chọn, Mức độ, Cảnh báo, tiêu đề và nút "⋯" được ghim khi cuộn. Dưới 1400 px ẩn *Số đợt*, *Tóm tắt* (1366 px
+  là cỡ máy chiếu của đề tài, đủ cột thì không vừa); nút **Cột** bật/tắt, nhớ ở `obslab.incidents.columns`. Dưới 768 px mỗi sự
+  cố là một thẻ, KPI thành dải vuốt ngang, menu trái thu gọn và mở ra thì đè lên trang.
 
 ## 6. Thành phần dùng lại
 

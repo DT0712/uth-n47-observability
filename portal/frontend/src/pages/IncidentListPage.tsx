@@ -15,9 +15,12 @@ import { SkeletonTable } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { Pagination } from "../components/Pagination";
 import { FIRING_TEXT, NOT_CLOSED } from "../format";
+import { PHONE, useMediaQuery } from "../hooks/useMediaQuery";
 import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
 import { useIncidentActions, type AskKind, type BulkRequest } from "./incidents/actions";
+import { ColumnMenu, useColumns } from "./incidents/columns";
+import { IncidentCards } from "./incidents/IncidentCards";
 import { IncidentKpis } from "./incidents/IncidentKpis";
 import { IncidentTable } from "./incidents/IncidentTable";
 import type { BulkResult, IncidentSummary } from "../types";
@@ -128,6 +131,10 @@ export function IncidentListPage() {
       setBusy(false);
     }
   }
+  const phone = useMediaQuery(PHONE);
+  const columns = useColumns();
+  const listProps = { items, now, me: user?.id, picked, onToggle: toggle, onToggleAll: toggleAll, actions, onOpen: open,
+                      onAsk: (kind: AskKind, inc: IncidentSummary) => setAsk({ kind, inc }) };
   async function exportCsv() {
     try {
       await ep.exportIncidents(query);
@@ -211,7 +218,8 @@ export function IncidentListPage() {
         </label>
       </div>
 
-      <Card title="Danh sách sự cố" sub={list.data ? `${list.data.total} sự cố` : " "}>
+      <Card title="Danh sách sự cố" sub={list.data ? `${list.data.total} sự cố` : " "}
+            actions={phone ? undefined : <ColumnMenu columns={columns} />}>
         {!!hidden.data && (
           <p className="hidden-note">Đang ẩn {hidden.data} sự cố thử nghiệm
             <button className="btn btn-xs" onClick={() => update({ test: "all" })}>Hiện</button></p>
@@ -221,8 +229,7 @@ export function IncidentListPage() {
         {result && <BulkFailures result={result} onClose={() => setResult(null)} />}
         {list.data && list.data.items.length === 0 && <Empty>Không có sự cố nào khớp bộ lọc.</Empty>}
         {list.data && list.data.items.length > 0 && (
-          <IncidentTable items={items} now={now} me={user?.id} picked={picked} onToggle={toggle} onToggleAll={toggleAll}
-                         actions={actions} onAsk={(kind, inc) => setAsk({ kind, inc })} onOpen={open} />
+          phone ? <IncidentCards {...listProps} /> : <IncidentTable {...listProps} columns={columns} />
         )}
         {list.data && <Pagination page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={(p) => update({ page: String(p) })} />}
       </Card>
