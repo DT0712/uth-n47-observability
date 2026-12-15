@@ -1,21 +1,23 @@
 """Cấu hình đọc từ biến môi trường (cùng tên với .env.example ở gốc repo).
 
-Khi phát triển trên Windows chỉ cần DATABASE_URL trỏ tới SQLite (mặc định), không cần lab.
+Không có CSDL mặc định: phải đặt DATABASE_URL, hoặc PORTAL_USE_DEV_DB=1 để dùng portal-dev.db (app/db/guard.py).
 """
 
 from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.db import guard
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore", case_sensitive=False)
 
     # CSDL: PostgreSQL trong Compose (postgresql+psycopg://...) hoặc SQLite khi phát triển/test
-    database_url: str = Field("sqlite:///./portal-dev.db", alias="DATABASE_URL")
+    database_url: str = Field("", alias="DATABASE_URL")
 
     jwt_secret: str = Field("change-me-generate-a-random-string", alias="PORTAL_JWT_SECRET")
     jwt_expire_minutes: int = Field(60, alias="PORTAL_JWT_EXPIRE_MINUTES", ge=1, le=24 * 60)
@@ -50,6 +52,12 @@ class Settings(BaseSettings):
     login_lockout_s: int = Field(300, alias="PORTAL_LOGIN_LOCKOUT_S", ge=10, le=3600)  # tối đa 1 giờ: luôn tự mở
 
     version: str = "0.1.0"
+
+    @model_validator(mode="after")
+    def _dev_database(self) -> Settings:
+        if not self.database_url and guard.dev_allowed():
+            self.database_url = guard.REAL_URL
+        return self
 
 
 @lru_cache

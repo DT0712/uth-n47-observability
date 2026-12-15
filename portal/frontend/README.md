@@ -11,6 +11,7 @@ Mở **hai** cửa sổ PowerShell.
 ```powershell
 # Cửa sổ 1 — backend (cổng 8000)
 cd portal/backend
+$env:PORTAL_USE_DEV_DB = "1"                        # cho phép dùng CSDL mẫu portal-dev.db (chốt chặn: backend/README.md)
 $env:PORTAL_FAKE_PROMETHEUS = "true"               # chế độ xem thử: Prometheus, SSH, cảnh báo đều giả, không đụng lab
 Remove-Item Env:PORTAL_FAULT_BACKGROUND -ErrorAction SilentlyContinue  # cần luồng nền để lần chạy kịch bản tiến triển
 .venv\Scripts\python -m app.db.migrate

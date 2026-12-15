@@ -150,6 +150,7 @@ cd portal/backend
 
   ```powershell
   Remove-Item portal-dev.db
+  $env:PORTAL_USE_DEV_DB = "1"
   .venv\Scripts\python -m app.db.migrate
   .venv\Scripts\python -m app.dev_seed
   ```
@@ -161,6 +162,7 @@ cd portal/backend
   ```powershell
   Copy-Item portal-dev.db portal-dev.db.bak
   .venv\Scripts\python -c "import sqlite3; c = sqlite3.connect('portal-dev.db'); c.execute('drop table _alembic_tmp_incidents'); c.commit()"
+  $env:PORTAL_USE_DEV_DB = "1"
   .venv\Scripts\python -m app.db.migrate
   ```
 

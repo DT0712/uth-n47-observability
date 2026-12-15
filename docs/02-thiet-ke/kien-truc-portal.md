@@ -140,7 +140,8 @@ Thêm vào `.env.example` khi hiện thực (giá trị giả):
 
 ## 7. Phát triển và kiểm thử trên Windows
 
-- Backend chạy được không cần lab: `DATABASE_URL=sqlite:///...` cho phát triển và test; model chỉ dùng kiểu chung
+- Backend chạy được không cần lab: `DATABASE_URL=sqlite:///...` cho phát triển và test (không đặt thì backend dừng; CSDL mẫu
+  `portal-dev.db` cần `PORTAL_USE_DEV_DB=1`, test không bao giờ mở được file này: `app/db/guard.py`); model chỉ dùng kiểu chung
   (JSON, DateTime có múi giờ, unique index có điều kiện đều có ở cả SQLite và PostgreSQL). Prometheus, SSH và đồng hồ là
   interface, test thay bằng bản giả.
 - Test tự động: pytest + `httpx` (TestClient) cho API; Vitest + Testing Library cho frontend; payload webhook mẫu lấy từ

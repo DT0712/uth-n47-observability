@@ -11,6 +11,12 @@ from __future__ import annotations
 
 import os
 
+from app.db import guard
+
+# Trước mọi import khác của app: test không bao giờ mở được portal-dev.db hay CSDL thật, kể cả khi máy đang đặt sẵn biến môi trường
+guard.enforce_temp_only()
+os.environ.pop("DATABASE_URL", None)
+
 import pytest
 from sqlalchemy import create_engine, text
 from fastapi.testclient import TestClient
@@ -30,6 +36,7 @@ def reset_test_database() -> str:
     """URL CSDL cho test: SQLite trong bộ nhớ, hoặc PostgreSQL đã xóa sạch schema khi có PORTAL_TEST_DATABASE_URL."""
     if not TEST_DATABASE_URL:
         return "sqlite://"
+    guard.check(TEST_DATABASE_URL)
     engine = create_engine(TEST_DATABASE_URL)
     # Chốt chặn: chỉ xóa CSDL có tên kết thúc bằng _test, không bao giờ đụng CSDL portal thật
     if not (engine.url.database or "").endswith("_test"):

@@ -19,6 +19,7 @@ from app.core.config import Settings
 from app.core.security import hash_password
 from app.db import models as m
 from app.db.base import Database
+from app.db.guard import DatabaseRefused
 from app.services.alert_ingest import ingest
 from app.services.fault_runner import FaultRunner
 from app.services.inventory import seed_inventory
@@ -47,6 +48,8 @@ def _send(db, at, *alerts):
 
 def main() -> None:
     settings = Settings()
+    if settings.database_url and not settings.database_url.startswith("sqlite"):
+        raise DatabaseRefused("dev_seed chỉ nạp dữ liệu mẫu vào SQLite, không chạy trên CSDL của lab")
     database = Database(settings.database_url)
     now = Clock().now()
     with database.SessionLocal() as db:

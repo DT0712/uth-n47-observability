@@ -10,6 +10,8 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.types import TypeDecorator
 
+from app.db import guard
+
 # Đặt tên ràng buộc cố định để Alembic sinh migration ổn định trên cả hai CSDL
 NAMING = {
     "ix": "ix_%(table_name)s_%(column_0_N_name)s",
@@ -50,6 +52,9 @@ class UTCDateTime(TypeDecorator):
 
 
 def make_engine(url: str) -> Engine:
+    guard.check(url)
+    if guard.strict():
+        guard.enforce_temp_only()  # tiến trình con chỉ nhận được biến môi trường, chưa có audit hook
     if url.startswith("sqlite"):
         kwargs: dict = {"connect_args": {"check_same_thread": False}}
         if url in ("sqlite://", "sqlite:///:memory:"):
