@@ -184,3 +184,17 @@
 .incident-kpis .kpi-icon { width: 28px; height: 28px; border-radius: 8px; }
 .kpi.active { border-color: var(--brand-600); box-shadow: 0 0 0 1px var(--brand-600); }
 .hidden-note { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-small); color: var(--text-secondary); }
+
+/* Thao tác trên dòng: nút nhanh nổi đè lên cuối dòng khi rê chuột / Tab tới, nút "⋯" luôn hiện */
+.table .actions-col { width: 40px; padding-left: 0; padding-right: 4px; cursor: default; }
+.row-actions-wrap { position: relative; display: flex; justify-content: flex-end; }
+.row-more { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-secondary); cursor: pointer; }
+.row-more:hover, .row-more[aria-expanded="true"] { background: var(--bg-surface); border-color: var(--line-strong); color: var(--text); }
+.row-quick { position: absolute; right: 34px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+  background: var(--bg-surface); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease); }
+.row-quick:empty { display: none; }
+tr:focus-visible > td .row-quick, tr:has(:focus-visible) > td .row-quick { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { tr:hover > td .row-quick { opacity: 1; pointer-events: auto; } }
+@media (hover: none) { .row-quick { display: none; } }
+.action-menu { position: fixed; left: auto; min-width: 190px; }
+.action-item { display: inline-flex; align-items: center; gap: 8px; }

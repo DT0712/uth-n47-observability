@@ -13,7 +13,7 @@ import { Card, Empty, ErrorBox } from "../components/Card";
 import { SkeletonChart, SkeletonTable, SkeletonText } from "../components/Skeleton";
 import { LoadFailed } from "../components/StatusPanel";
 import { Assignee, SlaTile, useNow } from "../components/Sla";
-import { FormModal } from "../components/Modal";
+import { AssignDialog } from "../components/AssignDialog";
 import { LineChartCard, type ChartMarker } from "../components/charts";
 import { METRIC_TITLE } from "./hosts/HostShared";
 import { TextDialog } from "../components/Dialog";
@@ -103,10 +103,11 @@ export function IncidentDetailPage() {
                     onSubmit={(text) => act(() => ep.markFalsePositive(inc.id, text), `Đã đánh dấu sự cố #${inc.id} là báo giả`)} onClose={() => setDialog(null)} />
       )}
       {dialog === "assign" && (
-        <AssignDialog inc={inc} onClose={() => setDialog(null)}
-                      onSubmit={async (uid, note, name) => {
-                        await ep.assignIncident(inc.id, uid, note);
-                        toast.success(`Đã giao sự cố #${inc.id} cho ${name}`);
+        <AssignDialog title={`Giao sự cố #${inc.id}`} currentId={inc.assignee?.id} withNote onClose={() => setDialog(null)}
+                      hint={inc.status === "open" ? "Sự cố đang mở: giao việc sẽ ghi luôn mốc xác nhận (BR-11)." : undefined}
+                      onSubmit={async (u, note) => {
+                        await ep.assignIncident(inc.id, u.id, note);
+                        toast.success(`Đã giao sự cố #${inc.id} cho ${u.username}`);
                         detail.refresh();
                       }} />
       )}
@@ -281,43 +282,6 @@ function AssignLine({ e }: { e: IncidentEvent }) {
     : d.to_user === e.user ? `${who} nhận xử lý${d.from_user ? ` (thay ${d.from_user})` : ""}`
     : `${who} giao cho ${d.to_user}`;
   return <div className="content">{text}{e.content ? `: ${e.content}` : ""}</div>;
-}
-
-function AssignDialog({ inc, onSubmit, onClose }: {
-  inc: IncidentDetail; onSubmit: (userId: number, note: string, name: string) => Promise<void>; onClose: () => void;
-}) {
-  const users = usePolling(() => ep.listAssignable(), [], 300000);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [note, setNote] = useState("");
-  const name = users.data?.find((u) => u.id === picked)?.username ?? "";
-  return (
-    <FormModal title={`Giao sự cố #${inc.id}`} submitLabel="Giao" onClose={onClose}
-               onSubmit={async () => {
-                 if (picked === null) throw new Error("Chọn một người");
-                 await onSubmit(picked, note.trim(), name);
-               }}>
-      <div className="field">
-        <label>Giao cho</label>
-        {!users.data ? <SkeletonText lines={3} label="Đang tải danh sách người dùng" /> : (
-          <div className="user-pick" role="radiogroup" aria-label="Người nhận">
-            {users.data.map((u) => (
-              <label key={u.id}>
-                <input type="radio" name="assignee" checked={picked === u.id} onChange={() => setPicked(u.id)}
-                       disabled={u.id === inc.assignee?.id} />
-                <Assignee user={u} />
-                {u.id === inc.assignee?.id && <span className="muted">(đang phụ trách)</span>}
-              </label>
-            ))}
-          </div>
-        )}
-        {inc.status === "open" && <small className="muted">Sự cố đang mở: giao việc sẽ ghi luôn mốc xác nhận (BR-11).</small>}
-      </div>
-      <div className="field">
-        <label htmlFor="assign-note">Lời nhắn (không bắt buộc)</label>
-        <textarea id="assign-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-      </div>
-    </FormModal>
-  );
 }
 
 // ------------------------------------------------------------------ chỉ số quanh sự cố (UC22), sự cố liên quan (BR-13)

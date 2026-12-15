@@ -49,7 +49,7 @@ describe("danh sách sự cố: người phụ trách và hạn", () => {
       body: { items: url.searchParams.get("page_size") === "1" ? [] : [base, mine], total: 2, page: 1, page_size: 25 } }) });
     openAt("/su-co");
     const row = (await screen.findAllByText("NginxDown", { selector: "td b" }))[0].closest("tr")!;
-    expect(within(row).getByText("Chưa có")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Nhận sự cố #7" })).toBeInTheDocument();
     expect(within(row).getByText("Còn dưới 1 ph").parentElement).toHaveClass("due-at_risk");
     expect(within(row).getByText("SLA xác nhận")).toBeInTheDocument();
     const row2 = screen.getAllByText("NginxDown", { selector: "td b" })[1].closest("tr")!;

@@ -41,9 +41,9 @@ export interface IncidentQuery {
 
 export const listIncidents = (q: IncidentQuery) => api<Page<IncidentSummary>>(`/api/incidents${qs({ ...q })}`);
 export const getIncidentSummary = () => api<IncidentOverview>("/api/incidents/summary");
-export const bulkIncidents = (action: "acknowledge" | "close", ids: number[], conclusion?: string) =>
-  api<BulkResult>("/api/incidents/bulk", { method: "POST", body: JSON.stringify({ action, ids, conclusion }) });
-/** Tải CSV theo đúng bộ lọc đang chọn (không phân trang). */
+export const bulkIncidents = (action: "acknowledge" | "close" | "assign" | "false_positive", ids: number[],
+                              extra: { conclusion?: string; user_id?: number | null; reason?: string } = {}) =>
+  api<BulkResult>("/api/incidents/bulk", { method: "POST", body: JSON.stringify({ action, ids, ...extra }) });
 export const exportIncidents = ({ page: _p, page_size: _s, ...q }: IncidentQuery) => download(`/api/incidents/export${qs(q)}`);
 export const getIncident = (id: number) => api<IncidentDetail>(`/api/incidents/${id}`);
 export const acknowledge = (id: number) => api<IncidentDetail>(`/api/incidents/${id}/acknowledge`, { method: "POST" });

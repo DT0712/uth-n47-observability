@@ -1,25 +1,26 @@
 // Danh sách sự cố (UC05, FR-P09, FR-P19–P21): hàng KPI, bộ lọc trên URL (mặc định: chưa đóng, ẩn thử nghiệm, ưu tiên xử lý), tab nhanh (của tôi, chưa có người, cần chú ý SLA),
 // một thẻ bảng rộng có cột người phụ trách và hạn SLA, phân trang; chọn nhiều để xác nhận / đóng hàng loạt (BR-14),
 // xuất CSV theo bộ lọc (giao-dien.md mục 5, 5b).
-import { Check, CircleCheckBig, Download, X } from "lucide-react";
+import { Check, CircleCheckBig, Download, Flag, UserPlus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
-import { useFlashClass } from "../display";
-import { FalsePositiveBadge, IncidentStateCell, SeverityBadge, TestBadge } from "../components/Badges";
+import { AssignDialog } from "../components/AssignDialog";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { CustomSelect } from "../components/CustomSelect";
-import { Assignee, DueCell, useNow } from "../components/Sla";
+import { useNow } from "../components/Sla";
 import { TextDialog } from "../components/Dialog";
 import { SkeletonTable } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { Pagination } from "../components/Pagination";
-import { ago, exactTime, FIRING_TEXT, NOT_CLOSED } from "../format";
+import { FIRING_TEXT, NOT_CLOSED } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
+import { useIncidentActions, type AskKind, type BulkRequest } from "./incidents/actions";
 import { IncidentKpis } from "./incidents/IncidentKpis";
-import type { BulkResult } from "../types";
+import { IncidentTable } from "./incidents/IncidentTable";
+import type { BulkResult, IncidentSummary } from "../types";
 
 const PAGE_SIZE = 25;
 const SORTS = [
@@ -94,36 +95,35 @@ export function IncidentListPage() {
     setParams(p, { replace: true });
   };
   const open = (id: number) => navigate(`/su-co/${id}`);
-  const flash = useFlashClass();
   const toast = useToast();
 
   // Chọn nhiều: chỉ trong trang đang xem; đổi bộ lọc hoặc sang trang khác thì bỏ chọn
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [closing, setClosing] = useState(false);
+  const [bulkAsk, setBulkAsk] = useState<{ kind: "assign" | AskKind; list: IncidentSummary[] } | null>(null);
+  const [ask, setAsk] = useState<{ kind: AskKind; inc: IncidentSummary } | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BulkResult | null>(null);
   useEffect(() => { setPicked(new Set()); setResult(null); }, [query]);
-  const items = list.data?.items ?? [];
-  const selectable = items.filter((i) => i.status !== "closed");
-  const ids = selectable.filter((i) => picked.has(i.id)).map((i) => i.id);
-  const all = selectable.length > 0 && ids.length === selectable.length;
+  const refresh = () => { list.refresh(); summary.refresh(); };
+  const actions = useIncidentActions(list.data?.items, user ? { id: user.id, username: user.username, is_active: true } : null, refresh);
+  const items = actions.items;
+  const chosen = items.filter((i) => i.status !== "closed" && picked.has(i.id));
   const toggle = (id: number) => setPicked((old) => {
     const next = new Set(old);
     if (!next.delete(id)) next.add(id);
     return next;
   });
+  const toggleAll = () => {
+    const ids = items.filter((i) => i.status !== "closed").map((i) => i.id);
+    setPicked(chosen.length === ids.length ? new Set() : new Set(ids));
+  };
 
-  async function bulk(action: "acknowledge" | "close", conclusion?: string) {
+  async function bulk(req: BulkRequest, targets: IncidentSummary[]) {
     setBusy(true);
     try {
-      const r = await ep.bulkIncidents(action, ids, conclusion);
-      const verb = action === "close" ? "đóng" : "xác nhận";
-      const text = `Đã ${verb} ${r.succeeded} sự cố${r.skipped ? `, bỏ qua ${r.skipped}` : ""}${r.failed ? `, ${r.failed} không thực hiện được` : ""}`;
-      (r.failed ? toast.error : toast.success)(text);
+      const r = await actions.bulk(targets, req);
       setResult(r.failed ? r : null);
       setPicked(new Set(r.results.filter((x) => x.outcome === "failed").map((x) => x.id)));  // giữ chọn phần lỗi để xử lý tiếp
-      list.refresh();
-      summary.refresh();
     } finally {
       setBusy(false);
     }
@@ -221,55 +221,50 @@ export function IncidentListPage() {
         {result && <BulkFailures result={result} onClose={() => setResult(null)} />}
         {list.data && list.data.items.length === 0 && <Empty>Không có sự cố nào khớp bộ lọc.</Empty>}
         {list.data && list.data.items.length > 0 && (
-          <div className="table-scroll">
-          <table className="table">
-            <thead>
-              <tr><th className="pick"><input type="checkbox" aria-label="Chọn tất cả trang này" checked={all} disabled={selectable.length === 0}
-                                          ref={(el) => { if (el) el.indeterminate = ids.length > 0 && !all; }}
-                                          onChange={() => setPicked(all ? new Set() : new Set(selectable.map((i) => i.id)))} /></th>
-                  <th>Mức độ</th><th>Cảnh báo</th><th>Máy / instance</th><th>Trạng thái</th><th>Người phụ trách</th>
-                  <th>Hạn</th><th className="num">Số đợt</th><th>Tóm tắt</th><th>Mở lúc</th></tr>
-            </thead>
-            <tbody>
-              {list.data.items.map((i) => (
-                <tr key={i.id} className={`link${flash(i.id)}${i.severity === "critical" && i.firing ? " row-urgent" : ""}`} tabIndex={0} onClick={() => open(i.id)} onKeyDown={(e) => e.key === "Enter" && open(i.id)}>
-                  <td className="pick" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                    <input type="checkbox" aria-label={`Chọn sự cố #${i.id}`} checked={picked.has(i.id) && i.status !== "closed"}
-                           disabled={i.status === "closed"} onChange={() => toggle(i.id)} /></td>
-                  <td><SeverityBadge severity={i.severity} /></td>
-                  <td><b>{i.alertname}</b><FalsePositiveBadge on={i.is_false_positive} inline />
-                    <TestBadge runId={i.fault_run_id} inline /></td>
-                  <td>{i.host ?? i.instance}{i.host && i.instance !== i.host && <div className="muted">{i.instance}</div>}</td>
-                  <td><IncidentStateCell inc={i} now={now} /></td>
-                  <td><Assignee user={i.assignee} me={user?.id} /></td>
-                  <td><DueCell inc={i} now={now} /></td>
-                  <td className="num">{i.episode_count}</td>
-                  <td className="muted summary-cell" title={i.summary ?? undefined}>{i.summary ?? "—"}</td>
-                  <td className="nowrap" title={exactTime(i.opened_at)}>{ago(i.opened_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
+          <IncidentTable items={items} now={now} me={user?.id} picked={picked} onToggle={toggle} onToggleAll={toggleAll}
+                         actions={actions} onAsk={(kind, inc) => setAsk({ kind, inc })} onOpen={open} />
         )}
         {list.data && <Pagination page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={(p) => update({ page: String(p) })} />}
       </Card>
-      {ids.length > 0 && (
+      {chosen.length > 0 && (
         <div className="bulk-bar" role="region" aria-label="Thao tác hàng loạt">
-          <b>Đã chọn {ids.length}</b>
+          <b>Đã chọn {chosen.length}</b>
           <button className="btn btn-sm btn-primary" disabled={busy}
-                  onClick={() => void bulk("acknowledge").catch((e: Error) => toast.error(e.message))}>
+                  onClick={() => void bulk({ action: "acknowledge" }, chosen).catch((e: Error) => toast.error(e.message))}>
             <Check size={14} aria-hidden="true" />Xác nhận</button>
-          <button className="btn btn-sm" disabled={busy} onClick={() => setClosing(true)}>
+          <button className="btn btn-sm" disabled={busy} onClick={() => setBulkAsk({ kind: "assign", list: chosen })}>
+            <UserPlus size={14} aria-hidden="true" />Gán người phụ trách…</button>
+          <button className="btn btn-sm" disabled={busy} onClick={() => setBulkAsk({ kind: "false_positive", list: chosen })}>
+            <Flag size={14} aria-hidden="true" />Đánh dấu báo giả…</button>
+          <button className="btn btn-sm" disabled={busy} onClick={() => setBulkAsk({ kind: "close", list: chosen })}>
             <CircleCheckBig size={14} aria-hidden="true" />Đóng…</button>
           <button className="btn btn-sm" disabled={busy} onClick={() => setPicked(new Set())}>
             <X size={14} aria-hidden="true" />Bỏ chọn</button>
         </div>
       )}
-      {closing && (
-        <TextDialog title={`Đóng ${ids.length} sự cố`} label="Kết luận chung" minLength={5} submitLabel="Đóng sự cố"
+      {bulkAsk?.kind === "close" && (
+        <TextDialog title={`Đóng ${bulkAsk.list.length} sự cố`} label="Kết luận chung" minLength={5} submitLabel="Đóng sự cố"
                     hint="Kết luận này ghi vào mọi sự cố đã chọn. Sự cố còn đang kích hoạt sẽ không đóng được (BR-01). Sự cố đã đóng không mở lại được."
-                    onSubmit={(text) => bulk("close", text)} onClose={() => setClosing(false)} />
+                    onSubmit={(conclusion) => bulk({ action: "close", conclusion }, bulkAsk.list)} onClose={() => setBulkAsk(null)} />
+      )}
+      {bulkAsk?.kind === "false_positive" && (
+        <TextDialog title={`Đánh dấu ${bulkAsk.list.length} sự cố là báo giả`} label="Lý do chung" minLength={5} submitLabel="Đánh dấu báo giả"
+                    hint="Lý do này ghi vào mọi sự cố đã chọn. Sự cố đã là báo giả được bỏ qua và giữ lý do cũ."
+                    onSubmit={(reason) => bulk({ action: "false_positive", reason }, bulkAsk.list)} onClose={() => setBulkAsk(null)} />
+      )}
+      {bulkAsk?.kind === "assign" && (
+        <AssignDialog title={`Giao ${bulkAsk.list.length} sự cố`} hint="Sự cố đang mở sẽ được ghi luôn mốc xác nhận (BR-11)."
+                      onSubmit={(u) => bulk({ action: "assign", user: u }, bulkAsk.list)} onClose={() => setBulkAsk(null)} />
+      )}
+      {ask?.kind === "close" && (
+        <TextDialog title={`Đóng sự cố #${ask.inc.id}`} label="Kết luận" minLength={5} submitLabel="Đóng sự cố"
+                    hint="Nguyên nhân, cách xử lý, có cần chỉnh ngưỡng/runbook không. Sự cố đã đóng không mở lại được."
+                    onSubmit={(text) => actions.close(ask.inc, text)} onClose={() => setAsk(null)} />
+      )}
+      {ask?.kind === "false_positive" && (
+        <TextDialog title={`Đánh dấu báo giả sự cố #${ask.inc.id}`} label="Lý do (bắt buộc)" minLength={5} submitLabel="Đánh dấu báo giả"
+                    hint="Ghi rõ vì sao không có vấn đề thật. Dùng để rà soát ngưỡng."
+                    onSubmit={(text) => actions.markFalsePositive(ask.inc, text)} onClose={() => setAsk(null)} />
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 // Test trang Sự cố bản gọn: định dạng hạn SLA, màu theo mức quá hạn, ô trạng thái, sắp xếp, KPI, thao tác, màn hình nhỏ.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { IncidentStateCell } from "../components/Badges";
 import { DueCell } from "../components/Sla";
@@ -158,5 +158,88 @@ describe("mặc định, sắp xếp, KPI", () => {
     await waitFor(() => expect(screen.getByRole("tab", { name: /Chưa có người/ })).toHaveTextContent("(8)"));
     expect(screen.getByLabelText("Chưa có người phụ trách: 6")).toBeInTheDocument();
     expect(screen.queryByText(/Đang ẩn/)).toBeNull();
+  });
+});
+
+describe("thao tác nhanh", () => {
+  const err = { error: { code: "x", message: "Backend từ chối" } };
+  const row = async (name: string) => (await screen.findByText(name, { selector: "td b" })).closest("tr")!;
+  const menuOf = async (id: number) => {
+    await userEvent.click(screen.getByRole("button", { name: `Thao tác khác với sự cố #${id}` }));
+    return within(screen.getByRole("menu")).getAllByRole("menuitem").map((b) => b.textContent);
+  };
+
+  it("chỉ hiện nút hợp lệ theo trạng thái", async () => {
+    const me = { id: 1, username: "admin", is_active: true };
+    mockFetch({ ...common, "/api/incidents": page([
+      inc({ id: 1 }), inc({ id: 2, status: "acknowledged", firing: false }), inc({ id: 3, status: "in_progress", assignee: me, is_false_positive: true }),
+      inc({ id: 4, status: "closed", firing: false })]) });
+    openAt("/su-co?status=all");
+    await screen.findAllByText("NginxDown", { selector: "td b" });
+    expect(await menuOf(1)).toEqual(["Xác nhận", "Đánh dấu báo giả", "Mở chi tiết"]);  // còn kích hoạt: chưa đóng được
+    expect(await menuOf(2)).toEqual(["Nhận xử lý", "Đóng", "Đánh dấu báo giả", "Mở chi tiết"]);
+    expect(await menuOf(3)).toEqual(["Đóng", "Mở chi tiết"]);
+    expect(await menuOf(4)).toEqual(["Mở chi tiết"]);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(window.location.pathname).toBe("/su-co");
+  });
+
+  it("Nhận: đổi ngay trước khi backend trả lời; lỗi thì trả lại như cũ và báo", async () => {
+    let reply: (v: Response) => void = () => {};
+    const calls = mockFetch({ ...common, "/api/incidents": page([inc()]) });
+    const base = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => String(url).endsWith("/assign")
+      ? new Promise<Response>((r) => { calls.push({ url: new URL(url, "http://x"), init: init! }); reply = r; }) : base(url, init));
+    openAt("/su-co");
+    await userEvent.click(await screen.findByRole("button", { name: "Nhận sự cố #7" }));
+    expect(window.location.pathname).toBe("/su-co");
+    expect(within(await row("NginxDown")).getByText("Đã xác nhận")).toBeInTheDocument();
+    expect(within(await row("NginxDown")).getByText("admin")).toBeInTheDocument();
+    expect(JSON.parse(String(calls.at(-1)!.init.body))).toEqual({ user_id: 1 });
+    reply(new Response(JSON.stringify(err), { status: 409 }));
+    expect(await screen.findByText("Sự cố #7: Backend từ chối")).toBeInTheDocument();
+    expect(within(await row("NginxDown")).getByText("Mở")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nhận sự cố #7" })).toBeEnabled();
+  });
+
+  it("đóng từ dòng cần kết luận; backend từ chối thì hộp thoại giữ chữ đã nhập", async () => {
+    let ok = false;
+    const calls = mockFetch({ ...common, "/api/incidents": page([inc({ firing: false })]),
+      "POST /api/incidents/7/close": () => (ok ? { body: inc() } : { status: 409, body: err }) });
+    openAt("/su-co");
+    await userEvent.click(await screen.findByRole("button", { name: "Đóng sự cố #7" }));
+    const dialog = screen.getByRole("dialog", { name: "Đóng sự cố #7" });
+    await userEvent.type(within(dialog).getByLabelText("Kết luận"), "Đã bật lại Nginx");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Đóng sự cố" }));
+    expect(await within(dialog).findByText("Backend từ chối")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Kết luận")).toHaveValue("Đã bật lại Nginx");
+    ok = true;
+    await userEvent.click(within(dialog).getByRole("button", { name: "Đóng sự cố" }));
+    expect(await screen.findByText("Đã đóng sự cố #7")).toBeInTheDocument();
+    expect(JSON.parse(String(calls.filter((c) => c.url.pathname.endsWith("/close")).at(-1)!.init.body))).toEqual({ conclusion: "Đã bật lại Nginx" });
+  });
+
+  it("hàng loạt: gán người phụ trách và đánh dấu báo giả gửi đúng dữ liệu", async () => {
+    const calls = mockFetch({ ...common, "/api/incidents": page([inc({ id: 11 }), inc({ id: 12, alertname: "HostHighCpu" })]),
+      "POST /api/incidents/bulk": (_: URL, init: RequestInit) => {
+        const b = JSON.parse(String(init.body));
+        return { body: { action: b.action, succeeded: 2, skipped: 0, failed: 0, results: b.ids.map((id: number) => ({ id, outcome: "ok" })) } };
+      } });
+    const sent = () => JSON.parse(String(calls.filter((c) => c.url.pathname.endsWith("/bulk")).at(-1)!.init.body));
+    openAt("/su-co");
+    await userEvent.click(await screen.findByLabelText("Chọn tất cả trang này"));
+    await userEvent.click(screen.getByRole("button", { name: "Gán người phụ trách…" }));
+    let dialog = screen.getByRole("dialog", { name: "Giao 2 sự cố" });
+    await userEvent.click(await within(dialog).findByRole("radio", { name: /op1/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Giao" }));
+    expect(await screen.findByText("Đã giao 2 sự cố")).toBeInTheDocument();
+    expect(sent()).toEqual({ action: "assign", ids: [11, 12], user_id: 2 });
+    await userEvent.click(screen.getByLabelText("Chọn sự cố #12"));
+    await userEvent.click(screen.getByRole("button", { name: "Đánh dấu báo giả…" }));
+    dialog = screen.getByRole("dialog", { name: "Đánh dấu 1 sự cố là báo giả" });
+    await userEvent.type(within(dialog).getByLabelText("Lý do chung"), "Tải đột biến ngắn");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Đánh dấu báo giả" }));
+    await waitFor(() => expect(sent()).toEqual({ action: "false_positive", ids: [12], reason: "Tải đột biến ngắn" }));
   });
 });
