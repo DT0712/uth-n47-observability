@@ -1,0 +1,17 @@
+/* In báo cáo lần chạy và trang so sánh. Màu: tokens.css chỉ bật bộ màu tối trong @media screen nên bản in luôn dùng màu sáng. */
+@media print {
+  @page { margin: 14mm 12mm; }
+  html, html[data-present] { font-size: 13px; }
+  body, .app-layout { background: #fff; }
+  body::before, body::after, .header-shell, .toolbar, .chips, .toast-stack, .noc-strip, .heat-table summary, .help-btn, .help-pop { display: none !important; }
+  .app-layout, .app-content { display: block; min-height: 0; }
+  .page { padding: 0; max-width: none; }
+  .card { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .col.report { display: block; }
+  .report > .card { margin-bottom: 10px; }
+  .card h2, .compare-title { break-after: avoid; }
+  .table tr, .rec-list li, .notice, .kv dd { break-inside: avoid; }
+  .table thead { display: table-header-group; }
+  .badge-sm, .role, .notice { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  a { text-decoration: none; }
+}

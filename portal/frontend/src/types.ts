@@ -229,6 +229,8 @@ export interface FaultScenario {
   expected_alerts: string[];
   max_hold_s: number;
   simulated?: boolean; // chỉ backend mới có: thiếu trường này = backend cũ, không cho chạy
+  root_by_service?: Record<string, string>; // service-stop: cảnh báo gốc theo service
+  service_hosts?: Record<string, string>;   // service-stop: máy chứa service
 }
 
 export interface Preflight {
@@ -238,6 +240,29 @@ export interface Preflight {
   eval_lag_s: number | null;
   vm_clock_offset_s: number | null;
   active_run_id: number | null;
+  cooldown_left_s?: number;
+  checks?: PreflightCheck[]; // thiếu khi backend là bản cũ
+}
+
+/** Một mục kiểm tra trước khi chạy. blocking: không đạt thì backend từ chối; còn lại vẫn chạy nhưng không hợp lệ. */
+export interface PreflightCheck {
+  key: string;
+  label: string;
+  ok: boolean;
+  blocking: boolean;
+  detail: string;
+}
+
+export interface EmergencyStopResult {
+  hosts: { host: string; ok: boolean; error: string | null }[];
+  run_ids: number[];
+}
+
+export interface LabLockState {
+  locked: boolean;
+  reason: string | null;
+  locked_by: string | null;
+  locked_at: string | null;
 }
 
 export type FaultRunStatus = "pending" | "running" | "recovering" | "completed" | "failed" | "cancelled";
@@ -261,6 +286,80 @@ export interface FaultRun {
   root_detection_s: number | null;
   root_resolved_s: number | null;
   error: string | null;
+  // Kịch bản nhiều bước (backend mới); thiếu = lần chạy đo một bước như cũ
+  mode?: FaultRunMode;
+  case?: string;
+  hosts?: string[];
+  step_count?: number;
+  template_id?: number | null;
+  abort_reason?: string | null;
+  // Tự hủy: có abort_at mà stop_reason khác abort_code = đang đếm ngược; bằng nhau = đã hủy
+  abort_code?: string | null;
+  abort_at?: string | null;
+  abort_score?: number | null;
+  max_total_s?: number | null;
+}
+
+export type FaultRunMode = "measure" | "explore";
+
+/** Một bước khi tạo mẫu/lần chạy: một lỗi cơ bản trên một máy, bắt đầu sau start_after_s giây, giữ hold_s giây. */
+export interface FaultStepInput {
+  scenario: string;
+  host: string;
+  params: Record<string, string | number>;
+  start_after_s: number;
+  hold_s: number;
+}
+
+export interface StepPreview extends FaultStepInput {
+  idx: number;
+  end_s: number;
+  root_alert: string;
+  expected_alerts: string[];
+}
+
+/** Kết quả kiểm khô: chế độ gợi ý, tổng thời gian, máy dùng, cảnh báo mong đợi từng bước. */
+export interface StepsPreview {
+  mode_hint: FaultRunMode;
+  measure_ok: boolean;
+  total_s: number;
+  hosts: string[];
+  steps: StepPreview[];
+}
+
+export interface FaultTemplate {
+  id: number;
+  name: string;
+  description: string | null;
+  tags: string[];
+  steps: FaultStepInput[];
+  is_builtin: boolean;
+  version: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  preview: StepsPreview | null; // null: mẫu không còn hợp lệ
+}
+export type FaultStepStatus = "pending" | "running" | "recovering" | "done" | "failed" | "cancelled";
+
+export interface FaultRunStep {
+  idx: number;
+  scenario: string;
+  host: string;
+  params: Record<string, string | number>;
+  start_after_s: number;
+  hold_s: number;
+  root_alert: string;
+  expected_alerts: string[];
+  status: FaultStepStatus;
+  injected_at: string | null;
+  recovered_at: string | null;
+  stop_reason: string | null;
+  error: string | null;
+  first_detection_s: number | null;
+  root_detection_s: number | null;
+  root_resolved_s: number | null;
+  vm_clock_offset_s: number | null;
 }
 
 export interface FaultRunDetail extends FaultRun {
@@ -270,7 +369,58 @@ export interface FaultRunDetail extends FaultRun {
   eval_lag_s: number | null;
   config: Record<string, unknown> | null;
   alerts: { alert_episode_id: number; alertname: string; instance: string; role: "root" | "expected" | "extra" | "unrelated";
-            delay_s: number; received_at: string }[];
+            delay_s: number; received_at: string; step_idx?: number | null }[];
+  steps?: FaultRunStep[];
+  template_snapshot?: { id: number; name: string; version: number; steps: unknown[] } | null;
+  stop_on_alert?: boolean;
+  linger_s?: number;
+}
+
+// ---------------------------------------------------------- thống kê, báo cáo từng lần chạy (GĐ5 nâng cấp)
+export interface StatSummary {
+  runs: number;
+  n: number; // số lần có cảnh báo gốc = cỡ mẫu
+  few: boolean;
+  mean: number | null;
+  median: number | null;
+  p95: number | null;
+  min: number | null;
+  max: number | null;
+  q1: number | null;
+  q3: number | null;
+  stdev: number | null;
+}
+export interface StatReference { mean: number; suite: string; n: number }
+export interface CaseStat extends StatSummary {
+  case: string;
+  scenario: string;
+  host: string;
+  root_alert: string;
+  reference: StatReference | null;
+  points: { run_id: number; at: string; value: number }[];
+}
+export interface FaultStats {
+  min_samples: number;
+  total: number;
+  detected: number;
+  excluded: { explore: number; unfinished: number; invalid: number };
+  cases: CaseStat[];
+  matrix: { hosts: string[]; columns: { key: string; label: string }[];
+            cells: (StatSummary & { host: string; column: string; scenario: string })[] };
+}
+export interface FaultRunReport {
+  run: FaultRunDetail;
+  generated_at: string;
+  conclusion: { verdict: "detected" | "not_detected" | "invalid" | "aborted" | "failed"; text: string };
+  impact: FaultImpact & { source: "snapshot" | "live" | "none"; source_note: string };
+  abort_reason: string | null;
+  timeline: TimelineEvent[];
+  alerts: { role: "root" | "expected" | "extra" | "unrelated"; alertname: string; instance: string | null; host: string | null;
+            delay_s: number; step_idx: number | null }[];
+  recommendations: { rule: string; condition: string; general: boolean; title: string; evidence: string; advice: string }[];
+  omitted_rules: string[];
+  reference: StatReference | null;
+  samples: number | null;
 }
 
 export interface AuditEntry {
@@ -282,4 +432,85 @@ export interface AuditEntry {
   object_id: string | null;
   detail: Record<string, unknown> | null;
   client_ip: string | null;
+}
+
+/** Máy đang bị khóa bởi một lần chạy kịch bản lỗi (BR-06 mở rộng). */
+export interface HostLock {
+  host: string;
+  fault_run_id: number;
+  run_status: string;
+  case: string;
+  locked_at: string;
+}
+
+// ---------------------------------------------------------- giám sát trực tiếp lần chạy (GĐ3 nâng cấp)
+export interface ImpactMetric {
+  key: "probe_success" | "error_ratio" | "latency_p95" | "request_rate";
+  title: string;
+  unit: string;
+  bad: "up" | "down";
+  baseline: number | null;
+  current: number | null;
+  worst: number | null;
+  change_pct: number | null;
+  worst_change_pct: number | null;
+  spark: [number, number][];
+}
+
+/** Tải/trạng thái của đối tượng bị gây lỗi (unit "up": 1 = đang chạy, 0 = đã dừng); không tính vào điểm. */
+export interface ImpactTarget {
+  key: string;
+  title: string;
+  unit: "%" | "up" | "s" | "ratio";
+  bad: "up" | "down";
+  threshold: number | null;
+  baseline: number | null;
+  current: number | null;
+  worst: number | null;
+  change_pct: number | null;
+  worst_change_pct: number | null;
+  breached: boolean | null;
+  worst_breached: boolean | null;
+  spark: [number, number][];
+}
+
+export interface FaultImpact {
+  t0: string | null;
+  baseline_s: number;
+  start: string | null;
+  end: string | null;
+  step_s: number | null;
+  metrics_available: boolean;
+  metrics: ImpactMetric[];
+  probes: { instance: string; value: number | null }[];
+  roles: Record<"root" | "expected" | "extra" | "unrelated", number>;
+  score: number | null;
+  level: "low" | "medium" | "high" | null;
+  parts: Record<string, number>;
+  missing: string[];
+  targets?: ImpactTarget[]; // thiếu khi backend là bản cũ
+  floor_reasons?: string[];
+  shared_with?: number[]; // lần chạy khác trùng thời gian: điểm tính chung toàn lab
+  shared_active?: boolean; // trong số đó còn lần chạy đang hoạt động
+  gap_s?: number | null; // khoảng trống mẫu dài nhất lúc đang có lỗi (quá 2 chu kỳ scrape): điểm có thể thấp hơn thực tế
+  unavailable?: "no_data" | "expired" | "not_injected" | "prometheus_error" | null; // vì sao không có số liệu
+}
+
+export type EventSeverity = "critical" | "warning" | "info";
+
+export interface TimelineEvent {
+  id: string;
+  at: string;
+  kind: string;
+  severity: EventSeverity;
+  step_idx: number | null;
+  title: string;
+  detail: string | null;
+}
+
+export interface FaultTimeline {
+  now: string;
+  events: TimelineEvent[];
+  pending: { alertname: string; instance: string; host: string | null; severity: string }[];
+  prometheus_available: boolean;
 }

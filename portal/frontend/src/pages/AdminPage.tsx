@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
+import { Ago } from "../components/Ago";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { CustomSelect } from "../components/CustomSelect";
 import { KpiTile } from "../components/KpiTile";
@@ -13,7 +14,7 @@ import { useToast } from "../components/Toast";
 import { SkeletonTable } from "../components/Skeleton";
 import { Field, FormModal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
-import { ago, dateTime } from "../format";
+import { dateTime } from "../format";
 import { usePolling, type Polled } from "../hooks/usePolling";
 import type { HostDetail, Page, ServiceDetail, User } from "../types";
 import { useTitle } from "../hooks/useTitle";
@@ -329,7 +330,7 @@ function UsersTab({ users }: { users: Polled<Page<User>> }) {
                         </span>
                       </td>
                       <td className="muted nowrap" title={u.last_login_at ? dateTime(u.last_login_at) : undefined}>
-                        {u.last_login_at ? ago(u.last_login_at) : "Chưa đăng nhập"}
+                        {u.last_login_at ? <Ago at={u.last_login_at} /> : "Chưa đăng nhập"}
                       </td>
                       <td>
                         <div className="row-actions center">
@@ -417,7 +418,9 @@ const ACTION_LABEL: Record<string, string> = {
   password_change: "Đổi mật khẩu",
   create: "Tạo", update: "Sửa", delete: "Xóa", acknowledged: "Xác nhận sự cố", incident_note: "Ghi chú sự cố",
   false_positive: "Báo giả", closed: "Đóng sự cố", fault_start: "Chạy kịch bản lỗi", fault_stop: "Dừng kịch bản lỗi",
-  runbooks_reload: "Nạp lại runbook",
+  runbooks_reload: "Nạp lại runbook", template_create: "Tạo mẫu kịch bản", template_update: "Sửa mẫu kịch bản",
+  template_delete: "Xóa mẫu kịch bản", fault_unlock: "Nhả khóa máy bằng tay",
+  fault_emergency_stop: "Dừng khẩn cấp tất cả", fault_auto_abort: "Tự hủy kịch bản lỗi", lab_lock: "Khóa lab", lab_unlock: "Mở khóa lab",
 };
 const PAGE_SIZE = 50;
 
@@ -428,7 +431,7 @@ function actionTone(a: string): string {
   if (a === "create") return "act-create";
   if (a === "update" || a === "runbooks_reload") return "act-update";
   if (["acknowledged", "incident_note", "false_positive", "closed"].includes(a)) return "act-incident";
-  if (a.startsWith("fault_")) return "act-fault";
+  if (a.startsWith("fault_") || a.startsWith("template_") || a.startsWith("lab_")) return "act-fault";
   return "act-other";
 }
 
@@ -476,8 +479,8 @@ function AuditTab({ users }: { users: Page<User> | null }) {
             <tbody>
               {log.data.items.map((a) => (
                 <tr key={a.id}>
-                  <td className="nowrap" title={dateTime(a.at)}>{ago(a.at)}</td>
-                  <td>{a.user ? <b>{a.user}</b> : <span className="muted">—</span>}</td>
+                  <td className="nowrap" title={dateTime(a.at)}><Ago at={a.at} /></td>
+                  <td>{a.user ? <b>{a.user}</b> : <span className="muted">{a.action === "fault_auto_abort" ? "hệ thống" : "—"}</span>}</td>
                   <td><span className={`chip ${actionTone(a.action)}`}>{ACTION_LABEL[a.action] ?? a.action}</span></td>
                   <td>{a.object_type
                     ? <span className="chip-mono">{a.object_type}{a.object_id ? ` #${a.object_id}` : ""}</span>

@@ -22,6 +22,7 @@ from app.db.base import Database
 from app.services import runbooks as runbook_loader
 from app.services.inventory import seed_inventory
 from app.services.fault_runner import FaultRunner
+from app.services.fault_templates import seed_templates
 from app.services.fault_ssh import FaultSSH, OpenSSHFaultClient
 from app.services.login_guard import LoginGuard
 from app.services.lab_checks import LabChecks, LabChecksAPI
@@ -40,11 +41,22 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
             ensure_bootstrap_admin(db, application.state.settings, application.state.clock)
             if application.state.settings.seed_inventory:
                 seed_inventory(db)
+            try:
+                seed_templates(db, application.state.clock)  # mẫu kịch bản dựng sẵn
+            except Exception:  # thiếu bảng (chưa chạy migration): portal vẫn chạy
+                db.rollback()
             if application.state.settings.load_runbooks:
                 try:
                     runbook_loader.load(db, runbook_loader.resolve_dir(application.state.settings.runbooks_dir),
                                         application.state.clock)
                 except Exception:  # thiếu bảng hoặc thư mục: portal vẫn chạy, admin nạp lại sau
+                    db.rollback()
+            if application.state.fault_simulated:  # trước recover_on_startup: chụp bù cần lịch sử lỗi giả lập
+                from app.services.fake_faults import restore_history
+                try:
+                    runner_ssh = application.state.fault_runner.ssh
+                    runner_ssh.history[:0] = restore_history(db, application.state.clock.now())
+                except Exception:
                     db.rollback()
         runner: FaultRunner = application.state.fault_runner
         try:
@@ -65,7 +77,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
     app.state.login_guard = LoginGuard(settings.login_max_failures, settings.login_window_s, settings.login_lockout_s)
     if prometheus is None and settings.fake_prometheus:
         from app.services.fake_prometheus import SyntheticPrometheus
-        prometheus = SyntheticPrometheus()
+        prometheus = SyntheticPrometheus(app.state.clock)  # cùng đồng hồ với app (test: đồng hồ giả)
     app.state.prometheus = prometheus or PrometheusClient(settings.prometheus_url)  # test truyền bản giả
     # Chế độ xem thử (PORTAL_FAKE_PROMETHEUS=true): SSH, điều kiện đo và cảnh báo cũng giả lập -> KHÔNG BAO GIỜ gọi VM thật
     app.state.fault_simulated = bool(settings.fake_prometheus and fault_ssh is None)
@@ -78,9 +90,14 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
                 alert_ingest.ingest(db, payload, app.state.clock, app.state.alert_hooks)
 
         fault_ssh, lab_checks = SimulatedFaultSSH(app.state.clock, deliver), lab_checks or SimulatedLabChecks()
+        if hasattr(app.state.prometheus, "effects"):  # Prometheus giả phản ánh lỗi giả lập (phần ảnh hưởng, GĐ3)
+            app.state.prometheus.effects = fault_ssh.history
     ssh = fault_ssh or OpenSSHFaultClient(settings.lab_keys_dir, {"web": settings.vm_web_ip, "db": settings.vm_db_ip})
     app.state.fault_runner = FaultRunner(ssh, lab_checks or LabChecks(app.state.prometheus), app.state.clock,
-                                         app.state.db.SessionLocal, settings.fault_resolve_wait_s)
+                                         app.state.db.SessionLocal, settings.fault_resolve_wait_s,
+                                         prom=app.state.prometheus, prom_lost_s=settings.fault_prom_lost_s,
+                                         abort_countdown_s=settings.fault_abort_countdown_s,
+                                         cooldown_s=settings.fault_cooldown_s)
     # Hàm gọi khi có đợt cảnh báo firing mới: khớp với lần chạy kịch bản lỗi đang hoạt động
     app.state.alert_hooks = [app.state.fault_runner.on_firing]
 

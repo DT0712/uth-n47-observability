@@ -107,7 +107,7 @@ Frontend (`portal/frontend/src/`): `api/` (client fetch có token), `pages/` the
 | Chi tiết sự cố | operator | Thông tin, các đợt cảnh báo, dòng thời gian, nút xác nhận / ghi chú / báo giả / đóng; runbook hiển thị bên cạnh | UC06–UC10, FR-P10–11 |
 | Runbook | operator | Danh sách + nội dung Markdown | UC10 |
 | Ngưỡng | operator | Bảng `lab:threshold:*`, giá trị, trạng thái provisional/baselined, basis | UC11, FR-P12 |
-| Kịch bản lỗi | admin (xem: operator) | Form chạy (kịch bản, VM, tham số trong giới hạn, thời hạn); lần chạy đang hoạt động; lịch sử với thời gian phát hiện; xuất CSV/Markdown | UC16–UC18, FR-P13–15 |
+| Kịch bản lỗi | admin (xem: operator) | Chạy nhanh, thư viện và trình tạo kịch bản nhiều bước; giám sát trực tiếp; lịch sử, báo cáo, thống kê, so sánh; xuất CSV/Markdown ([chi tiết](giao-dien.md#5a-các-trang-kịch-bản-lỗi), [ADR-0010](adr/0010-kich-ban-nhieu-buoc-va-hai-che-do.md), [ADR-0011](adr/0011-co-che-bao-ve-kich-ban-loi.md)) | UC16–UC18, FR-P13–15 |
 | Quản trị | admin | Host/service (CRUD, ánh xạ nhãn Prometheus, dashboard Grafana); người dùng (tạo, khóa, đổi vai trò); nhật ký thao tác | UC13, UC14, FR-P07, FR-P16–17 |
 
 ## 6. Cấu hình
@@ -119,6 +119,10 @@ Thêm vào `.env.example` khi hiện thực (giá trị giả):
 | `PORTAL_DB_PASSWORD`, `PORTAL_JWT_SECRET`, `PORTAL_JWT_EXPIRE_MINUTES`, `PORTAL_BOOTSTRAP_ADMIN_*` | đã có | |
 | `PORTAL_WEBHOOK_TOKEN` | `change-me-lab-only` | Alertmanager và portal cùng đọc |
 | `PORTAL_FAULT_MAX_DURATION_S` | `840` | ≤ giới hạn 900 s của `obslab-fault` trừ biên an toàn |
+| `PORTAL_FAULT_PROM_LOST_S` | `60` | Mất Prometheus lâu hơn ngần này thì tự hủy lần chạy (mục 9) |
+| `PORTAL_FAULT_ABORT_COUNTDOWN_S` | `15` | Đếm ngược trước khi tự hủy |
+| `PORTAL_FAULT_ABORT_SCORE` | `70` | Điểm ảnh hưởng mặc định để tự hủy lần chạy `explore` |
+| `PORTAL_FAULT_COOLDOWN_S` | `60` | Thời gian nghỉ giữa hai lần chạy trên cùng máy |
 | `PORTAL_SEED_INVENTORY` | `true` | Nạp 3 VM mẫu khi bảng hosts trống |
 | `PORTAL_PROMETHEUS_URL`, `PORTAL_GRAFANA_PUBLIC_URL` | `http://prometheus:9090`, `http://localhost:3000` | URL trong mạng Compose và URL trình duyệt mở |
 
@@ -141,3 +145,60 @@ Thêm vào `.env.example` khi hiện thực (giá trị giả):
 - Đăng nhập sai nhiều lần: ghi audit và chậm phản hồi (1 s); không khóa tài khoản tự động (tránh tự khóa admin trong lab).
 - Hạn chế đã biết: JWT không thu hồi được trước khi hết hạn (khóa tài khoản có hiệu lực ngay nhờ kiểm tra mỗi request,
   nhưng đổi vai trò cũng vậy); Grafana ngoài phân quyền portal (ADR-0008).
+
+## 9. Cơ chế an toàn của kịch bản lỗi
+
+Hiện thực trong `services/fault_runner.py`; lớp cuối cùng vẫn là timer trên VM (ADR-0007).
+
+| Cơ chế | Áp dụng | Cách hoạt động |
+|---|---|---|
+| Tự hủy: mất Prometheus quá `PORTAL_FAULT_PROM_LOST_S` | `measure`, `explore` | Không quan sát được lab thì không tiếp tục gây lỗi |
+| Tự hủy: vượt tổng thời gian `max_total_s` quá 30 s | `measure`, `explore` | Phòng khi bước bị gây muộn hoặc chưa gỡ được |
+| Tự hủy: điểm "Ảnh hưởng người dùng" ≥ `abort_score` | chỉ `explore` | Dùng đúng điểm của `/runs/{id}/impact`, tính lại mỗi 15 s; đổi hoặc tắt được cho từng lần chạy |
+| Tự hủy: cảnh báo critical trên máy ngoài phạm vi | chỉ `explore` | Lỗi lan sang máy không thuộc lần chạy |
+| Dừng khẩn cấp tất cả (nút, `Ctrl+Shift+X`) | mọi lần chạy | `obslab-fault recover` song song trên mọi VM, kể cả máy không có lần chạy; VM không trả lời thì portal thử lại |
+| Xác nhận tên máy | lần chạy mới trên lab thật | Backend bắt buộc `confirm_hosts` đúng bằng tập máy sẽ bị gây lỗi; thiếu/sai trả 422 `host_confirm_required` và ghi audit `fault_start` (`rejected`) |
+| Thời gian nghỉ, khóa lab | lần chạy mới | Trả 409; khóa lab dùng khi đo baseline, không dừng lần đang chạy |
+
+- `measure` không bao giờ bị hủy theo ảnh hưởng, vì hủy sớm sẽ làm sai T0/T1 và thời gian phát hiện.
+- Trước khi tự hủy có đếm ngược; điều kiện hết trước đó thì chạy tiếp. Trong lúc đếm ngược không gây thêm bước mới.
+- Lần chạy bị hủy có `stop_reason = abort_code`, `abort_reason` ghi lý do, `valid = false`, kèm dòng audit
+  `fault_auto_abort` (người thực hiện rỗng = hệ thống) hoặc `fault_emergency_stop`.
+
+**Giới hạn: điểm ảnh hưởng tính trên toàn lab.** Các chỉ số (probe, lưu lượng nginx, 5xx, p95) là của cả lab, không tách
+được theo lần chạy. Khi có lần chạy khác trùng thời gian thì không xác định được lần nào gây ra ảnh hưởng, nên:
+
+- không lần chạy nào bị tự hủy theo ảnh hưởng (cả điểm lẫn cảnh báo ngoài phạm vi); hai điều kiện an toàn vẫn áp dụng;
+- trang chi tiết hiện "Đang có lần chạy khác, điểm ảnh hưởng tính chung toàn lab" (`shared_with`, `shared_active`);
+- "trùng thời gian" gồm cả lần chạy đã xong nhưng có lỗi sau T0, hoặc gỡ lỗi trong 60 s trước T0, vì điểm chấm theo mức tệ
+  nhất từ T0 và các chỉ số dùng `rate[1m]`.
+
+Vì vậy muốn cơ chế tự hủy theo ảnh hưởng có tác dụng, chỉ chạy một kịch bản `explore` tại một thời điểm. Giao diện chỉ hỏi
+xác nhận khi đóng tab hoặc bấm link ra khỏi phần Kịch bản lỗi; nút Back của trình duyệt chưa chặn được. Rời trang không dừng
+lần chạy: backend vẫn theo dõi và gỡ lỗi đúng hạn.
+
+## 10. Thống kê và báo cáo kịch bản lỗi
+
+- **Bộ lọc dùng chung** (`fault_stats.filter_runs`): lịch sử, thống kê và xuất file nhận cùng tham số (trạng thái, kịch bản,
+  máy, chế độ, hiệu lực, khoảng ngày theo lúc yêu cầu chạy), giao diện giữ bộ lọc trên URL.
+- **Thống kê chỉ tính lần chạy `measure` hợp lệ đã hoàn tất**; giá trị là thời gian tới cảnh báo gốc. `n` là số lần có cảnh báo
+  gốc, `runs` là số lần chạy. n < 5 thì ghi "ít mẫu". Phân vị nội suy tuyến tính. Cột so sánh lấy TB đo ở GĐ3
+  (`GD3_REFERENCE`, test so khớp với `docs/05-thu-nghiem/thoi-gian-phat-hien.md`).
+- **CSV**: mặc định đúng 21 cột như trước nâng cấp, `extended=1` thêm `abort_reason`, `mode`, `status`. `tests/test_csv_doi_chieu.py` phát lại 5 đợt đo của GĐ3 qua
+  portal rồi so từng giá trị với `tools/detection_time.py`. Khác nhau có chủ ý: CLI ghi `scenario` là `service-stop:nginx`, portal
+  ghi `service-stop` kèm `params`; portal gộp hai cột cảnh báo hệ quả thành `extra_alerts`.
+  **Khi đối chiếu với CLI**: lọc Chế độ = Đo rồi xuất, ghép hai file theo `case` + `injected_at`, không so nguyên dòng header.
+- **Chốt số liệu ảnh hưởng**: 3 phút sau khi gỡ lỗi, runner lưu kết quả `fault_impact` vào `fault_runs.impact_snapshot`, vì
+  Prometheus chỉ giữ 15 ngày. Áp dụng cho mọi lần chạy đã gây lỗi, kể cả tự hủy, dừng khẩn cấp, thất bại. `recover_on_startup`
+  chụp bù lần chạy kết thúc trước hoặc trong lúc backend tắt. Prometheus không phản hồi thì thử lại, giãn dần 15 giây → 5 phút.
+  Không chụp được thì lưu `{"unavailable": "no_data" | "expired"}` và báo cáo ghi "Không có số liệu" kèm lý do: `no_data` khi
+  Prometheus trả lời mà không có mẫu nào sau 1 giờ, `expired` khi quá 15 ngày.
+- **Số liệu gián đoạn**: trong lúc đang có lỗi mà hai mẫu cách nhau quá 2 chu kỳ scrape (30 giây, dung sai 1 giây) thì báo cáo và
+  thẻ Ảnh hưởng ghi "Số liệu bị gián đoạn, điểm có thể thấp hơn thực tế". Dò bằng `timestamp()` của `probe_success` và `nginx_up`,
+  vì truy vấn giá trị được Prometheus điền lại mẫu cũ tới 5 phút. Không xét chuỗi p95, 5xx, lưu lượng: chúng mất đi khi dịch vụ
+  dừng là do chính lỗi.
+- **Khuyến nghị sinh theo luật** (`services/run_report.py`), không dùng AI. Mỗi khuyến nghị ghi mã luật, điều kiện và bằng chứng.
+  Luật phát hiện D01–D13 xếp theo ưu tiên, lấy tối đa 5; chưa đủ 3 thì bổ sung luật chung C01–C06; luật khớp mà bị cắt được
+  liệt kê.
+- **Chạy lại** gửi `rerun_of`: backend lấy bước từ lần chạy cũ rồi kiểm như lần chạy mới (khóa, cooldown, preflight, xác nhận tên máy).
+- **In**: `styles/print.css`; bộ màu tối nằm trong `@media screen` nên bản in luôn dùng màu sáng.

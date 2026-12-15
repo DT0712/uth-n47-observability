@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
+import { Ago } from "../components/Ago";
 import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { SkeletonTable, SkeletonText } from "../components/Skeleton";
@@ -13,7 +14,7 @@ import { LoadFailed } from "../components/StatusPanel";
 import { TextDialog } from "../components/Dialog";
 import { useToast } from "../components/Toast";
 import { RunbookView } from "../components/RunbookView";
-import { ago, dateTime, EVENT_LABEL, time } from "../format";
+import { dateTime, EVENT_LABEL, time } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import type { IncidentDetail, IncidentEvent } from "../types";
 import { useTitle } from "../hooks/useTitle";
@@ -128,7 +129,7 @@ function InfoCard({ inc, error, onAck, onFalsePositive, onClose }: {
           <><dt>Nguồn</dt><dd><Link to={`/kich-ban-loi/${inc.fault_run_id}`}>Kịch bản lỗi #{inc.fault_run_id}</Link>
             {" "}<span className="muted">(thử nghiệm: phát hiện đúng, không phải báo giả)</span></dd></>
         )}
-        <dt>Mở lúc</dt><dd>{dateTime(inc.opened_at)} ({ago(inc.opened_at)})</dd>
+        <dt>Mở lúc</dt><dd>{dateTime(inc.opened_at)} (<Ago at={inc.opened_at} />)</dd>
         <dt>Xác nhận</dt><dd>{inc.acknowledged_at ? `${inc.acknowledged_by ?? "—"}, ${dateTime(inc.acknowledged_at)}` : "Chưa"}</dd>
         {inc.is_false_positive && <><dt>Lý do báo giả</dt><dd>{inc.false_positive_reason}</dd></>}
         {closed && <><dt>Đóng</dt><dd>{inc.closed_by ?? "—"}, {dateTime(inc.closed_at)}</dd>

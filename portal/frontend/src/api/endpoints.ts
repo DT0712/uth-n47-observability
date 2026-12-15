@@ -2,7 +2,7 @@
 import { api, download, qs } from "./client";
 import type {
   AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
-  RunbookSummary, TokenResponse, User,
+  RunbookSummary, TokenResponse, User, FaultRunMode, FaultStepInput, FaultTemplate, HostLock, EmergencyStopResult, LabLockState, StepsPreview, FaultImpact, FaultRunReport, FaultStats, FaultTimeline,
 } from "../types";
 
 export const login = (username: string, password: string) =>
@@ -65,26 +65,61 @@ export const getServiceMetrics = (id: number, range: MetricRange) =>
 export const getThresholds = () => api<Threshold[]>("/api/thresholds");
 
 // ---------------------------------------------------------- kịch bản lỗi, báo cáo (GĐ6 phần 4)
+// Tạo lần chạy theo đúng một cách: scenario + host (một lỗi, measure), steps (nhiều bước) hoặc template_id (mẫu)
 export interface FaultRunCreate {
-  scenario: string;
-  host: string;
-  params: Record<string, string | number>;
-  hold_s: number;
+  scenario?: string;
+  host?: string;
+  params?: Record<string, string | number>;
+  hold_s?: number;
+  steps?: FaultStepInput[];
+  template_id?: number;
+  rerun_of?: number; // chạy lại đúng các bước của lần chạy này
+  mode?: FaultRunMode;
   stop_on_alert: boolean;
   linger_s: number;
   require_clean: boolean;
+  abort_score?: number | null; // chỉ explore; null = không tự hủy theo điểm ảnh hưởng
   note?: string;
+  confirm_hosts?: string[]; // lab thật: bắt buộc, đúng tên mọi máy sẽ bị gây lỗi
 }
+export type FaultTemplateInput = { name: string; description?: string | null; tags: string[]; steps: FaultStepInput[] };
 
 export const getScenarios = () => api<FaultScenario[]>("/api/faults/scenarios");
 export const getPreflight = (host: string) => api<Preflight>(`/api/faults/preflight${qs({ host })}`);
-export const listRuns = (q: { status?: string; scenario?: string; host?: string; valid?: string; page?: number; page_size?: number }) =>
-  api<Page<FaultRun>>(`/api/faults/runs${qs(q)}`);
+/** Bộ lọc dùng chung cho lịch sử, thống kê, xuất báo cáo. from/to: ISO, theo lúc yêu cầu chạy, không gồm `to`. */
+export type RunQuery = { status?: string; scenario?: string; host?: string; mode?: string; valid?: string; from?: string; to?: string };
+export const listRuns = (q: RunQuery & { page?: number; page_size?: number }) => api<Page<FaultRun>>(`/api/faults/runs${qs(q)}`);
+export const getFaultStats = (q: RunQuery) => api<FaultStats>(`/api/faults/stats${qs(q)}`);
+export const getRunReport = (id: number) => api<FaultRunReport>(`/api/faults/runs/${id}/report`);
+export const downloadRunReport = (id: number) => download(`/api/faults/runs/${id}/report.md`);
 export const getRun = (id: number) => api<FaultRunDetail>(`/api/faults/runs/${id}`);
 export const startRun = (body: FaultRunCreate) => api<FaultRun>("/api/faults/runs", { method: "POST", body: JSON.stringify(body) });
 export const stopRun = (id: number) => api<FaultRun>(`/api/faults/runs/${id}/stop`, { method: "POST" });
-export const downloadReport = (format: "csv" | "md", validOnly: boolean) =>
-  download(`/api/reports/fault-runs${qs({ format, valid_only: validOnly })}`);
+export const listTemplates = () => api<FaultTemplate[]>("/api/faults/templates");
+export const getTemplate = (id: number) => api<FaultTemplate>(`/api/faults/templates/${id}`);
+export const createTemplate = (b: FaultTemplateInput) => api<FaultTemplate>("/api/faults/templates", json("POST", b));
+export const updateTemplate = (id: number, b: Partial<FaultTemplateInput>) =>
+  api<FaultTemplate>(`/api/faults/templates/${id}`, json("PATCH", b));
+export const deleteTemplate = (id: number) => api<void>(`/api/faults/templates/${id}`, { method: "DELETE" });
+export const getRunImpact = (id: number) => api<FaultImpact>(`/api/faults/runs/${id}/impact`);
+export const getRunTimeline = (id: number) => api<FaultTimeline>(`/api/faults/runs/${id}/timeline`);
+export const getHostMetricsWindow = (id: number, start: string, end: string, metrics?: string) =>
+  api<MetricSeriesSet>(`/api/hosts/${id}/metrics${qs({ start, end, metrics })}`);
+export const getServiceMetricsWindow = (id: number, start: string, end: string) =>
+  api<MetricSeriesSet>(`/api/services/${id}/metrics${qs({ start, end })}`);
+export const emergencyStop = () => api<EmergencyStopResult>("/api/faults/emergency-stop", { method: "POST" });
+export const getLabLock = () => api<LabLockState>("/api/faults/lab-lock");
+export const setLabLock = (locked: boolean, reason?: string) =>
+  api<LabLockState>("/api/faults/lab-lock", json("PUT", { locked, ...(reason ? { reason } : {}) }));
+export const listLocks = () => api<HostLock[]>("/api/faults/locks");
+export const releaseLock = (host: string, confirm: string, reason: string) =>
+  api<{ host: string; fault_run_id: number | null; run_status: string | null; cut_steps: number[] }>(
+    `/api/faults/locks/${host}/release`, json("POST", { confirm, reason }));
+export const validateSteps = (steps: FaultStepInput[]) => api<StepsPreview>("/api/faults/templates/validate", json("POST", { steps }));
+/** Xuất đúng các lần chạy khớp bộ lọc của lịch sử (không lọc thì gồm cả khám phá, không hợp lệ, chưa hoàn tất).
+ *  extended: CSV thêm cột abort_reason, mode, status; mặc định giữ 21 cột để đối chiếu với tools/detection_time.py. */
+export const downloadReport = (format: "csv" | "md", q: RunQuery, extended = false) =>
+  download(`/api/reports/fault-runs${qs({ ...q, format, valid_only: false, mode: q.mode ?? "all", status: q.status ?? "all", ...(extended ? { extended: 1 } : {}) })}`);
 
 // ---------------------------------------------------------- quản trị, đổi mật khẩu (GĐ6 phần 5)
 export type HostInput = { name: string; address?: string | null; prom_instance: string; grafana_dashboard_uid?: string | null;

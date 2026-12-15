@@ -12,21 +12,23 @@ Tên sản phẩm hiển thị: **Obslab Portal**. Giao diện tiếng Việt, t
 - **Ít màu, màu có nghĩa:** màu đậm chỉ dùng cho trạng thái (UP/DOWN, mức độ) và mục menu đang chọn. Ô KPI dùng màu pastel.
 - **Font không chân**, chữ xám đậm; tiêu đề thẻ cỡ vừa, nhãn phụ nhỏ và xám nhạt hơn; số liệu quan trọng cỡ to.
 - **Icon nét mảnh** (bộ `lucide-react`, nét 1,5 px), một màu theo ô chứa nó.
-- Chỉ có giao diện sáng ở phiên bản này.
+- Có giao diện **sáng và tối** (nút Sáng/Tối trên thanh menu, `data-theme` trên `<html>`) và chế độ **Trình chiếu** (mục 7a); ba
+  thứ kết hợp được với nhau.
 
 ## 2. Bộ màu và chữ (design tokens)
 
-Khai báo thành biến CSS trong một file duy nhất (`src/styles/tokens.css`); component không ghi mã màu trực tiếp.
+Khai báo thành biến CSS trong một file duy nhất (`src/styles/tokens.css`); component không ghi mã màu trực tiếp. Bảng dưới là
+giá trị của giao diện sáng; giao diện tối và Trình chiếu đặt lại cùng tên biến trong file đó.
 
 | Token | Giá trị | Dùng cho |
 |---|---|---|
-| `--bg-page` | `#F7F8FA` | Nền trang |
+| `--bg-page` | `#F5F8F8` | Nền trang |
 | `--bg-card` | `#F1F3F5` | Nền thẻ |
 | `--bg-surface` | `#FFFFFF` | Thanh menu, ô nhập, bảng bên trong thẻ |
 | `--text` | `#1F2933` | Chữ chính |
-| `--text-muted` | `#6B7280` | Nhãn phụ, chú thích, trục biểu đồ |
+| `--text-muted` | `#616875` | Nhãn phụ, chú thích, trục biểu đồ |
 | `--line` | `#E4E7EB` | Lưới biểu đồ, đường kẻ bảng |
-| `--nav-active` | `#1C2B3A` | Nút viên thuốc của mục menu đang chọn (chữ trắng) |
+| `--nav-active` | `#0F766E` (`--brand-700`) | Mục menu đang chọn, nút chính |
 | `--radius-card` / `--radius-pill` | `12px` / `999px` | Bo góc thẻ / nút viên thuốc, chip, badge |
 
 **Ô KPI pastel** (nền / icon):
@@ -34,9 +36,9 @@ Khai báo thành biến CSS trong một file duy nhất (`src/styles/tokens.css`
 | Tên | Nền | Icon |
 |---|---|---|
 | Cam đào | `#FDEBDD` | `#D9692F` |
-| Tím nhạt | `#EEEAFB` | `#7356D6` |
+| Tím nhạt | `#EEEAFB` | `#6A4BD0` |
 | Hồng | `#FCE8EF` | `#C9416F` |
-| Xanh dương nhạt | `#E3EEFB` | `#2D6CD2` |
+| Xanh dương nhạt | `#E3EEFB` | `#2560BF` |
 | Xanh bạc hà | `#DDF3EA` | `#1E8F6A` |
 
 **Trạng thái và mức độ** (badge viên thuốc, chữ trắng, luôn kèm chữ chứ không chỉ màu):
@@ -115,21 +117,55 @@ Dùng cùng khung (menu, breadcrumb, chip, khoảng thời gian) và cùng thẻ
 | Sự cố (danh sách) | Chip lọc trạng thái/mức độ/máy/cảnh báo; một thẻ bảng rộng, phân trang |
 | Sự cố (chi tiết) | 2 cột: trái là thông tin + các đợt cảnh báo + dòng thời gian + nút thao tác (Xác nhận, Ghi chú, Báo giả, Đóng); phải là runbook |
 | Runbook | Danh sách bên trái, nội dung Markdown bên phải |
-| Kịch bản lỗi | Thẻ form chạy (admin); thẻ lần chạy đang hoạt động với đồng hồ đếm và các cảnh báo đã nhận; bảng lịch sử với thời gian phát hiện; nút xuất CSV/Markdown |
+| Kịch bản lỗi | 7 trang: danh sách, thư viện, trình tạo, chi tiết, báo cáo, thống kê, so sánh; xem mục 5a |
 | Ngưỡng | Bảng: tên, giá trị, badge provisional/baselined, cơ sở |
 | Quản trị | Tab: Máy & dịch vụ, Người dùng, Nhật ký thao tác; mỗi tab một thẻ bảng + form trong hộp thoại |
+
+## 5a. Các trang Kịch bản lỗi
+
+| Trang | Đường dẫn | Nội dung |
+|---|---|---|
+| Danh sách | `/kich-ban-loi` | Form chạy nhanh kèm điều kiện đo, lần đang chạy, khóa lab, khóa máy (admin); lịch sử có bộ lọc trên URL, chọn 2 lần để so sánh, xuất CSV/Markdown |
+| Thư viện | `/kich-ban-loi/thu-vien` | Thẻ mẫu có dòng thời gian thu nhỏ; chạy, nhân bản; sửa, xóa mẫu tự tạo |
+| Trình tạo | `/kich-ban-loi/thu-vien/moi`, `/:id/sua` | Trái là thông tin và các bước, phải là xem trước; backend kiểm khô sau mỗi lần sửa, lỗi hiện ngay tại bước |
+| Chi tiết | `/kich-ban-loi/:id` | Pha, đếm ngược, banner tự hủy, ảnh hưởng, biểu đồ có mốc, luồng sự kiện, sơ đồ lab, các bước, cảnh báo đã khớp |
+| Báo cáo | `/kich-ban-loi/:id/bao-cao` | Kết luận, ảnh hưởng, cảnh báo theo vai trò, khuyến nghị, dòng thời gian; tải Markdown, in |
+| Thống kê | `/kich-ban-loi/thong-ke` | Ô số, bảng theo trường hợp, hộp phân bố, xu hướng, heatmap máy × kịch bản kèm dạng bảng |
+| So sánh | `/kich-ban-loi/so-sanh?a=&b=` | Hai lần chạy cạnh nhau, biểu đồ chồng theo thời gian từ T0 |
+
+- **Màu chế độ:** Đo xanh dương, Khám phá tím; luôn kèm chữ. Bước trên dòng thời gian tô theo loại lỗi và đánh số; bước chưa tới
+  giờ viền chấm, nền trong.
+- **Dừng khẩn cấp tất cả** luôn ở góc phải trên cùng của danh sách, thư viện và trang lần đang chạy; phím `Ctrl+Shift+X` ở mọi trang.
+- **Hỏi backend:** 3 s ở trang đang chạy, 5 s cho dải NOC. `usePolling` giữ nguyên tham chiếu của phần dữ liệu không đổi
+  (`hooks/share.ts`), thẻ và biểu đồ là `React.memo`, nên lần hỏi không có gì mới thì không thẻ nào vẽ lại. Đồng hồ đếm và chữ
+  "5 phút trước" (`Ago`) tự chạy riêng.
+- **Từng thẻ tự báo trạng thái của mình:** đang tải là `Skeleton`, rỗng là `Empty`, hỏng là `ErrorBox` kèm tên phần bị hỏng; một API
+  hỏng không che các thẻ khác, và lỗi không bị hiện thành "không có lần chạy".
+
+### Chú giải chỉ số
+
+Nút "?" (`Help` trong `components/Term.tsx`) đứng cạnh T0, T1, thời gian phát hiện, cảnh báo đầu tiên, resolved, p95 (thống kê và
+latency), điểm ảnh hưởng, sàn điểm, Đo/Khám phá, vai trò cảnh báo, trễ đánh giá luật, lệch đồng hồ, điều kiện đo, "ít mẫu". Nội
+dung nằm ở **một bảng duy nhất** `TERMS`; đổi công thức hay ngưỡng ở backend thì sửa ở đó. Mở bằng rê chuột, Tab tới hoặc bấm; Esc
+chỉ đóng chú giải, không đóng hộp thoại đang chứa nó; trình đọc màn hình đọc qua `aria-describedby`. Không in ra giấy.
 
 ## 6. Thành phần dùng lại
 
 `AppHeader` (menu viên thuốc, ô người dùng), `PageToolbar` (breadcrumb, chip, khoảng thời gian), `Card`, `KpiTile`,
-`StatusBadge`, `SeverityBadge`, `LineChartCard`, `GaugeCard`, `DonutCard`, `DataTable`, `EmptyState`, `ErrorState`.
-Thư viện biểu đồ chốt ở GĐ6 (ứng viên: Recharts); tiêu chí: đường mảnh, tùy biến trục/lưới, có donut và vẽ được bán nguyệt.
+`StatusBadge`, `SeverityBadge`, `LineChartCard`, `GaugeCard`, `DonutCard`, `EChart`, `Skeleton`, `Empty`, `ErrorBox`,
+`FormModal`/`Field`, `StepTimeline` (dòng thời gian các bước), `Help` (chú giải chỉ số), `Ago` (thời gian tương đối tự chạy).
+Thư viện biểu đồ: **Apache ECharts** (chỉ nạp phần dùng tới).
 
 ## 7. Khả năng tiếp cận
 
 - Màu không phải kênh duy nhất: badge luôn có chữ, chấm trạng thái kèm chữ "Online"/"DOWN".
 - Tương phản chữ trên nền ≥ 4,5 : 1 (chữ trắng trên badge màu đậm; chữ `--text` trên nền pastel).
 - Điều hướng được bằng bàn phím; ô focus có viền rõ.
+- Hộp thoại (`hooks/useDialogFocus.ts`): mở thì đưa tiêu điểm vào trong, Tab quay vòng bên trong, đóng thì trả về nút đã mở. Cao hơn
+  màn hình thì cuộn bên trong, hàng nút luôn nhìn thấy.
+- Biểu đồ và sơ đồ có `aria-label`; heatmap và sơ đồ lab có thêm dạng bảng hoặc danh sách nút cho bàn phím.
+- Lỗi của ô nhập nối bằng `aria-invalid` và `aria-describedby`.
+- `prefers-reduced-motion`: một luật chung trong `pages.css` tắt mọi animation và transition.
 - Đang tải: skeleton (`role="status"`, nhãn "Đang tải …") giữ đúng bố cục; tắt nhấp nháy khi người dùng chọn giảm chuyển động.
 - Kết quả thao tác: toast góc dưới phải (thành công `aria-live="polite"`, 4 s; lỗi `role="alert"`, 8 s, có nút đóng).
   Lỗi cần sửa trong form vẫn hiện tại form.
@@ -153,7 +189,8 @@ Thư viện biểu đồ chốt ở GĐ6 (ứng viên: Recharts); tiêu chí: đ
   giữ 3 cột; ô số trong bảng ở cột hẹp được xuống dòng, thời gian và tiêu đề cột thì không.
 - Nút **Trình chiếu** trên thanh menu (nhớ qua `localStorage`) gắn `data-present` lên `<html>`:
   - chữ to hơn 15 %: cỡ chữ dùng `rem`, chỉ đổi cỡ chữ gốc 16 → 18,4 px; khoảng cách giữ nguyên;
-  - tương phản cao hơn: chữ phụ `#3b4550`, đường kẻ `#c3cbd4`, thẻ nền trắng có viền, nền ô KPI đậm hơn;
+  - tương phản cao hơn: chữ phụ `#3b4550`, đường kẻ `#c3cbd4`, thẻ nền trắng có viền, nền ô KPI đậm hơn; khi đang ở giao diện tối
+    thì dùng bộ màu riêng (giữ nền tối, chữ và đường kẻ sáng hơn), không lấy bộ màu sáng;
   - biểu đồ vẽ lại với chữ to hơn, nét 2,5 px;
   - dưới 1600 px Tổng quan chuyển 2 cột, cột sự cố/máy chủ xuống dưới và trải hết chiều ngang.
 - **Màn hình NOC** (`components/NocLayer.tsx`, `styles/noc.css`), chỉ có trong chế độ Trình chiếu:
@@ -161,6 +198,8 @@ Thư viện biểu đồ chốt ở GĐ6 (ứng viên: Recharts); tiêu chí: đ
     lên mép trên, rê chuột (hoặc Tab tới) mới trượt xuống;
   - dải trạng thái nền xanh đậm: chấm LIVE nhấp nháy (xám khi mất kết nối), "HỆ THỐNG ỔN ĐỊNH" xanh hoặc
     "ĐANG CÓ SỰ CỐ: N" đỏ (đếm sự cố chưa đóng, hỏi mỗi 5 s), đồng hồ lớn, nút Tự xoay, Âm báo, Toàn màn hình, Thoát;
+  - có kịch bản lỗi đang chạy thì dải hiện thêm ô tím "#N tên, trạng thái, đã chạy m:ss" (nhiều lần chạy thì kèm "+n"), hỏi mỗi
+    5 s, bấm để mở trang giám sát: người xem biết ngay sự cố trên màn hình là do thử nghiệm;
   - sự cố **mới** (id chưa thấy kể từ lúc bật chế độ; sự cố có sẵn không báo): viền màn hình phát sáng đỏ 3 nhịp
     (~3,6 s), thẻ thông báo giữa màn hình (tên cảnh báo, máy, mức độ, nhãn "THỬ NGHIỆM · kịch bản #N") tự ẩn sau 6 s,
     bấm để ẩn sớm; mọi dữ liệu trên trang tải lại ngay và dòng mới trong bảng sự cố nháy nền đỏ nhạt ~7 s;

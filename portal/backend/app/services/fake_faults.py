@@ -12,10 +12,14 @@ import logging
 import random
 import threading
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.clock import Clock
+from app.db import models as m
 from app.services.fault_catalog import SERVICE_ROOT
 from app.services.fault_ssh import FaultSSHError
 
@@ -27,13 +31,25 @@ DETECT_MEAN_S = {"NginxDown": 39.4, "ServiceDown": 47.0, "PostgresDown": 53.0, "
 ROOT = {"cpu": "HostHighCpu", "memory": "HostHighMemory", "disk": "HostDiskAlmostFull", "latency": "ServiceHighLatency",
         "errors": "ServiceHighErrorRate"}
 SEVERITY = {"NginxDown": "critical", "ServiceDown": "critical", "PostgresDown": "critical"}
+HISTORY_MAX = 200
 RESOLVE_S = 28.0  # resolved của cảnh báo gốc tới sau khi gỡ lỗi (đo được 27–59 s)
+
+
+def restore_history(db: Session, now: datetime) -> list[dict[str, Any]]:
+    """Dựng lại lịch sử lỗi giả lập từ các bước đã lưu, để sau khi backend khởi động lại Prometheus giả vẫn "nhớ" lỗi cũ như
+    Prometheus thật. Bước còn dở lúc backend tắt: lỗi giả lập mất cùng tiến trình nên kết thúc tại `now`."""
+    steps = db.scalars(select(m.FaultRunStep).where(m.FaultRunStep.injected_at.is_not(None))
+                       .order_by(m.FaultRunStep.injected_at.desc()).limit(HISTORY_MAX)).all()
+    return [{"scenario": s.scenario, "host": s.host, "params": {k: str(v) for k, v in s.params.items()},
+             "start": s.injected_at.timestamp(), "end": (s.recovered_at or now).timestamp()} for s in reversed(steps)]
 
 
 class SimulatedFaultSSH:
     def __init__(self, clock: Clock, deliver: Callable[[dict], None], speed: float = 1.0) -> None:
         self.clock, self.deliver, self.speed = clock, deliver, speed
         self.active: dict[str, dict[str, Any]] = {}
+        # Lịch sử lỗi đã "gây" (cả đang chạy, end=None): SyntheticPrometheus đọc để chỉ số phản ánh lỗi (xem thử GĐ3)
+        self.history: list[dict[str, Any]] = []
         self._lock = threading.Lock()
 
     def _alert(self, run: dict, status: str) -> dict:
@@ -69,7 +85,8 @@ class SimulatedFaultSSH:
                 st = self.active.get(host)
                 return {"ok": True, "action": "status", "host": host, "ts": ts, "active": bool(st),
                         **({"scenario": st["scenario"]} if st else {})}
-            scenario, action = words[0], words[1]
+            recover = words == ["recover"]  # gỡ mọi lỗi, như obslab-fault recover
+            scenario, action = ("", "stop") if recover else (words[0], words[1])
             if action == "start":
                 if host in self.active:
                     raise FaultSSHError("đang có kịch bản khác chạy trên VM này (xem status)", 3)
@@ -79,6 +96,9 @@ class SimulatedFaultSSH:
                 run = {"scenario": scenario, "host": host, "service": service, "root": root,
                        "fingerprint": f"sim-{host}-{root}-{int(ts)}", "starts_at": None, "fired": False}
                 self.active[host] = run
+                run["effect"] = {"scenario": scenario, "host": host, "params": params, "start": ts, "end": None}
+                self.history.append(run["effect"])
+                del self.history[:-HISTORY_MAX]
                 delay = DETECT_MEAN_S[root] + random.uniform(-4, 4) - 5  # −5: portal nhận sau group_wait
 
                 def fire() -> None:
@@ -92,9 +112,11 @@ class SimulatedFaultSSH:
                 return {"ok": True, "action": "start", "host": host, "ts": ts, "active": True, "scenario": scenario,
                         "params": " ".join(words[2:]), "started_ts": ts, "until_ts": ts + float(params.get("duration", 300))}
             run = self.active.pop(host, None)
+            if run:
+                run["effect"]["end"] = ts
         if run and run["fired"]:
             self._later(RESOLVE_S + random.uniform(0, 4), lambda: self._send(run, "resolved"))
-        return {"ok": True, "action": "stop", "host": host, "ts": ts, "active": False}
+        return {"ok": True, "action": "recover" if recover else "stop", "host": host, "ts": ts, "active": False}
 
 
 class SimulatedLabChecks:

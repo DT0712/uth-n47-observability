@@ -3,12 +3,13 @@ import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useFlashClass } from "../display";
+import { Ago } from "../components/Ago";
 import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { CustomSelect } from "../components/CustomSelect";
 import { SkeletonTable } from "../components/Skeleton";
 import { Pagination } from "../components/Pagination";
-import { ago, time } from "../format";
+import { time } from "../format";
 import { usePolling } from "../hooks/usePolling";
 import { useTitle } from "../hooks/useTitle";
 
@@ -140,7 +141,7 @@ export function IncidentListPage() {
                   <td><IncidentStatusBadge status={i.status} firing={i.firing} /></td>
                   <td className="num">{i.episode_count}</td>
                   <td className="muted">{i.summary ?? "—"}</td>
-                  <td className="nowrap" title={time(i.opened_at)}>{ago(i.opened_at)}</td>
+                  <td className="nowrap" title={time(i.opened_at)}><Ago at={i.opened_at} /></td>
                 </tr>
               ))}
             </tbody>

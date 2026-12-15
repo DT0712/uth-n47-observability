@@ -43,7 +43,13 @@ docs/02-thiet-ke/tham-khao/
 
 # Môi trường Python/Node cục bộ của portal
 portal/backend/.venv/
-portal/backend/*.db
+# CSDL SQLite cục bộ/tạm (portal-dev.db, portal-preview.db...) và file kèm theo của SQLite
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 portal/frontend/node_modules/
 __pycache__/
 .pytest_cache/

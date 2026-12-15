@@ -1,5 +1,6 @@
 // Hộp thoại nhập lý do / kết luận (báo giả, đóng sự cố). Esc hoặc bấm nền để hủy.
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 export interface DialogProps {
   title: string;
@@ -16,6 +17,7 @@ export function TextDialog({ title, label, hint, submitLabel, minLength, onSubmi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const box = useDialogFocus<HTMLFormElement>();
 
   useEffect(() => {
     ref.current?.focus();
@@ -42,7 +44,7 @@ export function TextDialog({ title, label, hint, submitLabel, minLength, onSubmi
   const tooShort = text.trim().length < minLength;
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="dialog" role="dialog" aria-modal="true" aria-label={title} onSubmit={submit}>
+      <form ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={title} onSubmit={submit}>
         <h2>{title}</h2>
         <div className="field">
           <label htmlFor="dialog-text">{label}</label>

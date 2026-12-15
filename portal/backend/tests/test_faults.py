@@ -31,6 +31,7 @@ def am_alert(name, host="web", instance=None, fp=None, status="firing", starts=N
 
 def start(client, h, **body):
     data = {"scenario": "cpu", "host": "web", "hold_s": 240, **body}
+    data.setdefault("confirm_hosts", [data["host"]])  # app test chạy như lab thật (SSH giả, không phải chế độ xem thử)
     return client.post("/api/faults/runs", headers=h, json=data)
 
 

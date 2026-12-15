@@ -75,8 +75,40 @@ flowchart LR
 | UC13 | Quản lý host/service | Admin | M | Danh sách đối tượng hiển thị trên portal, ánh xạ tới nhãn Prometheus |
 | UC14 | Quản lý người dùng & vai trò | Admin | S | Tối thiểu: tạo/khoá tài khoản, gán vai trò |
 | UC15 | Quản lý runbook | Admin | C | Phiên bản đầu nạp từ `runbooks/*.md`; sửa trên UI để sau |
-| UC16 | Chạy kịch bản lỗi | Admin | M | CPU cao, disk đầy, dừng service; có thời hạn; BR-05, BR-06 |
-| UC17 | Xem kết quả & thời gian phát hiện | Operator, Admin | M | Tự khớp cảnh báo với lần chạy |
-| UC18 | Xuất báo cáo thử nghiệm | Admin | S | CSV + Markdown |
+| UC16 | Chạy kịch bản lỗi | Admin | M | Chạy nhanh một lỗi hoặc chạy mẫu nhiều bước; có thời hạn, tự hủy, dừng khẩn cấp; BR-05, BR-06, [ADR-0010](../02-thiet-ke/adr/0010-kich-ban-nhieu-buoc-va-hai-che-do.md), [ADR-0011](../02-thiet-ke/adr/0011-co-che-bao-ve-kich-ban-loi.md) |
+| UC17 | Xem kết quả & thời gian phát hiện | Operator, Admin | M | Giám sát trực tiếp, thống kê, so sánh; tự khớp cảnh báo với từng bước |
+| UC18 | Xuất báo cáo thử nghiệm | Admin | S | CSV + Markdown theo bộ lọc. Báo cáo của từng lần chạy thuộc UC17, operator cũng xem và tải được |
 
 \* MoSCoW: **M** = phải có, **S** = nên có, **C** = có thì tốt. Nếu trễ tiến độ, cắt từ C rồi tới S.
+
+## Chi tiết UC16–UC18 (kịch bản lỗi)
+
+### UC16 Chạy kịch bản lỗi
+
+- **Điều kiện trước:** admin đã đăng nhập; lab không bị khóa; mọi máy của kịch bản đều rảnh và đã nghỉ đủ 60 s từ lần gỡ lỗi gần nhất.
+- **Luồng chính:**
+  1. Admin điền form "Chạy kịch bản lỗi" (một lỗi), hoặc chọn mẫu trong Thư viện (nhiều bước), hoặc bấm "Chạy lại với cấu hình này".
+  2. Portal hiện điều kiện đo của từng máy và chế độ: `measure` (một bước, tính thống kê) hoặc `explore`.
+  3. Trên lab thật, admin gõ lại tên các máy sẽ bị gây lỗi; backend kiểm lại.
+  4. Portal khóa máy, gây lỗi từng bước qua SSH (ADR-0007), ghi T0 theo từng bước.
+  5. Trang giám sát hiện pha, thời gian còn lại, ảnh hưởng, sơ đồ lab và luồng sự kiện.
+  6. Gỡ lỗi khi đã nhận cảnh báo gốc, hết thời gian giữ, hoặc xong mọi bước; chờ resolved; nhả khóa máy; chốt số liệu ảnh hưởng.
+- **Luồng khác:**
+  - Máy bận, lab khóa, chưa nghỉ đủ → 409, không đụng tới VM. Sai tên máy → 422, ghi nhật ký.
+  - Admin dừng một lần chạy, hoặc **dừng khẩn cấp tất cả** (nút, `Ctrl+Shift+X`).
+  - Portal **tự hủy** sau đếm ngược 15 s: mất Prometheus, quá thời gian; riêng `explore` thêm điểm ảnh hưởng chạm ngưỡng hoặc cảnh báo
+    critical ngoài phạm vi.
+  - VM không trả lời → portal thử gỡ lại; timer trên VM vẫn tự gỡ. Admin nhả khóa máy bằng tay khi cần, kèm lý do.
+- **Quản lý mẫu:** tạo, nhân bản, sửa, xóa mẫu tự tạo; mẫu dựng sẵn chỉ xem và nhân bản.
+
+### UC17 Xem kết quả & thời gian phát hiện
+
+- Operator xem được mọi trang (lịch sử, thư viện, giám sát, báo cáo, thống kê, so sánh), không có nút gây lỗi.
+- **Thống kê** chỉ tính lần chạy `measure` hợp lệ đã hoàn tất; dưới 5 mẫu ghi "ít mẫu". Mọi chỉ số có chú giải tại chỗ.
+- **Báo cáo từng lần chạy** (sau khi kết thúc): kết luận, ảnh hưởng, cảnh báo theo vai trò, 3–5 khuyến nghị sinh theo luật kèm bằng
+  chứng; tải Markdown hoặc in. Số liệu thiếu hoặc gián đoạn thì ghi rõ, không để trống.
+
+### UC18 Xuất báo cáo thử nghiệm
+
+- Admin xuất CSV hoặc Markdown theo bộ lọc của trang lịch sử. CSV mặc định 21 cột, đối chiếu được với `tools/detection_time.py`; tùy
+  chọn thêm cột lý do hủy, chế độ, trạng thái.

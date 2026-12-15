@@ -3,12 +3,13 @@ import { Check, Copy, Cpu, Database, ExternalLink, Globe } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import * as ep from "../../api/endpoints";
+import { Ago } from "../../components/Ago";
 import { IncidentStatusBadge, SeverityBadge } from "../../components/Badges";
 import { Card, Empty, ErrorBox } from "../../components/Card";
 import { CustomSelect } from "../../components/CustomSelect";
 import { SkeletonChart } from "../../components/Skeleton";
 import { LineChartCard } from "../../components/charts";
-import { ago, pct } from "../../format";
+import { pct } from "../../format";
 import { dashboardUid, GRAFANA_PANELS, soloUrl, withRange } from "../../grafana";
 import type { IncidentSummary, MetricSeries, MetricSeriesSet } from "../../types";
 
@@ -147,7 +148,7 @@ export function IncidentsCard({ items, title = "Sự cố liên quan" }: { items
                 <td><SeverityBadge severity={i.severity} /></td>
                 <td><Link to={`/su-co/${i.id}`}>{i.alertname}</Link></td>
                 <td><IncidentStatusBadge status={i.status} firing={i.firing} /></td>
-                <td className="muted">{ago(i.opened_at)}</td>
+                <td className="muted"><Ago at={i.opened_at} /></td>
               </tr>
             ))}
           </tbody>

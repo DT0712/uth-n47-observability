@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     vm_db_ip: str = Field("192.168.56.12", alias="VM_DB_IP")
     fault_background: bool = Field(True, alias="PORTAL_FAULT_BACKGROUND")  # luồng nền theo dõi lần chạy (test tắt)
     fault_resolve_wait_s: float = Field(180, alias="PORTAL_FAULT_RESOLVE_WAIT_S", ge=0)
+    # Cơ chế an toàn (GĐ4 nâng cấp, services/fault_runner.py)
+    fault_prom_lost_s: float = Field(60, alias="PORTAL_FAULT_PROM_LOST_S", ge=5)  # mất Prometheus quá lâu: tự hủy
+    fault_abort_countdown_s: float = Field(15, alias="PORTAL_FAULT_ABORT_COUNTDOWN_S", ge=0)  # đếm ngược trước khi tự hủy
+    fault_abort_score: int = Field(70, alias="PORTAL_FAULT_ABORT_SCORE", ge=1, le=100)  # explore: điểm ảnh hưởng mặc định
+    fault_cooldown_s: float = Field(60, alias="PORTAL_FAULT_COOLDOWN_S", ge=0)  # nghỉ giữa hai lần chạy trên cùng máy
 
     # Nạp 3 VM mẫu (monitor, web, db) khi bảng hosts còn trống
     seed_inventory: bool = Field(True, alias="PORTAL_SEED_INVENTORY")

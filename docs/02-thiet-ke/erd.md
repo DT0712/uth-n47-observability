@@ -16,6 +16,12 @@ erDiagram
   fault_runs ||--o{ fault_run_alerts : "khớp"
   alert_episodes ||--o{ fault_run_alerts : "được khớp"
   fault_runs |o--o{ incidents : "gây ra (sự cố thử nghiệm)"
+  fault_templates |o--o{ fault_runs : "chạy từ mẫu"
+  fault_runs ||--|{ fault_run_steps : "gồm các bước"
+  fault_run_steps |o--o{ fault_run_alerts : "khớp theo bước"
+  fault_runs ||--o{ fault_host_locks : "giữ khóa máy"
+  users |o--o{ fault_templates : "tạo"
+  users |o--o| lab_lock : "khóa lab"
 
   users {
     int id PK
@@ -137,13 +143,74 @@ erDiagram
     float first_detection_s
     float root_detection_s
     float root_resolved_s
+    int linger_s "giữ thêm sau cảnh báo gốc"
+    string note
+    json config "scrape, for, group_wait lúc chạy (BR-07)"
+    string mode "measure | explore (ADR-0010)"
+    int template_id FK "SET NULL khi xóa mẫu"
+    json template_snapshot "bản chụp mẫu lúc chạy"
+    int max_total_s
+    string abort_code "prometheus_lost | overtime | impact_high | unrelated_critical | emergency_stop"
+    timestamptz abort_at "lúc sẽ hủy (đang đếm ngược) hoặc đã hủy"
+    string abort_reason
+    int abort_score "ngưỡng điểm tự hủy, rỗng: không hủy theo điểm"
+    json impact_snapshot "số liệu ảnh hưởng chốt sau khi kết thúc (Prometheus chỉ giữ 15 ngày)"
+  }
+  fault_run_steps {
+    int id PK
+    int fault_run_id FK "CASCADE"
+    int idx
+    string scenario
+    string host
+    json params
+    int start_after_s
+    int hold_s
+    string root_alert
+    json expected_alerts
+    json match_labels
+    int vm_duration_s "hạn tự gỡ trên VM"
+    string status "pending | running | recovering | done | failed | cancelled"
+    timestamptz injected_at "T0 của bước"
+    timestamptz injected_at_vm
+    float vm_clock_offset_s
+    timestamptz recovered_at
+    string stop_reason
+    string error
+    float first_detection_s
+    float root_detection_s
+    float root_resolved_s
+  }
+  fault_templates {
+    int id PK
+    string builtin_key UK "rỗng: mẫu tự tạo"
+    string name
+    string description
+    json tags
+    json steps
+    bool is_builtin
+    int version
+    int created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  fault_host_locks {
+    string host PK
+    int fault_run_id FK "CASCADE"
+    timestamptz locked_at
+  }
+  lab_lock {
+    int id PK "luôn là 1: có dòng là đang khóa"
+    string reason
+    int locked_by FK
+    timestamptz locked_at
   }
   fault_run_alerts {
     int id PK
     int fault_run_id FK
     int alert_episode_id FK
     string role "root | expected | extra | unrelated"
-    float delay_s "first_received_at - injected_at"
+    float delay_s "first_received_at - injected_at của bước khớp"
+    int step_id FK
   }
   audit_log {
     int id PK
@@ -166,7 +233,10 @@ erDiagram
 | `incidents` | `CHECK (status <> 'closed' OR NOT firing OR is_false_positive)`: không đóng khi còn firing, trừ báo giả | BR-01 |
 | `incidents` | `CHECK (NOT is_false_positive OR length(false_positive_reason) > 0)` | BR-04 |
 | `incidents` | `fault_run_id` FK `fault_runs`, có chỉ mục: lọc và loại sự cố thử nghiệm | BR-09 |
-| `fault_runs` | `UNIQUE (target_host) WHERE status IN ('pending','running','recovering')`: mỗi VM một lần chạy | BR-06 |
+| `fault_runs` | `UNIQUE (target_host) WHERE status IN ('pending','running','recovering')`: mỗi VM một lần chạy (theo máy của bước đầu) | BR-06 |
+| `fault_host_locks` | Khóa chính `host`: hai lần chạy không thể cùng giữ một máy, kể cả lần chạy nhiều máy | BR-06 |
+| `fault_run_steps` | `UNIQUE (fault_run_id, idx)` | ADR-0010 |
+| `fault_templates` | `UNIQUE (builtin_key)`: nạp lại mẫu dựng sẵn không tạo trùng | UC16 |
 | `webhook_receipts` | `UNIQUE (payload_sha256)`: Alertmanager gửi lại y hệt thì bỏ qua | NFR-06 |
 | `services` | `UNIQUE (host_id, name)` | UC13 |
 | Chỉ mục | `incidents (status, opened_at)`, `alert_episodes (host, first_received_at)`, `audit_log (at)` | lọc, phân trang, khớp kịch bản |
@@ -199,7 +269,7 @@ stateDiagram-v2
   [*] --> pending: admin tạo, kiểm tra điều kiện đo
   pending --> running: SSH start thành công (ghi T0)
   pending --> failed: VM từ chối / SSH lỗi
-  running --> recovering: nhận cảnh báo gốc (+ linger) / hết hold_s / admin dừng
+  running --> recovering: nhận cảnh báo gốc (+ linger) / hết hold_s / xong mọi bước / admin dừng / tự hủy / dừng khẩn cấp
   recovering --> completed: SSH stop xong, chờ resolved hoặc hết thời gian chờ
   recovering --> failed: SSH stop lỗi (VM vẫn tự gỡ khi hết duration)
   running --> cancelled: backend khởi động lại và VM báo đã tự gỡ

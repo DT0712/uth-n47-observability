@@ -38,9 +38,9 @@
 | FR-P10 | Xác nhận, ghi chú, đánh dấu báo giả (bắt buộc lý do), đóng sự cố; lưu người và thời điểm | UC06–09 | M |
 | FR-P11 | Runbook gắn theo `alertname`, nạp từ `runbooks/*.md`, hiển thị ngay trong màn hình cảnh báo | UC10 | M |
 | FR-P12 | Hiển thị ngưỡng hiện hành và trạng thái (đọc từ Prometheus) | UC11 | S |
-| FR-P13 | Admin chạy kịch bản lỗi (chọn kịch bản, VM, tham số trong giới hạn); ghi thời điểm gây lỗi/khôi phục | UC16 | M |
-| FR-P14 | Tự khớp cảnh báo về với lần chạy kịch bản và tính thời gian phát hiện | UC17 | M |
-| FR-P15 | Xuất báo cáo kết quả các lần chạy (CSV, Markdown) | UC18 | S |
+| FR-P13 | Admin chạy kịch bản lỗi một bước hoặc nhiều bước (chọn lỗi, VM, tham số trong giới hạn), lưu thành mẫu; hai chế độ `measure`/`explore` (ADR-0010); ghi thời điểm gây lỗi/khôi phục; theo dõi trực tiếp, tự hủy và dừng khẩn cấp (ADR-0011) | UC16 | M |
+| FR-P14 | Tự khớp cảnh báo về với từng bước của lần chạy và tính thời gian phát hiện; điểm ảnh hưởng người dùng; thống kê theo trường hợp (chỉ lần `measure` hợp lệ), so sánh hai lần chạy | UC17 | M |
+| FR-P15 | Xuất kết quả các lần chạy theo bộ lọc (CSV, Markdown); báo cáo từng lần chạy kèm khuyến nghị sinh theo luật | UC18 | S |
 | FR-P16 | Quản lý người dùng (tạo, khoá, đổi vai trò) | UC14 | S |
 | FR-P17 | Nhật ký thao tác (audit log) cho các hành động thay đổi dữ liệu và chạy kịch bản | — | S |
 | FR-P18 | Sửa runbook trên giao diện | UC15 | C |

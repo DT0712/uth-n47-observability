@@ -544,10 +544,13 @@ paths:
       summary: Lịch sử lần chạy (UC17)
       x-min-role: operator
       parameters:
-        - { name: status, in: query, schema: { $ref: '#/components/schemas/FaultRunStatus' } }
+        - { name: status, in: query, schema: { type: string }, example: 'running,recovering', description: 'Một hay nhiều FaultRunStatus, cách nhau bằng dấu phẩy' }
         - { name: scenario, in: query, schema: { type: string } }
-        - { name: host, in: query, schema: { type: string } }
+        - { name: host, in: query, schema: { type: string }, description: Khớp nếu bất kỳ bước nào chạy trên máy này }
         - { name: valid, in: query, schema: { type: boolean } }
+        - { name: mode, in: query, schema: { type: string, enum: [measure, explore] } }
+        - { name: from, in: query, schema: { type: string, format: date-time }, description: Theo lúc yêu cầu chạy }
+        - { name: to, in: query, schema: { type: string, format: date-time }, description: Không gồm thời điểm này }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -557,9 +560,19 @@ paths:
       tags: [faults]
       summary: Chạy kịch bản lỗi (UC16, BR-05, BR-06)
       description: |
-        Trả 202 ngay sau khi VM xác nhận `start` (đã có T0); phần theo dõi chạy nền. Client hỏi lại
-        `GET /api/faults/runs/{id}` mỗi 2–5 s. Điều kiện đo không đạt → vẫn chạy nhưng `valid=false`,
-        trừ khi `require_clean=true` thì trả 409 `fault_preflight_failed`.
+        Trả 202 ngay sau khi VM xác nhận `start` của các bước bắt đầu ngay (đã có T0); phần theo dõi chạy nền.
+        Client hỏi lại `GET /api/faults/runs/{id}` mỗi 2–5 s. Điều kiện đo không đạt → vẫn chạy nhưng `valid=false`,
+        trừ khi `require_clean=true` thì trả 409 `fault_preflight_failed`. Một trong ba cách: scenario + host (một lỗi,
+        `measure`), `steps` (nhiều bước) hoặc `template_id` (mẫu; lưu bản chụp mẫu vào lần chạy). Mọi máy của các bước
+        bị khóa suốt lần chạy (BR-06 mở rộng); máy đang bận → 409 `fault_host_busy`; máy vừa gỡ lỗi chưa đủ thời gian nghỉ →
+        409 `fault_cooldown`; lab bị khóa → 409 `lab_locked`. Lab thật (`simulated=false` ở `/scenarios`): `confirm_hosts`
+        bắt buộc và phải đúng bằng tập máy sẽ bị gây lỗi, thiếu hoặc sai → 422 `host_confirm_required`, có ghi audit
+        `fault_start` với `status=rejected`.
+
+        Tự hủy (có đếm ngược `abort_at`, xem FaultRun): mọi chế độ khi mất Prometheus quá lâu hoặc vượt `max_total_s`; riêng
+        `explore` còn khi điểm ảnh hưởng ≥ `abort_score` hoặc có cảnh báo critical trên máy ngoài phạm vi. `measure` không
+        bao giờ bị hủy theo ảnh hưởng. Giới hạn: điểm ảnh hưởng tính chung toàn lab, nên khi có lần chạy khác trùng thời gian
+        (`shared_with` của `/impact`) thì KHÔNG tự hủy theo ảnh hưởng; các điều kiện an toàn vẫn áp dụng.
       x-min-role: admin
       requestBody:
         required: true
@@ -582,6 +595,92 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FaultRunDetail' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/faults/stats:
+    get:
+      tags: [faults]
+      summary: Thống kê thời gian phát hiện theo trường hợp và theo máy × kịch bản
+      description: |
+        CHỈ tính lần chạy `measure` hợp lệ đã hoàn tất; số bị loại trong `excluded`. Giá trị = thời gian tới cảnh báo gốc;
+        `runs` là số lần chạy, `n` là số lần có cảnh báo gốc (cỡ mẫu). `few=true` khi n < `min_samples` (5): số liệu chỉ để
+        tham khảo. Phân vị nội suy tuyến tính. `reference` là số liệu đo ở GĐ3.
+      x-min-role: operator
+      parameters:
+        - { name: scenario, in: query, schema: { type: string } }
+        - { name: host, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FaultStats' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/faults/runs/{run_id}/report:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [faults]
+      summary: Báo cáo một lần chạy đã kết thúc, kèm 3–5 khuyến nghị sinh theo luật
+      description: |
+        Khuyến nghị sinh theo bảng luật cố định (`services/run_report.py`), mỗi mục ghi mã luật, điều kiện và bằng chứng.
+        `impact.source`: `snapshot` (đã chốt vào DB 3 phút sau khi gỡ lỗi), `live` (tính lại từ Prometheus) hoặc `none`.
+        Lần chạy chưa kết thúc → 409 `fault_not_finished`.
+      x-min-role: operator
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FaultRunReport' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/faults/runs/{run_id}/report.md:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [faults]
+      summary: Tải báo cáo một lần chạy dạng Markdown
+      x-min-role: operator
+      responses:
+        '200': { description: File tải về, content: { text/markdown: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/faults/runs/{run_id}/impact:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [faults]
+      summary: Ảnh hưởng so với baseline T0 − 5 phút (probe, 5xx, p95, lưu lượng), đếm vai trò cảnh báo, impact score 0–100
+      description: |
+        Điểm "Ảnh hưởng người dùng" = 30 (probe thành công giảm) + 20 (lưu lượng nginx giảm: tính từ 20 %, giảm 80 % là đủ)
+        + 20 (5xx tăng, bằng ngưỡng là đủ) + 15 (p95 tăng, thang log, gấp 10 lần hoặc vượt ngưỡng là đủ) + 15 (mỗi cảnh báo
+        extra/unrelated 5 điểm). Chấm theo mức tệ nhất kể từ T0. Sàn: probe < 50 % hoặc lưu lượng nginx giảm > 80 % thì điểm
+        tối thiểu 70 (mức cao), lý do ở `floor_reasons`; chỉ xét khi baseline probe ≥ 50 %, lưu lượng ≥ ngưỡng
+        service_min_request_rate_rps. Tải của chính đối tượng bị gây lỗi ở `targets`, không tính vào điểm.
+        Chưa gây lỗi → `t0=null`, không có chỉ số. Prometheus lỗi → 200, `metrics_available=false`, `score=null`.
+        Lần chạy đã kết thúc mà không có số liệu: `score=null`, lý do ở `unavailable` (no_data | expired | not_injected |
+        prometheus_error).
+      x-min-role: operator
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaultImpact'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/faults/runs/{run_id}/timeline:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [faults]
+      summary: Dòng sự kiện của lần chạy (gây lỗi, gỡ lỗi, Prometheus bắn, portal nhận, resolved) và cảnh báo đang pending
+      x-min-role: operator
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaultTimeline'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/faults/runs/{run_id}/stop:
     parameters:
       - $ref: '#/components/parameters/RunId'
@@ -596,18 +695,201 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/DependencyUnavailable' }
+  /api/faults/templates:
+    get:
+      tags: [faults]
+      summary: Thư viện mẫu kịch bản (dựng sẵn trước, rồi theo tên), kèm xem trước đã kiểm
+      x-min-role: operator
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FaultTemplate' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [faults]
+      summary: Tạo mẫu kịch bản (ghi audit template_create)
+      x-min-role: admin
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FaultTemplateIn' } } }
+      responses:
+        '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/FaultTemplate' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/faults/templates/validate:
+    post:
+      tags: [faults]
+      summary: Kiểm khô danh sách bước (không đụng VM, không ghi gì); lỗi 422 trỏ trường steps.<i>.<trường>
+      x-min-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [steps]
+              properties: { steps: { type: array, minItems: 1, maxItems: 8, items: { $ref: '#/components/schemas/FaultStepIn' } } }
+      responses:
+        '200': { description: Hợp lệ, content: { application/json: { schema: { $ref: '#/components/schemas/StepsPreview' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/faults/templates/{template_id}:
+    parameters:
+      - { name: template_id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [faults]
+      summary: Một mẫu kịch bản
+      x-min-role: operator
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FaultTemplate' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [faults]
+      summary: Sửa mẫu (tăng version, ghi audit template_update). Mẫu dựng sẵn → 409 template_builtin
+      x-min-role: admin
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FaultTemplatePatch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FaultTemplate' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [faults]
+      summary: Xóa mẫu (ghi audit template_delete); lần chạy cũ giữ template_snapshot. Mẫu dựng sẵn → 409
+      x-min-role: admin
+      responses:
+        '204': { description: Đã xóa }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/faults/emergency-stop:
+    post:
+      tags: [faults]
+      summary: Dừng khẩn cấp tất cả (gọi `obslab-fault recover` trên mọi VM, dừng mọi lần chạy; audit fault_emergency_stop)
+      description: |
+        Gọi song song trên mọi VM, kể cả máy không có lần chạy. Luôn trả 200; VM không trả lời có `ok=false`, lần chạy trên
+        máy đó giữ khóa và portal thử gỡ lại ở mỗi tick (VM cũng tự gỡ khi hết duration). Các lần chạy bị dừng có
+        `stop_reason=abort_code=emergency_stop`, `valid=false`; bước chưa tới giờ bị hủy.
+      x-min-role: admin
+      responses:
+        '200': { description: Kết quả từng VM, content: { application/json: { schema: { $ref: '#/components/schemas/EmergencyStop' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/faults/lab-lock:
+    get:
+      tags: [faults]
+      summary: Trạng thái khóa lab
+      x-min-role: operator
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LabLockState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [faults]
+      summary: Khóa/mở lab (audit lab_lock, lab_unlock)
+      description: Khóa khi đang đo baseline. Chỉ chặn lần chạy MỚI (409 `lab_locked`); lần đang chạy không bị dừng.
+      x-min-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locked]
+              properties:
+                locked: { type: boolean }
+                reason: { type: [string, 'null'], maxLength: 500, description: Bắt buộc (ít nhất 3 ký tự) khi khóa }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LabLockState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/faults/locks:
+    get:
+      tags: [faults]
+      summary: Các máy đang bị khóa bởi lần chạy kịch bản lỗi
+      x-min-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    host: { type: string }
+                    fault_run_id: { type: integer }
+                    run_status: { $ref: '#/components/schemas/FaultRunStatus' }
+                    case: { type: string }
+                    locked_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/faults/locks/{host}/release:
+    parameters:
+      - { name: host, in: path, required: true, schema: { type: string, enum: [web, db] } }
+    post:
+      tags: [faults]
+      summary: Nhả khóa máy bằng tay khi VM không trả lời (ghi audit fault_unlock)
+      description: |
+        Không gọi VM. Các bước chưa xong trên máy này thành failed (đang chạy) hoặc cancelled (chưa tới giờ), lần chạy
+        thành `valid=false`; không còn bước nào thì lần chạy kết thúc `failed`, `abort_reason=manual_unlock`.
+        Lỗi còn sót trên VM tự gỡ khi hết duration. Máy không bị khóa → 404.
+      x-min-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, reason]
+              properties:
+                confirm: { type: string, description: Gõ lại đúng tên máy }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Đã nhả
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  host: { type: string }
+                  fault_run_id: { type: [integer, 'null'] }
+                  run_status: { type: [string, 'null'] }
+                  cut_steps: { type: array, items: { type: integer }, description: Số thứ tự (từ 1) các bước bị cắt }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /api/reports/fault-runs:
     get:
       tags: [faults]
       summary: Xuất báo cáo các lần chạy (UC18, FR-P15)
-      description: Cùng cột với `tools/detection_time.py` để đối chiếu ở GĐ7. Markdown có thống kê min/TB/trung vị/max theo kịch bản và ghi cấu hình (BR-07).
+      description: |
+        CSV mặc định đúng 21 cột như trước nâng cấp; `extended=1` thêm `abort_reason`, `mode`, `status` ở cuối. Đối chiếu với
+        `tools/detection_time.py`: lọc `mode=measure`, ghép theo `case` + `injected_at`. Mặc định chỉ xuất lần chạy đo hợp lệ đã hoàn tất; giao diện gửi đúng bộ lọc của lịch sử. Thống kê trong
+        Markdown luôn chỉ tính lần chạy đo hợp lệ và ghi cấu hình (BR-07).
       x-min-role: admin
       parameters:
         - { name: format, in: query, required: true, schema: { type: string, enum: [csv, md] } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - { name: scenario, in: query, schema: { type: string } }
-        - { name: valid_only, in: query, schema: { type: boolean, default: true } }
+        - { name: host, in: query, schema: { type: string } }
+        - { name: valid_only, in: query, schema: { type: boolean, default: true }, description: 'true: bỏ qua `valid`' }
+        - { name: valid, in: query, schema: { type: boolean } }
+        - { name: mode, in: query, schema: { type: string, enum: [measure, explore, all], default: measure } }
+        - { name: status, in: query, schema: { type: string, default: completed }, description: 'Như `/api/faults/runs`; `all` = mọi trạng thái' }
+        - { name: extended, in: query, schema: { type: boolean, default: false }, description: 'CSV: thêm cột `abort_reason`, `mode`, `status`' }
       responses:
         '200':
           description: File tải về (Content-Disposition attachment)
@@ -660,6 +942,7 @@ paths:
                   episodes_created: { type: integer }
                   episodes_updated: { type: integer }
                   incidents_created: { type: integer }
+                  errors: { type: integer, description: Số cảnh báo trong payload không xử lý được }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
@@ -1068,6 +1351,8 @@ components:
         fingerprint: { type: string }
         alertname: { type: string }
         instance: { type: string }
+        host: { type: [string, 'null'], description: Tên máy suy từ nhãn }
+        service: { type: [string, 'null'] }
         severity: { $ref: '#/components/schemas/Severity' }
         status: { type: string, enum: [firing, resolved] }
         starts_at: { type: string, format: date-time }
@@ -1121,6 +1406,8 @@ components:
         expected_alerts: { type: array, items: { type: string } }
         max_hold_s: { type: integer, example: 840 }
         simulated: { type: boolean, description: 'true: chế độ xem thử (PORTAL_FAKE_PROMETHEUS), không đụng VM; false: gây lỗi thật' }
+        root_by_service: { type: object, additionalProperties: { type: string }, description: 'Chỉ service-stop: cảnh báo gốc theo service' }
+        service_hosts: { type: object, additionalProperties: { type: string }, description: 'Chỉ service-stop: máy chạy service' }
     Preflight:
       type: object
       properties:
@@ -1130,18 +1417,115 @@ components:
         eval_lag_s: { type: [number, 'null'] }
         vm_clock_offset_s: { type: [number, 'null'] }
         active_run_id: { type: [integer, 'null'] }
+        cooldown_left_s: { type: integer, description: Số giây còn phải nghỉ trên máy này }
+        checks:
+          type: array
+          description: Danh sách kiểm tra để hiển thị đạt/không đạt
+          items:
+            type: object
+            properties:
+              key: { type: string, enum: [lab_lock, host_free, cooldown, eval_lag, clock, alerts] }
+              label: { type: string }
+              ok: { type: boolean }
+              blocking: { type: boolean, description: 'true: không đạt thì không cho chạy; false: vẫn chạy nhưng valid=false' }
+              detail: { type: string }
+    EmergencyStop:
+      type: object
+      properties:
+        hosts:
+          type: array
+          items:
+            type: object
+            properties:
+              host: { type: string }
+              ok: { type: boolean }
+              error: { type: [string, 'null'] }
+        run_ids: { type: array, items: { type: integer }, description: Các lần chạy bị dừng }
+    LabLockState:
+      type: object
+      properties:
+        locked: { type: boolean }
+        reason: { type: [string, 'null'] }
+        locked_by: { type: [string, 'null'] }
+        locked_at: { type: [string, 'null'], format: date-time }
     FaultRunStatus: { type: string, enum: [pending, running, recovering, completed, failed, cancelled] }
-    FaultRunCreate:
+    FaultRunMode:
+      type: string
+      enum: [measure, explore]
+      description: 'measure: đúng một bước bắt đầu ngay, tính vào thống kê; explore: nhiều bước (≤ 8, tổng ≤ 1800 s), không tính'
+    FaultStepIn:
       type: object
       required: [scenario, host]
       properties:
         scenario: { type: string, enum: [cpu, memory, disk, service-stop, latency, errors] }
         host: { type: string, enum: [web, db] }
+        params: { type: object, additionalProperties: { oneOf: [{ type: integer }, { type: string }] } }
+        start_after_s: { type: integer, minimum: 0, maximum: 1800, default: 0, description: Tính từ lúc tạo lần chạy }
+        hold_s: { type: integer, minimum: 30, maximum: 840, default: 240 }
+    StepsPreview:
+      type: object
+      properties:
+        mode_hint: { $ref: '#/components/schemas/FaultRunMode' }
+        measure_ok: { type: boolean }
+        total_s: { type: integer }
+        hosts: { type: array, items: { type: string } }
+        steps:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/FaultStepIn'
+              - type: object
+                properties:
+                  idx: { type: integer }
+                  end_s: { type: integer }
+                  root_alert: { type: string }
+                  expected_alerts: { type: array, items: { type: string } }
+    FaultTemplateIn:
+      type: object
+      required: [name, steps]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+        tags: { type: array, maxItems: 8, items: { type: string, maxLength: 32 } }
+        steps: { type: array, minItems: 1, maxItems: 8, items: { $ref: '#/components/schemas/FaultStepIn' } }
+    FaultTemplatePatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+        tags: { type: array, maxItems: 8, items: { type: string } }
+        steps: { type: array, minItems: 1, maxItems: 8, items: { $ref: '#/components/schemas/FaultStepIn' } }
+    FaultTemplate:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        tags: { type: array, items: { type: string } }
+        steps: { type: array, items: { $ref: '#/components/schemas/FaultStepIn' } }
+        is_builtin: { type: boolean, description: Mẫu dựng sẵn chỉ nhân bản được }
+        version: { type: integer }
+        created_by: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        preview: { oneOf: [{ $ref: '#/components/schemas/StepsPreview' }, { type: 'null' }], description: 'null: mẫu không còn hợp lệ' }
+    FaultRunCreate:
+      type: object
+      description: 'Đúng một cách: scenario + host, steps, template_id hoặc rerun_of'
+      properties:
+        scenario: { type: string, enum: [cpu, memory, disk, service-stop, latency, errors] }
+        host: { type: string, enum: [web, db] }
         params: { type: object, additionalProperties: { oneOf: [{ type: integer }, { type: string }] }, example: { service: nginx } }
         hold_s: { type: integer, minimum: 30, maximum: 840, default: 240 }
+        steps: { type: array, minItems: 1, maxItems: 8, items: { $ref: '#/components/schemas/FaultStepIn' } }
+        template_id: { type: integer }
+        rerun_of: { type: integer, description: 'Chạy lại đúng các bước của lần chạy này (vẫn qua đủ kiểm tra và xác nhận); mode mặc định như lần cũ' }
+        mode: { $ref: '#/components/schemas/FaultRunMode' }
         stop_on_alert: { type: boolean, default: true, description: Gỡ sớm khi đã nhận cảnh báo gốc }
         linger_s: { type: integer, minimum: 0, maximum: 120, default: 30, description: Giữ thêm sau cảnh báo gốc để thấy cảnh báo kèm theo }
         require_clean: { type: boolean, default: false }
+        abort_score: { type: [integer, 'null'], minimum: 1, maximum: 100, default: 70, description: 'Chỉ explore: tự hủy khi điểm ảnh hưởng ≥ ngưỡng; null = không hủy theo điểm' }
+        confirm_hosts: { type: array, maxItems: 8, items: { type: string, maxLength: 64 }, example: [web], description: 'Lab thật: bắt buộc, gõ lại đúng tên mọi máy sẽ bị gây lỗi (không kể thứ tự). Chế độ xem thử: bỏ qua' }
         note: { type: string, maxLength: 500 }
     FaultRun:
       type: object
@@ -1164,11 +1548,28 @@ components:
         root_detection_s: { type: [number, 'null'] }
         root_resolved_s: { type: [number, 'null'] }
         error: { type: [string, 'null'] }
+        mode: { $ref: '#/components/schemas/FaultRunMode' }
+        case: { type: string, description: 'Tên trường hợp, vd. "dừng nginx" hoặc "khám phá: <tên mẫu>"' }
+        hosts: { type: array, items: { type: string }, description: Mọi máy của các bước }
+        step_count: { type: integer }
+        template_id: { type: [integer, 'null'] }
+        abort_code:
+          type: [string, 'null']
+          enum: [prometheus_lost, overtime, impact_high, unrelated_critical, emergency_stop, null]
+          description: 'Có giá trị và `stop_reason` khác: đang đếm ngược. `stop_reason = abort_code`: đã hủy'
+        abort_at: { type: [string, 'null'], format: date-time, description: Lúc sẽ hủy (đang đếm ngược) hoặc đã hủy }
+        abort_reason: { type: [string, 'null'], description: Lý do hủy bằng lời }
+        abort_score: { type: [integer, 'null'], description: 'Ngưỡng điểm tự hủy (explore); null: không hủy theo điểm' }
+        max_total_s: { type: [integer, 'null'] }
     FaultRunDetail:
       allOf:
         - $ref: '#/components/schemas/FaultRun'
         - type: object
           properties:
+            hold_s: { type: integer, description: Giữ lỗi của bước đầu }
+            stop_on_alert: { type: boolean, description: Gỡ sớm khi đã nhận cảnh báo gốc }
+            linger_s: { type: integer, description: Giữ thêm sau cảnh báo gốc (giây) }
+            note: { type: [string, 'null'] }
             vm_clock_offset_s: { type: [number, 'null'] }
             eval_lag_s: { type: [number, 'null'] }
             config: { type: object, description: 'scrape/eval interval, for, group_wait lúc chạy (BR-07)', additionalProperties: true }
@@ -1179,9 +1580,205 @@ components:
                 properties:
                   alert_episode_id: { type: integer }
                   alertname: { type: string }
+                  instance: { type: string }
+                  step_idx: { type: [integer, 'null'], description: Bước mà cảnh báo khớp }
                   role: { type: string, enum: [root, expected, extra, unrelated] }
                   delay_s: { type: number }
                   received_at: { type: string, format: date-time }
+            template_snapshot: { type: [object, 'null'], additionalProperties: true, description: Bản chụp mẫu lúc chạy }
+            steps:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/FaultStepIn'
+                  - type: object
+                    properties:
+                      idx: { type: integer }
+                      status: { type: string, enum: [pending, running, recovering, done, failed, cancelled] }
+                      root_alert: { type: string }
+                      expected_alerts: { type: array, items: { type: string } }
+                      injected_at: { type: [string, 'null'], format: date-time }
+                      recovered_at: { type: [string, 'null'], format: date-time }
+                      stop_reason: { type: [string, 'null'] }
+                      vm_clock_offset_s: { type: [number, 'null'] }
+                      error: { type: [string, 'null'] }
+                      first_detection_s: { type: [number, 'null'] }
+                      root_detection_s: { type: [number, 'null'] }
+                      root_resolved_s: { type: [number, 'null'] }
+    StatSummary:
+      type: object
+      properties:
+        runs: { type: integer, description: Số lần chạy đo hợp lệ }
+        n: { type: integer, description: Số lần có cảnh báo gốc (cỡ mẫu) }
+        few: { type: boolean, description: n < min_samples }
+        mean: { type: [number, 'null'] }
+        median: { type: [number, 'null'] }
+        p95: { type: [number, 'null'] }
+        min: { type: [number, 'null'] }
+        max: { type: [number, 'null'] }
+        q1: { type: [number, 'null'] }
+        q3: { type: [number, 'null'] }
+        stdev: { type: [number, 'null'] }
+    FaultStats:
+      type: object
+      properties:
+        min_samples: { type: integer, example: 5 }
+        total: { type: integer }
+        detected: { type: integer }
+        excluded: { type: object, properties: { explore: { type: integer }, unfinished: { type: integer }, invalid: { type: integer } } }
+        cases:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/StatSummary'
+              - type: object
+                properties:
+                  case: { type: string, example: dừng nginx }
+                  scenario: { type: string }
+                  host: { type: string }
+                  root_alert: { type: string }
+                  reference: { type: [object, 'null'], description: Số liệu GĐ3, properties: { mean: { type: number }, suite: { type: string }, n: { type: integer } } }
+                  points:
+                    type: array
+                    items: { type: object, properties: { run_id: { type: integer }, at: { type: string, format: date-time }, value: { type: number } } }
+        matrix:
+          type: object
+          properties:
+            hosts: { type: array, items: { type: string } }
+            columns: { type: array, items: { type: object, properties: { key: { type: string }, label: { type: string } } } }
+            cells:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/StatSummary'
+                  - { type: object, properties: { host: { type: string }, column: { type: string }, scenario: { type: string } } }
+    FaultImpact:
+      type: object
+      properties:
+        t0: { type: [string, 'null'], format: date-time }
+        baseline_s: { type: integer, example: 300 }
+        gap_s: { type: [number, 'null'], description: 'Khoảng trống mẫu dài nhất lúc đang có lỗi, nếu quá 2 chu kỳ scrape: điểm có thể thấp hơn thực tế' }
+        unavailable: { type: [string, 'null'], enum: [no_data, expired, not_injected, prometheus_error, null] }
+        start: { type: [string, 'null'], format: date-time }
+        end: { type: [string, 'null'], format: date-time }
+        step_s: { type: [number, 'null'] }
+        metrics_available: { type: boolean }
+        metrics:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string, enum: [probe_success, error_ratio, latency_p95, request_rate] }
+              title: { type: string }
+              unit: { type: string }
+              bad: { type: string, enum: [up, down], description: Chiều xấu đi }
+              baseline: { type: [number, 'null'] }
+              current: { type: [number, 'null'] }
+              worst: { type: [number, 'null'] }
+              change_pct: { type: [number, 'null'], description: '% thay đổi hiện tại so với baseline; null nếu baseline 0' }
+              worst_change_pct: { type: [number, 'null'] }
+              spark: { type: array, items: { type: array, items: { type: number } }, description: '[epoch_s, giá trị], ≤ 60 điểm' }
+        probes: { type: array, items: { type: object, properties: { instance: { type: string }, value: { type: [number, 'null'] } } } }
+        roles: { type: object, additionalProperties: { type: integer } }
+        score: { type: [number, 'null'] }
+        level: { type: [string, 'null'], enum: [low, medium, high, null] }
+        parts: { type: object, additionalProperties: { type: number }, description: Điểm từng phần trước khi áp sàn }
+        missing: { type: array, items: { type: string } }
+        shared_with:
+          type: array
+          items: { type: integer }
+          description: Các lần chạy khác trùng thời gian. Khác rỗng thì điểm tính chung toàn lab, không quy được cho lần này
+        shared_active: { type: boolean, description: Trong shared_with còn lần chạy đang hoạt động }
+        floor_reasons: { type: array, items: { type: string }, description: Khác rỗng nghĩa là đã áp sàn 70 điểm }
+        targets:
+          type: array
+          description: Tải hoặc trạng thái của đối tượng bị gây lỗi (CPU/RAM/đĩa, dịch vụ chạy hay dừng, p95, 5xx)
+          items:
+            type: object
+            properties:
+              key: { type: string, example: cpu-web }
+              title: { type: string, example: CPU web }
+              unit: { type: string, enum: ['%', up, s, ratio], description: 'up: 1 = đang chạy, 0 = đã dừng' }
+              bad: { type: string, enum: [up, down] }
+              threshold: { type: [number, 'null'] }
+              baseline: { type: [number, 'null'] }
+              current: { type: [number, 'null'] }
+              worst: { type: [number, 'null'] }
+              change_pct: { type: [number, 'null'] }
+              worst_change_pct: { type: [number, 'null'] }
+              breached: { type: [boolean, 'null'], description: Hiện đang vượt ngưỡng hoặc dịch vụ đang dừng }
+              worst_breached: { type: [boolean, 'null'], description: Đã từng vượt/dừng kể từ T0 }
+              spark: { type: array, items: { type: array, items: { type: number } } }
+    FaultTimeline:
+      type: object
+      properties:
+        now: { type: string, format: date-time }
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              at: { type: string, format: date-time }
+              kind: { type: string, example: alert_received }
+              severity: { type: string, enum: [critical, warning, info] }
+              step_idx: { type: [integer, 'null'] }
+              title: { type: string }
+              detail: { type: [string, 'null'] }
+        pending: { type: array, items: { type: object, additionalProperties: true }, description: 'ALERTS{alertstate="pending"} trên máy của lần chạy (chỉ khi còn hoạt động)' }
+        prometheus_available: { type: boolean }
+    FaultRunReport:
+      type: object
+      properties:
+        run: { $ref: '#/components/schemas/FaultRunDetail' }
+        generated_at: { type: string, format: date-time }
+        conclusion:
+          type: object
+          properties:
+            verdict: { type: string, enum: [detected, not_detected, invalid, aborted, failed] }
+            text: { type: string }
+        impact:
+          allOf:
+            - $ref: '#/components/schemas/FaultImpact'
+            - type: object
+              properties:
+                source: { type: string, enum: [snapshot, live, none] }
+                source_note: { type: string }
+        abort_reason: { type: [string, 'null'] }
+        timeline: { $ref: '#/components/schemas/FaultTimeline/properties/events' }
+        alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              role: { type: string, enum: [root, expected, extra, unrelated] }
+              alertname: { type: string }
+              instance: { type: [string, 'null'] }
+              host: { type: [string, 'null'] }
+              delay_s: { type: number }
+              step_idx: { type: [integer, 'null'] }
+        recommendations:
+          type: array
+          minItems: 3
+          maxItems: 5
+          items:
+            type: object
+            properties:
+              rule: { type: string, example: D05-phat-hien-cham }
+              condition: { type: string }
+              general: { type: boolean, description: Luật chung, chỉ dùng khi chưa đủ 3 khuyến nghị }
+              title: { type: string }
+              evidence: { type: string }
+              advice: { type: string }
+        omitted_rules: { type: array, items: { type: string } }
+        reference:
+          type: [object, 'null']
+          description: Trung bình đã đo ở GĐ3 của cùng trường hợp
+          properties:
+            mean: { type: number }
+            n: { type: integer }
+            suite: { type: string }
+        samples: { type: [integer, 'null'] }
     FaultRunPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'

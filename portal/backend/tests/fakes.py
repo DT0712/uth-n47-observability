@@ -33,6 +33,8 @@ LAB = [
     # service
     ("up", {"job": "nginx", "service": "nginx", "instance": "web"}, 1),
     ("up", {"job": "demo-app", "service": "demo-app", "instance": "web"}, 1),
+    ("nginx_up", {"job": "nginx", "service": "nginx", "instance": "web"}, 1),
+    ("pg_up", {"job": "postgres", "service": "postgresql", "instance": "db"}, 1),
     ("up", {"job": "postgres", "service": "postgresql", "instance": "db"}, 1),
     ("probe_success", {"instance": "web:80"}, 1), ("probe_success", {"instance": "http://web/health"}, 1),
     ("probe_success", {"instance": "db:5432"}, 1),
@@ -58,6 +60,7 @@ class FakePrometheus:
         self.fail = False
         self.calls: list[tuple[str, str]] = []
         self.is_ready = True
+        self.gaps: list[tuple[float, float, str]] = []  # (từ, đến, tên metric hoặc ""): không có mẫu nào trong khoảng [từ, đến)
 
     def set(self, name: str, labels: dict[str, str], value: float) -> None:
         self.data = [d for d in self.data if not (d[0] == name and d[1] == labels)] + [(name, labels, value)]
@@ -102,7 +105,23 @@ class FakePrometheus:
     def query_range(self, expr: str, start: float, end: float, step: float) -> list[dict[str, Any]]:
         self._check("range", expr)
         n = int((end - start) // step) + 1
+        if expr.startswith("timestamp("):
+            inner = expr[len("timestamp("):-1]
+            rows = []
+            for lab, _ in self._select(inner):
+                points = [(t, self._last_sample(inner, t)) for t in (start + i * step for i in range(n))]
+                rows.append({"metric": lab, "values": [[t, str(ts)] for t, ts in points if ts is not None]})
+            return [r for r in rows if r["values"]]
         return [{"metric": lab, "values": [[start + i * step, str(v)] for i in range(n)]} for lab, v in self._select(expr)]
+
+    def _last_sample(self, expr: str, t: float) -> float | None:
+        """Mốc mẫu gần nhất tới t như Prometheus thật: scrape mỗi 15 s, nhìn lại tối đa 5 phút."""
+        ts = t // 15 * 15
+        while ts > t - 300:
+            if not any(a <= ts < b and expr.startswith(name) for a, b, name in self.gaps):
+                return ts
+            ts -= 15
+        return None
 
     def ready(self) -> bool:
         self.calls.append(("ready", ""))
@@ -122,10 +141,13 @@ class FakeFaultSSH:
         self.vm_offset = 0.0
         self.active: dict[str, dict] = {}
         self.calls: list[tuple[str, str]] = []
+        self.down: set[str] = set()  # VM không phản hồi (mọi lệnh)
         self.fail_next: tuple[str, int | None] | None = None  # (thông báo, mã thoát; None = không kết nối được)
 
     def call(self, host: str, command: str) -> dict:
         self.calls.append((host, command))
+        if host in self.down:
+            raise self.Error(f"{host}: quá 15 s không phản hồi", None)
         if self.fail_next:
             msg, code = self.fail_next
             self.fail_next = None
@@ -136,6 +158,9 @@ class FakeFaultSSH:
             st = self.active.get(host)
             return {"ok": True, "action": "status", "host": host, "ts": ts, "active": bool(st),
                     **({"scenario": st["scenario"]} if st else {})}
+        if words == ["recover"]:
+            self.active.pop(host, None)
+            return {"ok": True, "action": "recover", "host": host, "ts": ts, "active": False}
         scenario, action = words[0], words[1]
         if action == "start":
             if host in self.active:

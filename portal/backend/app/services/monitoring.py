@@ -223,7 +223,8 @@ def overview(db: Session, prom: PrometheusAPI, now: datetime, grafana_base: str,
 
     since = now - timedelta(hours=24)
     mean = db.scalar(select(func.avg(m.FaultRun.root_detection_s)).where(
-        m.FaultRun.status == "completed", m.FaultRun.valid, m.FaultRun.root_detection_s.is_not(None),
+        m.FaultRun.status == "completed", m.FaultRun.mode == "measure", m.FaultRun.valid,
+        m.FaultRun.root_detection_s.is_not(None),
         m.FaultRun.injected_at >= since))
     return {
         "generated_at": now, "metrics_available": metrics_ok, "hosts": out_hosts,

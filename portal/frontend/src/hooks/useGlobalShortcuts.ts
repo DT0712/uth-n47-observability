@@ -1,27 +1,36 @@
-// Phím tắt toàn cục cho người vận hành (T: Sáng/Tối, S: thu gọn Sidebar, ?: mở bảng phím tắt).
+// Phím tắt toàn cục cho người vận hành (T: Sáng/Tối, S: thu gọn Sidebar, Ctrl+Shift+X: dừng khẩn cấp, ?: mở bảng phím tắt).
 import { useEffect } from "react";
+
+export const EMERGENCY_KEYS = "Ctrl+Shift+X";
+
+/** Đang ở ô nhập liệu: không nhận phím tắt. closest() để bắt cả phần tử con trong vùng contenteditable. */
+const isEditing = (t: EventTarget | null) =>
+  t instanceof Element && !!t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+/** Nút của CustomSelect (hộp chọn tự vẽ) cũng là một ô chọn. */
+const isSelectTrigger = (t: EventTarget | null) => t instanceof Element && !!t.closest('[aria-haspopup="listbox"]');
 
 interface GlobalShortcutsOptions {
   onToggleTheme?: () => void;
   onToggleSidebar?: () => void;
   onOpenShortcuts?: () => void;
+  onEmergencyStop?: () => void;
 }
 
 export function useGlobalShortcuts({
   onToggleTheme,
   onToggleSidebar,
   onOpenShortcuts,
+  onEmergencyStop,
 }: GlobalShortcutsOptions) {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
+      if (isEditing(e.target)) return;
+
+      // e.code: đúng phím X kể cả khi bộ gõ tiếng Việt đổi e.key
+      if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && (e.code === "KeyX" || e.key.toLowerCase() === "x")) {
+        if (!onEmergencyStop || isSelectTrigger(e.target)) return;
+        e.preventDefault();
+        if (!e.repeat) onEmergencyStop();
         return;
       }
 
@@ -48,5 +57,5 @@ export function useGlobalShortcuts({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onToggleTheme, onToggleSidebar, onOpenShortcuts]);
+  }, [onToggleTheme, onToggleSidebar, onOpenShortcuts, onEmergencyStop]);
 }

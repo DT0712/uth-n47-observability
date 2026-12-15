@@ -2,18 +2,20 @@
 //   - dải trạng thái trên cùng: LIVE, trạng thái hệ thống, đồng hồ lớn, các nút tùy chọn;
 //   - sự cố MỚI mở (không tính sự cố có sẵn lúc bật chế độ): viền đỏ phát sáng, thông báo lớn tự ẩn sau 6 s,
 //     dòng mới nháy sáng trong bảng, âm báo (nếu bật);
+//   - lần chạy kịch bản lỗi đang hoạt động: nhãn trên dải trạng thái, bấm để mở trang giám sát;
 //   - tự xoay Tổng quan → Máy & dịch vụ → Sự cố mỗi 20 s (nếu bật); phím F, ←/→, Esc.
 // Chỉ được gắn khi chế độ Trình chiếu bật (routes/index.tsx); chế độ thường không có gì thay đổi.
-import { Maximize, Minimize, RotateCw, Siren, X } from "lucide-react";
+import { FlaskConical, Maximize, Minimize, RotateCw, Siren, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { flashIncidents, setNocPref, setPresent, toggleFullscreen, useFullscreen, useNocPref } from "../display";
 import { announcer, getAudioSettings, phraseReminder, phraseResolved } from "../noc/audio";
 import { AudioMenu } from "./AudioMenu";
-import { SEVERITY_LABEL } from "../format";
+import { mmss } from "./StepTimeline";
+import { RUN_STATUS_LABEL, runCaseName, SEVERITY_LABEL } from "../format";
 import { REFRESH_EVENT, usePolling } from "../hooks/usePolling";
-import type { IncidentSummary } from "../types";
+import type { FaultRun, IncidentSummary } from "../types";
 
 export const ROTATION = ["/tong-quan", "/may-dich-vu", "/su-co"];
 const ROTATE_MS = 20000;
@@ -44,6 +46,7 @@ export function NocLayer() {
   const now = useClock();
 
   const incidents = usePolling(() => ep.getIncidents({ status: "open,acknowledged", page_size: 200 }), [], POLL_MS);
+  const runs = usePolling(() => ep.listRuns({ status: "pending,running,recovering", page_size: 20 }), [], POLL_MS);
   const seen = useRef<Map<number, boolean> | null>(null);  // id -> đang firing ở lần hỏi trước
   const latest = useRef<IncidentSummary[]>([]);
   const [alert, setAlert] = useState<{ items: IncidentSummary[]; key: number } | null>(null);
@@ -131,6 +134,8 @@ export function NocLayer() {
       <div className="noc-strip" role="region" aria-label="Trạng thái trung tâm giám sát">
         <span className={`noc-live${lost ? " off" : ""}`}><span className="dot" aria-hidden="true" />LIVE</span>
         <span className={`noc-status ${status.cls}`} role="status" aria-live="polite">{status.text}</span>
+        {/* hỏi lỗi thì bỏ nhãn: không giữ số liệu cũ của một lần chạy có thể đã xong */}
+        {!runs.error && <ActiveRunChip runs={runs.data?.items ?? []} now={now} />}
         <span className="noc-hint">Rê chuột lên mép trên để mở menu · F toàn màn hình · ←/→ chuyển trang · Esc thoát</span>
         <div className="noc-controls">
           <button className={`noc-btn${rotate ? " on" : ""}`} aria-pressed={rotate} onClick={() => setNocPref("rotate", !rotate)}
@@ -154,6 +159,24 @@ export function NocLayer() {
       </div>
       {alert && <NewIncidentAlert key={alert.key} items={alert.items} onClose={() => setAlert(null)} />}
     </>
+  );
+}
+
+/** Đang gây lỗi có chủ đích: người xem màn hình biết ngay sự cố trên màn hình có thể là thử nghiệm. */
+function ActiveRunChip({ runs, now }: { runs: FaultRun[]; now: Date }) {
+  const [r, ...rest] = runs;
+  if (!r) return null;
+  const t0 = r.injected_at ?? r.requested_at;
+  const elapsed = mmss((now.getTime() - new Date(t0).getTime()) / 1000);
+  const state = RUN_STATUS_LABEL[r.status] ?? r.status;
+  return (
+    <Link className="noc-run" to={rest.length ? "/kich-ban-loi" : `/kich-ban-loi/${r.id}`}
+          aria-label={`Kịch bản lỗi đang chạy: #${r.id} ${runCaseName(r)}, ${state}${rest.length ? `, và ${rest.length} lần chạy khác` : ""}`}>
+      <FlaskConical size={16} aria-hidden="true" />
+      <span className="noc-run-name">#{r.id} {runCaseName(r)}</span>
+      <span className="noc-run-state">{state}</span><b>{elapsed}</b>
+      {rest.length > 0 && <span>+{rest.length}</span>}
+    </Link>
   );
 }
 

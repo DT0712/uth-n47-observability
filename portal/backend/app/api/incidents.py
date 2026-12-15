@@ -12,7 +12,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import bearer_token, get_db, require_operator
-from app.core.errors import ApiError, not_found
+from app.core.errors import ApiError, not_found, validation_message
 from app.db import models as m
 from app.schemas.common import Page, PageParams
 from app.schemas.incidents import (
@@ -54,7 +54,7 @@ def alertmanager_webhook(request: Request, payload: dict[str, Any] = Body(...),
     try:
         result = alert_ingest.ingest(db, payload, request.app.state.clock, request.app.state.alert_hooks)
     except ValidationError as e:
-        details = [{"field": ".".join(str(p) for p in err["loc"]), "message": err["msg"], "type": err["type"]}
+        details = [{"field": ".".join(str(p) for p in err["loc"]), "message": validation_message(err), "type": err["type"]}
                    for err in e.errors()]
         raise ApiError(422, "validation_error", "Payload không đúng định dạng webhook Alertmanager v4", details) from None
     return WebhookResult(**{k: getattr(result, k) for k in WebhookResult.model_fields})

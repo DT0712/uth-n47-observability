@@ -47,7 +47,7 @@ def settings() -> Settings:
     return Settings(DATABASE_URL=reset_test_database(), PORTAL_JWT_SECRET="test-secret-" + "x" * 32,
                     PORTAL_WEBHOOK_TOKEN="test-webhook-token", PORTAL_LOGIN_FAILURE_DELAY_S=0,
                     PORTAL_BCRYPT_ROUNDS=4, PORTAL_BOOTSTRAP_ADMIN_USER="admin",
-                    PORTAL_BOOTSTRAP_ADMIN_PASSWORD="admin-pass-123", PORTAL_FAULT_BACKGROUND=False)
+                    PORTAL_BOOTSTRAP_ADMIN_PASSWORD="admin-pass-123", PORTAL_FAULT_BACKGROUND=False, PORTAL_FAULT_COOLDOWN_S=0)
 
 
 @pytest.fixture

@@ -116,7 +116,8 @@ flowchart LR
 ```
 
 - **BR-05** Chỉ **admin** được chạy kịch bản lỗi; mỗi lần chạy có thời hạn tối đa và tự khôi phục.
-- **BR-06** Không chạy hai kịch bản đồng thời trên cùng một VM (kết quả đo bị nhiễu).
+- **BR-06** Không chạy hai kịch bản đồng thời trên cùng một VM (kết quả đo bị nhiễu). Lần chạy nhiều máy khóa mọi máy nó dùng
+  cho tới khi kết thúc; giữa hai lần chạy trên cùng máy phải nghỉ ít nhất 60 giây.
 - **BR-07** Thời gian phát hiện chịu cận dưới bởi cấu hình (scrape interval + evaluation interval + `for` +
   `group_wait`); báo cáo phải ghi rõ các giá trị này.
 - **BR-09** Sự cố có cảnh báo do một lần chạy kịch bản lỗi gây ra là **sự cố thử nghiệm**: gắn nhãn kèm liên kết tới lần

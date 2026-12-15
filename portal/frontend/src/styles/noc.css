@@ -46,6 +46,14 @@ html[data-present] .header-shell:focus-within .app-sidebar { transform: none; }
 .noc-status.ok { background: var(--noc-ok-bg); color: var(--noc-ok-fg); }
 .noc-status.bad { background: var(--noc-bad-bg); color: var(--noc-bad-fg); }
 .noc-status.lost, .noc-status.wait { background: var(--noc-lost-bg); color: var(--noc-lost-fg); }
+.noc-run {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 14px; border-radius: var(--radius-pill);
+  background: var(--noc-test-bg); color: var(--noc-test-fg); font-size: 0.82rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.noc-run svg { flex: none; }
+.noc-run-name { overflow: hidden; text-overflow: ellipsis; }
+.noc-run b { font-variant-numeric: tabular-nums; }
+.noc-run:focus-visible { outline: 2px solid var(--noc-btn-on-bg); outline-offset: 2px; }
 .noc-hint { flex: 1; min-width: 0; color: var(--noc-strip-muted); font-size: 0.72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .noc-controls { display: flex; gap: 6px; }
 .noc-btn {
@@ -80,7 +88,7 @@ html[data-present] .header-shell:focus-within .app-sidebar { transform: none; }
 .noc-alert {
   position: fixed; top: 50%; left: 50%; z-index: 61; transform: translate(-50%, -50%);
   width: min(560px, 90vw); padding: 20px 28px 24px; overflow: hidden;
-  background: rgba(255, 255, 255, 0.97); color: var(--text);
+  background: var(--noc-alert-bg); color: var(--text);
   border-radius: 16px; border-top: 6px solid var(--sev-critical);
   box-shadow: 0 24px 60px rgba(16, 24, 32, 0.35); cursor: pointer;
   animation: noc-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);

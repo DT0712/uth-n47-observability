@@ -65,5 +65,33 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 export const STOP_REASON_LABEL: Record<string, string> = {
   root_alert_received: "Đã nhận cảnh báo gốc", hold_expired: "Hết thời gian giữ", not_detected: "Không phát hiện",
-  admin_stopped: "Admin dừng", backend_restarted: "Backend khởi động lại",
+  admin_stopped: "Admin dừng", backend_restarted: "Backend khởi động lại", steps_completed: "Đã chạy hết các bước",
+  start_failed: "Bước khác lỗi khi bắt đầu", manual_unlock: "Nhả khóa bằng tay",
+  prometheus_lost: "Tự hủy: mất Prometheus", overtime: "Tự hủy: vượt tổng thời gian",
+  impact_high: "Tự hủy: ảnh hưởng người dùng cao", unrelated_critical: "Tự hủy: cảnh báo ngoài phạm vi",
+  emergency_stop: "Dừng khẩn cấp",
 };
+
+// ---------------------------------------------------------- kịch bản lỗi nhiều bước
+export const MODE_LABEL: Record<string, string> = { measure: "Đo", explore: "Khám phá" };
+export const MODE_HINT: Record<string, string> = {
+  measure: "Một bước, bắt đầu ngay: thời gian phát hiện được tính vào thống kê.",
+  explore: "Nhiều bước hoặc bắt đầu sau: theo dõi lan truyền, không tính vào thống kê thời gian phát hiện.",
+};
+export const STEP_STATUS_LABEL: Record<string, string> = {
+  pending: "Chờ tới giờ", running: "Đang gây lỗi", recovering: "Đang khôi phục", done: "Xong", failed: "Lỗi",
+  cancelled: "Đã hủy",
+};
+
+/** Tên trường hợp của lần chạy: backend mới trả sẵn (`case`); bản cũ thì dựng từ kịch bản và máy. */
+export function runCaseName(r: { case?: string; scenario: string; host: string; params: Record<string, string | number> }): string {
+  if (r.case) return r.case;
+  return r.scenario === "service-stop" ? `dừng ${r.params.service}` : `${r.scenario} ${r.host}`;
+}
+
+/** Mô tả ngắn một bước, vd. "dừng nginx trên web" hoặc "memory percent=95 trên db". */
+export function stepLabel(s: { scenario: string; host: string; params: Record<string, string | number> }): string {
+  if (s.scenario === "service-stop") return `dừng ${s.params.service ?? "?"} trên ${s.host}`;
+  const p = Object.entries(s.params).map(([k, v]) => `${k}=${v}`).join(" ");
+  return `${s.scenario}${p ? ` ${p}` : ""} trên ${s.host}`;
+}

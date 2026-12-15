@@ -67,14 +67,21 @@ def main() -> None:
                          root_alert="NginxDown", expected_alerts=["NginxDown", "ServiceDown", "EndpointDown"],
                          status="completed", valid=True, requested_by=admin.id, requested_at=t(61),
                          injected_at=t(60), recovered_at=t(59), stop_reason="root_alert_received",
-                         first_detection_s=43.2, root_detection_s=43.2, root_resolved_s=57.4)
+                         first_detection_s=43.2, root_detection_s=43.2, root_resolved_s=57.4, mode="measure",
+                         max_total_s=240)
+        step = m.FaultRunStep(idx=0, scenario="service-stop", host="web", params={"service": "nginx"}, start_after_s=0,
+                              hold_s=240, root_alert="NginxDown", expected_alerts=run.expected_alerts,
+                              match_labels={"host": "web"}, vm_duration_s=300, status="done", injected_at=t(60),
+                              recovered_at=t(59), stop_reason="root_alert_received", first_detection_s=43.2,
+                              root_detection_s=43.2, root_resolved_s=57.4)
+        run.steps = [step]
         db.add(run)
         db.commit()
         detected = t(60) + timedelta(seconds=43.2)
         _send(db, detected, _alert("NginxDown", "web", "web", "critical", "firing", detected - timedelta(seconds=5),
                                    "dev-nginx-fault", "nginx", "Nginx trên VM web không phản hồi"))
         ep = db.scalar(select(m.AlertEpisode).where(m.AlertEpisode.fingerprint == "dev-nginx-fault"))
-        db.add(m.FaultRunAlert(fault_run_id=run.id, alert_episode_id=ep.id, role="root", delay_s=43.2))
+        db.add(m.FaultRunAlert(fault_run_id=run.id, alert_episode_id=ep.id, role="root", delay_s=43.2, step_id=step.id))
         FaultRunner._tag_incident(db, run, ep, "root")
         _send(db, t(59) + timedelta(seconds=57.4), _alert("NginxDown", "web", "web", "critical", "resolved",
                                                           detected - timedelta(seconds=5), "dev-nginx-fault", "nginx"))

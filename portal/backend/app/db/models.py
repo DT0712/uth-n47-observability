@@ -1,4 +1,5 @@
-"""Mô hình dữ liệu theo docs/02-thiet-ke/erd.md (11 bảng).
+"""Mô hình dữ liệu theo docs/02-thiet-ke/erd.md (11 bảng) và 4 bảng của kịch bản nhiều bước (fault_templates,
+fault_run_steps, fault_host_locks, lab_lock).
 
 Giá trị liệt kê (vai trò, trạng thái...) lưu dạng chuỗi kèm CHECK để migration đơn giản trên cả PostgreSQL và SQLite.
 Các quy tắc nghiệp vụ quan trọng có ràng buộc CSDL làm lớp chặn cuối (service vẫn kiểm trước để trả lỗi rõ):
@@ -6,6 +7,7 @@ Các quy tắc nghiệp vụ quan trọng có ràng buộc CSDL làm lớp chặ
   BR-03  đợt cảnh báo định danh bằng (fingerprint, starts_at)   -> uq_alert_episodes_fingerprint_starts_at
   BR-04  báo giả phải có lý do                                  -> ck_incidents_false_positive_reason
   BR-06  mỗi VM tối đa một lần chạy kịch bản đang hoạt động     -> ux_fault_runs_active_host (unique có điều kiện)
+         lần chạy nhiều máy khóa MỌI máy nó dùng                 -> fault_host_locks (khóa chính = tên máy)
   BR-08  mỗi (alertname, instance) tối đa một sự cố chưa đóng   -> ux_incidents_open_key (unique có điều kiện)
   BR-09  sự cố thử nghiệm = incidents.fault_run_id khác rỗng (gắn khi cảnh báo khớp một lần chạy kịch bản lỗi)
 """
@@ -42,6 +44,9 @@ SERVICE_KINDS = ("web", "app", "database", "other")
 SCENARIOS = ("cpu", "memory", "disk", "service-stop", "latency", "errors")
 FAULT_RUN_STATUSES = ("pending", "running", "recovering", "completed", "failed", "cancelled")
 FAULT_RUN_ACTIVE = ("pending", "running", "recovering")
+FAULT_RUN_MODES = ("measure", "explore")
+FAULT_STEP_STATUSES = ("pending", "running", "recovering", "done", "failed", "cancelled")
+FAULT_STEP_ACTIVE = ("pending", "running", "recovering")
 MATCH_ROLES = ("root", "expected", "extra", "unrelated")
 
 
@@ -211,6 +216,7 @@ class FaultRun(Base):
     __table_args__ = (
         CheckConstraint(_in("scenario", SCENARIOS), name="scenario"),
         CheckConstraint(_in("status", FAULT_RUN_STATUSES), name="status"),
+        CheckConstraint(_in("mode", FAULT_RUN_MODES), name="mode"),
         Index("ux_fault_runs_active_host", "target_host", unique=True,
               sqlite_where=text(f"status IN {FAULT_RUN_ACTIVE}"), postgresql_where=text(f"status IN {FAULT_RUN_ACTIVE}")),
     )
@@ -241,8 +247,96 @@ class FaultRun(Base):
     root_detection_s: Mapped[float | None] = mapped_column(Float)
     root_resolved_s: Mapped[float | None] = mapped_column(Float)
     config: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # Kịch bản nhiều bước (GĐ1 nâng cấp): measure = 1 bước, tính vào thống kê thời gian phát hiện; explore = nhiều bước/máy,
+    # không tính. Các cột phía trên của lần chạy explore mô tả bước đầu tiên (để API/giao diện cũ vẫn đọc được).
+    mode: Mapped[str] = mapped_column(String(16), default="measure", server_default="measure")
+    template_id: Mapped[int | None] = mapped_column(ForeignKey("fault_templates.id", ondelete="SET NULL"))
+    template_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    abort_reason: Mapped[str | None] = mapped_column(Text)
+    max_total_s: Mapped[int | None] = mapped_column(Integer)
+    # Tự hủy (GĐ4 nâng cấp): abort_at + abort_code khác rỗng khi đang đếm ngược hoặc đã hủy (khi đó stop_reason = abort_code);
+    # abort_reason là lý do bằng lời; abort_score: ngưỡng điểm ảnh hưởng của lần chạy explore (NULL: không hủy theo điểm)
+    abort_code: Mapped[str | None] = mapped_column(String(32))
+    abort_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    abort_score: Mapped[int | None] = mapped_column(Integer)
+    # Số liệu ảnh hưởng chốt sau khi lần chạy kết thúc (GĐ5 nâng cấp): Prometheus chỉ giữ PROM_RETENTION ngày
+    impact_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
 
     alerts: Mapped[list[FaultRunAlert]] = relationship(back_populates="fault_run", cascade="all, delete-orphan")
+    steps: Mapped[list[FaultRunStep]] = relationship(back_populates="fault_run", cascade="all, delete-orphan",
+                                                     order_by="FaultRunStep.idx")
+
+
+class FaultTemplate(Base):
+    """Mẫu kịch bản: danh sách bước, mỗi bước là một lỗi cơ bản của obslab-fault. Mẫu dựng sẵn có builtin_key."""
+    __tablename__ = "fault_templates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    builtin_key: Mapped[str | None] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(128))
+    description: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, default=False)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class FaultRunStep(Base):
+    """Một bước của lần chạy: gây một lỗi cơ bản trên một máy, bắt đầu sau start_after_s kể từ lúc tạo lần chạy."""
+    __tablename__ = "fault_run_steps"
+    __table_args__ = (
+        UniqueConstraint("fault_run_id", "idx"),
+        CheckConstraint(_in("scenario", SCENARIOS), name="scenario"),
+        CheckConstraint(_in("status", FAULT_STEP_STATUSES), name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fault_run_id: Mapped[int] = mapped_column(ForeignKey("fault_runs.id", ondelete="CASCADE"), index=True)
+    idx: Mapped[int] = mapped_column(Integer)
+    scenario: Mapped[str] = mapped_column(String(32))
+    host: Mapped[str] = mapped_column(String(64))
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    start_after_s: Mapped[int] = mapped_column(Integer, default=0)
+    hold_s: Mapped[int] = mapped_column(Integer)
+    root_alert: Mapped[str] = mapped_column(String(128))
+    expected_alerts: Mapped[list[str]] = mapped_column(JSON, default=list)
+    match_labels: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
+    vm_duration_s: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    vm_clock_offset_s: Mapped[float | None] = mapped_column(Float)
+    injected_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    injected_at_vm: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    recovered_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    stop_reason: Mapped[str | None] = mapped_column(String(64))
+    error: Mapped[str | None] = mapped_column(Text)
+    first_detection_s: Mapped[float | None] = mapped_column(Float)
+    root_detection_s: Mapped[float | None] = mapped_column(Float)
+    root_resolved_s: Mapped[float | None] = mapped_column(Float)
+
+    fault_run: Mapped[FaultRun] = relationship(back_populates="steps")
+
+
+class FaultHostLock(Base):
+    """Khóa máy cho lần chạy đang hoạt động (BR-06 mở rộng cho lần chạy nhiều máy): khóa chính là tên máy nên hai lần
+    chạy không thể cùng giữ một máy, kể cả khi hai admin bấm cùng lúc."""
+    __tablename__ = "fault_host_locks"
+
+    host: Mapped[str] = mapped_column(String(64), primary_key=True)
+    fault_run_id: Mapped[int] = mapped_column(ForeignKey("fault_runs.id", ondelete="CASCADE"))
+    locked_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class LabLock(Base):
+    """Khóa lab khi đang đo baseline: có dòng (id = 1) thì mọi lần chạy mới bị từ chối. Không ảnh hưởng lần đang chạy."""
+    __tablename__ = "lab_lock"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    reason: Mapped[str] = mapped_column(Text)
+    locked_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    locked_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class FaultRunAlert(Base):
@@ -256,7 +350,8 @@ class FaultRunAlert(Base):
     fault_run_id: Mapped[int] = mapped_column(ForeignKey("fault_runs.id", ondelete="CASCADE"))
     alert_episode_id: Mapped[int] = mapped_column(ForeignKey("alert_episodes.id"))
     role: Mapped[str] = mapped_column(String(16))
-    delay_s: Mapped[float] = mapped_column(Float)
+    delay_s: Mapped[float] = mapped_column(Float)  # tính từ lúc gây lỗi của bước khớp (unrelated: của bước đầu tiên)
+    step_id: Mapped[int | None] = mapped_column(ForeignKey("fault_run_steps.id", ondelete="SET NULL"))
 
     fault_run: Mapped[FaultRun] = relationship(back_populates="alerts")
     episode: Mapped[AlertEpisode] = relationship()

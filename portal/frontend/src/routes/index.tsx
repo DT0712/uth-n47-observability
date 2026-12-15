@@ -14,6 +14,12 @@ import { useTheme } from "../hooks/useTheme";
 import { AdminPage } from "../pages/AdminPage";
 import { ChangePasswordPage } from "../pages/ChangePasswordPage";
 import { FaultRunPage, FaultsPage } from "../pages/FaultsPage";
+import { EmergencyStopDialog, openEmergencyStop } from "../pages/faults/Safety";
+import { ComparePage } from "../pages/faults/ComparePage";
+import { RunReportPage } from "../pages/faults/RunReport";
+import { StatsPage } from "../pages/faults/StatsPage";
+import { LibraryPage } from "../pages/faults/LibraryPage";
+import { TemplateEditorPage } from "../pages/faults/TemplateEditorPage";
 import { HostDetailPage, HostListPage, ServiceDetailPage } from "../pages/HostsPage";
 import { IncidentDetailPage } from "../pages/IncidentDetailPage";
 import { IncidentListPage } from "../pages/IncidentListPage";
@@ -47,6 +53,7 @@ function RequireAuth() {
     onToggleTheme: toggleTheme,
     onToggleSidebar: toggleSidebar,
     onOpenShortcuts: () => setShortcutsOpen(true),
+    onEmergencyStop: user?.role === "admin" ? openEmergencyStop : undefined,
   });
 
   if (!ready) return <div className="page"><SkeletonText lines={4} label="Đang tải" /></div>;
@@ -68,6 +75,7 @@ function RequireAuth() {
           <Outlet />
         </ErrorBoundary>
       </div>
+      {user.role === "admin" && <EmergencyStopDialog />}
       <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
@@ -93,6 +101,12 @@ export function AppRoutes() {
         <Route path="/runbook" element={<RunbookPage />} />
         <Route path="/kich-ban-loi" element={<FaultsPage />} />
         <Route path="/kich-ban-loi/:id" element={<FaultRunPage />} />
+        <Route path="/kich-ban-loi/:id/bao-cao" element={<RunReportPage />} />
+        <Route path="/kich-ban-loi/thong-ke" element={<StatsPage />} />
+        <Route path="/kich-ban-loi/so-sanh" element={<ComparePage />} />
+        <Route path="/kich-ban-loi/thu-vien" element={<LibraryPage />} />
+        <Route path="/kich-ban-loi/thu-vien/moi" element={<RequireRole role="admin"><TemplateEditorPage /></RequireRole>} />
+        <Route path="/kich-ban-loi/thu-vien/:id/sua" element={<RequireRole role="admin"><TemplateEditorPage /></RequireRole>} />
         <Route path="/nguong" element={<ThresholdsPage />} />
         <Route path="/quan-tri" element={<RequireRole role="admin"><AdminPage /></RequireRole>} />
         <Route path="/doi-mat-khau" element={<ChangePasswordPage />} />

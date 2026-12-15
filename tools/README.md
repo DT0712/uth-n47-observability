@@ -13,3 +13,6 @@ Chỉ dùng thư viện chuẩn Python (≥ 3.10); chạy được trên PowerSh
 | `fault.py` | Gây lỗi trên VM qua SSH giới hạn, ghi sự kiện vào `data/events/faults.jsonl`; `list`, `status`, `run`, `suite` (`--cases` để chọn trường hợp), `recover` | ✅ |
 | `lib/faultssh.py` | Gọi `obslab-fault` qua SSH bị giới hạn (khóa, known_hosts, quyền file trên Windows/WSL) | ✅ |
 | `lib/common.py` | Hàm dùng chung: gọi Prometheus, thống kê, đồng hồ alert-recorder | ✅ |
+
+**Đối chiếu `detection_time.py` với CSV của portal**: ở trang Kịch bản lỗi lọc Chế độ = Đo rồi Xuất CSV (mặc định 21 cột), ghép hai
+file theo `case` + `injected_at`. Tên cột hai file không giống hệt nhau và `scenario` của CLI có dạng `service-stop:nginx`.

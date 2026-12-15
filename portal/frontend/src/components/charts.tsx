@@ -1,5 +1,5 @@
 // Thẻ biểu đồ dùng trên trang tổng quan: đường mảnh, đồng hồ bán nguyệt, donut.
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { chartFont, chartMotion, usePresent } from "../display";
 import { seconds } from "../format";
 import { useTheme } from "../hooks/useTheme";
@@ -48,7 +48,15 @@ function axisValue(unit: string, v: number): string {
  * nét 1,5 px, làm mượt nhẹ, lấy mẫu LTTB; màu cố định theo máy; tooltip có đường dọc và giá trị mọi đường;
  * chú thích gọn ở góc trên phải, bấm để ẩn/hiện; trục Y tự chọn khoảng đẹp; lưới rất nhạt; đường ngưỡng nét đứt.
  */
-export function LineChartCard({ series, unit, label }: { series: MetricSeries[]; unit: string; label: string }) {
+/** Mốc thời gian vẽ thêm lên biểu đồ (epoch giây): đường dọc (gây lỗi, nhận cảnh báo, gỡ lỗi) và vùng tô (khoảng gây lỗi). */
+export interface ChartMarks {
+  lines: { t: number; label: string; tone?: "fault" | "alert" | "recover" }[];
+  areas: { from: number; to: number; label: string }[];
+}
+
+const MARK_COLOR = { fault: ["--st-open-fg", "#b42828"], alert: ["--st-firing-fg", "#7a3cb0"], recover: ["--st-closed-fg", "#1f7a44"] } as const;
+
+export const LineChartCard = memo(function LineChartCard({ series, unit, label, marks }: { series: MetricSeries[]; unit: string; label: string; marks?: ChartMarks }) {
   const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
   const { theme } = useTheme();
   const option = useMemo<EChartsOption>(() => {
@@ -90,19 +98,34 @@ export function LineChartCard({ series, unit, label }: { series: MetricSeries[];
         color: seriesColor(s.label, i), lineStyle: { width: present ? 2.5 : 1.5 },
         emphasis: { focus: "series", lineStyle: { width: present ? 3 : 2 } },
         data: s.points.map(([t, v]) => [t * 1000, v]),
-        markLine: i === 0 && showThreshold ? {
-          silent: true, symbol: "none", label: { show: true, position: "insideEndTop", color: muted, fontSize: chartFont(10),
+        markLine: i === 0 && (showThreshold || marks?.lines.length) ? {
+          silent: true, symbol: "none", label: { show: true, position: marks ? "insideStartTop" : "insideEndTop", color: muted,  // bên trái: không đè nhãn mốc lần chạy
+                                                   fontSize: chartFont(10),
                                                    formatter: `ngưỡng ${fmtValue(unit, threshold)}` },
-          lineStyle: { type: "dashed", color: token("--chart-threshold", "#e59a9a"), width: present ? 1.5 : 1 }, data: [{ yAxis: threshold }],
+          lineStyle: { type: "dashed", color: token("--chart-threshold", "#e59a9a"), width: present ? 1.5 : 1 },
+          data: [
+            ...(showThreshold ? [{ yAxis: threshold }] : []),
+            ...(marks?.lines ?? []).map((m) => {
+              const [name, fallback] = MARK_COLOR[m.tone ?? "fault"];
+              const color = token(name, fallback);
+              return { xAxis: m.t * 1000, name: m.label, lineStyle: { type: "solid", color, width: 1 },
+                       label: { formatter: m.label, color, position: "insideEndTop", fontSize: chartFont(10) } };
+            }),
+          ],
         } : { data: [] },  // rỗng thay vì undefined: khi gộp option (Trình chiếu) đường ngưỡng cũ không bị giữ lại
+        markArea: i === 0 && marks?.areas.length ? {
+          silent: true, itemStyle: { color: token("--st-open-bg", "#fde4e4"), opacity: 0.45 },
+          label: { color: muted, fontSize: chartFont(10), position: "insideTop" },
+          data: marks.areas.map((a) => [{ xAxis: a.from * 1000, name: a.label }, { xAxis: a.to * 1000 }]),
+        } : { data: [] },
       })),
     };
-  }, [series, unit, present, theme]);
+  }, [series, unit, present, theme, marks]);
   return <EChart className="chart" option={option} smooth={present} label={label} />;
-}
+});
 
 /** Đồng hồ bán nguyệt: xanh < 50 % ngưỡng, cam < 100 %, đỏ ≥ ngưỡng (giao-dien.md mục 4). */
-export function GaugeCard({ name, value, threshold }: { name: string; value: number | null; threshold: number | null }) {
+export const GaugeCard = memo(function GaugeCard({ name, value, threshold }: { name: string; value: number | null; threshold: number | null }) {
   const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
   const { theme } = useTheme();
   const option = useMemo<EChartsOption>(() => {
@@ -127,9 +150,9 @@ export function GaugeCard({ name, value, threshold }: { name: string; value: num
     };
   }, [name, value, threshold, present, theme]);
   return <EChart className="gauge" option={option} smooth={present} label={`${name}: ${seconds(value)}`} />;
-}
+});
 
-export function DonutCard({ data, total }: { data: { name: string; value: number; color: string }[]; total: number }) {
+export const DonutCard = memo(function DonutCard({ data, total }: { data: { name: string; value: number; color: string }[]; total: number }) {
   const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
   const { theme } = useTheme();
   const option = useMemo<EChartsOption>(() => {
@@ -147,7 +170,6 @@ export function DonutCard({ data, total }: { data: { name: string; value: number
         borderWidth: 1,
         textStyle: { color: textColor, fontSize: chartFont(12) },
       },
-      title: undefined,
       series: [{
         id: "donut", type: "pie", radius: ["62%", "86%"], avoidLabelOverlap: false, label: {
           show: true, position: "center", formatter: () => `{n|${total}}\n{l|sự cố}`,
@@ -160,4 +182,4 @@ export function DonutCard({ data, total }: { data: { name: string; value: number
     };
   }, [data, total, present, theme]);
   return <EChart className="donut" option={option} smooth={present} label={`Sự cố theo mức độ: tổng ${total}`} />;
-}
+});

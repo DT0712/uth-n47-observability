@@ -1,6 +1,7 @@
 // Hộp thoại hiển thị các phím tắt thao tác nhanh cho kỹ sư trực ca.
 import { useEffect } from "react";
 import { X, Keyboard } from "lucide-react";
+import { EMERGENCY_KEYS } from "../hooks/useGlobalShortcuts";
 
 interface ShortcutsModalProps {
   isOpen: boolean;
@@ -62,6 +63,10 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
           <div className="shortcut-item">
             <span>Thu gọn / Mở rộng thanh điều hướng bên trái</span>
             <kbd className="kbd-key">S</kbd>
+          </div>
+          <div className="shortcut-item">
+            <span>Dừng khẩn cấp mọi kịch bản lỗi (chỉ admin, có hỏi xác nhận; không nhận khi đang ở ô nhập hoặc ô chọn)</span>
+            <kbd className="kbd-key">{EMERGENCY_KEYS}</kbd>
           </div>
           <div className="shortcut-item">
             <span>Đóng hộp thoại, menu hoặc hủy lựa chọn</span>

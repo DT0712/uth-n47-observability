@@ -12,6 +12,8 @@ function scenarios(simulated: boolean | null) {
     { scenario: "memory", title: "RAM cao", hosts: ["web", "db"], root_alert: "HostHighMemory", expected_alerts: [], max_hold_s: 840,
       params: [{ name: "percent", type: "integer", min: 50, max: 97, default: 95, choices: [] }], ...extra },
     { scenario: "service-stop", title: "Dừng dịch vụ", hosts: ["web", "db"], root_alert: "theo service", expected_alerts: [], max_hold_s: 840,
+      root_by_service: { nginx: "NginxDown", "demo-app": "ServiceDown", postgresql: "PostgresDown" },
+      service_hosts: { nginx: "web", "demo-app": "web", postgresql: "db" },
       params: [{ name: "service", type: "enum", min: null, max: null, default: null, choices: ["nginx", "demo-app", "postgresql"] }], ...extra },
   ];
 }
@@ -83,12 +85,12 @@ describe("kịch bản lỗi", () => {
     expect(screen.queryByRole("button", { name: "Chạy" })).toBeNull();
   });
 
-  it("lab thật: phải đánh dấu xác nhận mới chạy", async () => {
+  it("lab thật: phải gõ đúng tên máy mới chạy", async () => {
     const calls = mockFetch(routes(ADMIN, false));
     openAt("/kich-ban-loi");
     expect(await screen.findByText("Lab thật: gây lỗi trên VM")).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "Chạy" }));
-    expect(await screen.findByText(/đánh dấu ô xác nhận/)).toBeInTheDocument();
+    expect(await screen.findByText(/gõ đúng tên máy "web"/)).toBeInTheDocument();
     expect(calls.some((c) => c.init.method === "POST")).toBe(false);
   });
 
@@ -143,5 +145,35 @@ describe("kịch bản lỗi", () => {
     const call = calls.find((c) => c.url.pathname === "/api/reports/fault-runs")!;
     expect(call.url.searchParams.get("format")).toBe("csv");
     expect(new Headers(call.init.headers).get("Authorization")).toBe("Bearer tok");
+  });
+
+  it("admin nhả khóa bằng tay: phải gõ đúng tên máy và lý do", async () => {
+    const calls = mockFetch(routes(ADMIN, true, {
+      "/api/faults/locks": [{ host: "web", fault_run_id: 5, run_status: "running", case: "dừng nginx", locked_at: "2026-11-26T07:00:00Z" }],
+      "POST /api/faults/locks/web/release": { host: "web", fault_run_id: 5, run_status: "failed", cut_steps: [1] },
+    }));
+    openAt("/kich-ban-loi");
+    const card = await screen.findByRole("region", { name: "Khóa máy" });
+    await userEvent.click(within(card).getByRole("button", { name: "Nhả khóa bằng tay" }));
+    const dlg = await screen.findByRole("dialog", { name: "Nhả khóa máy web" });
+    await userEvent.type(within(dlg).getByLabelText('Gõ "web" để xác nhận'), "db");
+    await userEvent.type(within(dlg).getByLabelText("Lý do"), "VM treo");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Nhả khóa" }));
+    expect(await within(dlg).findByText('Gõ đúng tên máy "web" để xác nhận.')).toBeInTheDocument();
+    expect(calls.some((c) => c.url.pathname.endsWith("/release"))).toBe(false);
+    await userEvent.clear(within(dlg).getByLabelText('Gõ "web" để xác nhận'));
+    await userEvent.type(within(dlg).getByLabelText('Gõ "web" để xác nhận'), "web");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Nhả khóa" }));
+    await waitFor(() => expect(calls.some((c) => c.url.pathname === "/api/faults/locks/web/release")).toBe(true));
+    const post = calls.find((c) => c.url.pathname === "/api/faults/locks/web/release")!;
+    expect(JSON.parse(String(post.init.body))).toEqual({ confirm: "web", reason: "VM treo" });
+  });
+
+  it("operator không thấy thẻ khóa máy", async () => {
+    const calls = mockFetch(routes(OPERATOR, true));
+    openAt("/kich-ban-loi");
+    await screen.findByRole("region", { name: "Lịch sử lần chạy" });
+    expect(screen.queryByRole("region", { name: "Khóa máy" })).toBeNull();
+    expect(calls.some((c) => c.url.pathname === "/api/faults/locks")).toBe(false);
   });
 });
