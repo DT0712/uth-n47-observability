@@ -9,7 +9,7 @@
   --bg-inset: #f4f6f8;
   --text: #1f2933;
   --text-secondary: #4b5563;
-  --text-muted: #6b7280;
+  --text-muted: #646c79;
   --line: #e4e7eb;
   --line-strong: #d1d5db;
   --nav-active: var(--brand-700);  /* menu, tab, mục đang chọn: xanh ngọc đậm như trang đăng nhập */
@@ -71,6 +71,17 @@
   --status-down: #d93636;
   --status-unknown: #9aa3ae;
 
+  /* Nhãn nền đặc (mức độ, UP/DOWN): cặp nền / chữ riêng, tương phản ≥ 4,5 : 1 (test tuong-phan). --sev-*, --status-* ở trên chỉ
+     dùng cho chấm, vạch, biểu đồ; không đặt chữ trắng lên chúng. */
+  --badge-critical-bg: #d93636; --badge-critical-fg: #ffffff;
+  --badge-warning-bg: #e8892b;  --badge-warning-fg: #2b1500;
+  --badge-info-bg: #0b7a73;     --badge-info-fg: #ffffff;
+  --badge-up-bg: #237a40;       --badge-up-fg: #ffffff;
+  --badge-down-bg: #d93636;     --badge-down-fg: #ffffff;
+  --badge-unknown-bg: #636c78;  --badge-unknown-fg: #ffffff;
+  /* Chữ trên nền pastel của ô KPI (chip loại dịch vụ, vai trò): đậm hơn màu icon */
+  --on-peach: #a3440a; --on-lavender: #5d40bd; --on-blue: #1f5fbf;
+
   /* Trạng thái xử lý sự cố (badge nhỏ nền nhạt) */
   --st-open-bg: #e3e8ed;  --st-open-fg: #46535f;  /* trung tính: đỏ chỉ dành cho mức Nghiêm trọng và đang kích hoạt */
   --st-ack-bg: #fff0d9;   --st-ack-fg: #9a5a0c;
@@ -119,7 +130,7 @@
   --bg-inset: #171717;
   --text: #ededed;
   --text-secondary: #a1a1a1;
-  --text-muted: #707070;
+  --text-muted: #858585;
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.16);
   --brand-50: #171717;
@@ -162,6 +173,13 @@
   --status-up: #4ade80;
   --status-down: #f87171;
   --status-unknown: #a3a3a3;
+  --badge-critical-bg: #f87171; --badge-critical-fg: #2a0606;
+  --badge-warning-bg: #fbbf24;  --badge-warning-fg: #2b1c00;
+  --badge-info-bg: #38bdf8;     --badge-info-fg: #04202e;
+  --badge-up-bg: #4ade80;       --badge-up-fg: #052e14;
+  --badge-down-bg: #f87171;     --badge-down-fg: #2a0606;
+  --badge-unknown-bg: #a3a3a3;  --badge-unknown-fg: #171717;
+  --on-peach: var(--kpi-peach-fg); --on-lavender: var(--kpi-lavender-fg); --on-blue: var(--kpi-blue-fg);
   --st-open-bg: rgba(255, 255, 255, 0.11);   --st-open-fg: #c9ced4;
   --st-ack-bg: rgba(245, 158, 11, 0.12);     --st-ack-fg: #fbbf24;
   --st-progress-bg: rgba(96, 165, 250, 0.14); --st-progress-fg: #93c5fd;
@@ -209,6 +227,7 @@ html[data-present] {
   --noc-bad-bg: #dc2626;  --noc-bad-fg: #ffffff;
   --noc-lost-bg: #6b7480; --noc-lost-fg: #ffffff;
   --noc-live: #22c55e;
+  --noc-head-critical: #b42828; --noc-head-warning: #a8480a; --noc-head-info: #0b7a73;  /* chữ đầu thông báo, nền trắng */
   --noc-glow: 220, 38, 38;   /* r, g, b — dùng trong rgba() */
   --noc-flash-bg: #fde2e2;
   --noc-test-bg: #ede9fe; --noc-test-fg: #5b21b6;

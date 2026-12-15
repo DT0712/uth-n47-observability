@@ -39,7 +39,8 @@ Khai báo thành biến CSS trong một file duy nhất (`src/styles/tokens.css`
 | Xanh dương nhạt | `#E3EEFB` | `#2D6CD2` |
 | Xanh bạc hà | `#DDF3EA` | `#1E8F6A` |
 
-**Trạng thái và mức độ** (badge viên thuốc, chữ trắng, luôn kèm chữ chứ không chỉ màu):
+**Trạng thái và mức độ** (badge viên thuốc, luôn kèm chữ chứ không chỉ màu). Cột *Màu* dùng cho chấm, vạch, biểu đồ; nhãn dùng cặp nền / chữ
+`--badge-*` (sáng: nền đậm chữ trắng, riêng *Cao* nền cam chữ nâu đậm; tối: nền tươi chữ sẫm):
 
 | Nhãn hiển thị | Giá trị dữ liệu | Màu |
 |---|---|---|
@@ -164,7 +165,8 @@ Thư viện biểu đồ chốt ở GĐ6 (ứng viên: Recharts); tiêu chí: đ
 ## 7. Khả năng tiếp cận
 
 - Màu không phải kênh duy nhất: badge luôn có chữ, chấm trạng thái kèm chữ "Online"/"DOWN".
-- Tương phản chữ trên nền ≥ 4,5 : 1 (chữ trắng trên badge màu đậm; chữ `--text` trên nền pastel).
+- Tương phản chữ trên nền ≥ 4,5 : 1 ở cả sáng, tối và Trình chiếu; `src/test/tuong-phan.test.ts` tính lại từ `tokens.css` cho mọi nhãn mức độ, trạng
+  thái, SLA.
 - Điều hướng được bằng bàn phím; ô focus có viền rõ.
 - Đang tải: skeleton (`role="status"`, nhãn "Đang tải …") giữ đúng bố cục; tắt nhấp nháy khi người dùng chọn giảm chuyển động.
 - Kết quả thao tác: toast góc dưới phải (thành công `aria-live="polite"`, 4 s; lỗi `role="alert"`, 8 s, có nút đóng).

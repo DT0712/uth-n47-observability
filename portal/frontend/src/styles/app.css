@@ -248,14 +248,14 @@ a.kpi:hover { transform: translateY(-1px); border-color: var(--line-strong); }
 /* ---------------------------------------------------------- badge, trạng thái */
 .badge {
   display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill);
-  color: #fff; font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+  font-size: 0.75rem; font-weight: 600; white-space: nowrap;
 }
-.badge.critical { background: var(--sev-critical); }
-.badge.warning { background: var(--sev-warning); }
-.badge.info { background: var(--sev-info); }
-.badge.up { background: var(--status-up); }
-.badge.down { background: var(--status-down); }
-.badge.unknown { background: var(--status-unknown); }
+.badge.critical { background: var(--badge-critical-bg); color: var(--badge-critical-fg); }
+.badge.warning { background: var(--badge-warning-bg); color: var(--badge-warning-fg); }
+.badge.info { background: var(--badge-info-bg); color: var(--badge-info-fg); }
+.badge.up { background: var(--badge-up-bg); color: var(--badge-up-fg); }
+.badge.down { background: var(--badge-down-bg); color: var(--badge-down-fg); }
+.badge.unknown { background: var(--badge-unknown-bg); color: var(--badge-unknown-fg); }
 .status-badges { display: inline-flex; gap: 4px 8px; flex-wrap: wrap; align-items: center; }
 .status-badges.stacked { display: flex; flex-direction: column; align-items: flex-start; }
 /* Tình trạng kích hoạt: chấm + chữ, khác kiểu với badge trạng thái xử lý */
@@ -315,7 +315,7 @@ a.kpi:hover { transform: translateY(-1px); border-color: var(--line-strong); }
   border: 1px dashed var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.4);
 }
 [data-theme="dark"] .empty, [data-theme="dark"] .error-box { background: var(--bg-inset); }
-.error-box { color: var(--sev-critical); border-color: var(--danger-border); }
+.error-box { color: var(--danger); border-color: var(--danger-border); }
 .muted { color: var(--text-muted); }
 .hint { font-size: var(--fs-small); }
 .big-number { font-size: 1.25rem; }
@@ -328,7 +328,7 @@ html[data-present] .table th { color: var(--text); font-weight: 600; }
 .field input {
   border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; background: var(--bg-surface);
 }
-.form-error { color: var(--sev-critical); font-size: var(--fs-small); margin: -4px 0 14px; }
+.form-error { color: var(--danger); font-size: var(--fs-small); margin: -4px 0 14px; }
 .icon-btn { background: var(--bg-surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; color: var(--text); display: inline-flex; }
 .present-toggle { align-items: center; gap: 6px; border-radius: var(--radius-pill); padding: 7px 12px; font-size: var(--fs-small); font-weight: 500; white-space: nowrap; }
 .present-toggle.on { background: var(--nav-active); border-color: var(--nav-active); color: #fff; }
@@ -447,13 +447,13 @@ html[data-present] .table th { color: var(--text); font-weight: 600; }
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--radius-pill);
   font-size: 0.6875rem; font-weight: 600; white-space: nowrap;
 }
-.chip.kind-database { background: var(--kpi-peach-bg); color: var(--kpi-peach-fg); }
-.chip.kind-app { background: var(--kpi-lavender-bg); color: var(--kpi-lavender-fg); }
-.chip.kind-web { background: var(--kpi-blue-bg); color: var(--kpi-blue-fg); }
+.chip.kind-database { background: var(--kpi-peach-bg); color: var(--on-peach); }
+.chip.kind-app { background: var(--kpi-lavender-bg); color: var(--on-lavender); }
+.chip.kind-web { background: var(--kpi-blue-bg); color: var(--on-blue); }
 .chip.kind-other, .chip.off { background: var(--chip-off-bg); color: var(--chip-off-fg); }
 .chip.on { background: var(--st-closed-bg); color: var(--st-closed-fg); }
 .chip.admin { background: var(--brand-100); color: var(--brand-900); }
-.chip.operator { background: var(--kpi-blue-bg); color: var(--kpi-blue-fg); }
+.chip.operator { background: var(--kpi-blue-bg); color: var(--on-blue); }
 .chip.locked { background: var(--chip-danger-bg); color: var(--chip-danger-fg); }
 .chip.act-auth { background: var(--chip-auth-bg); color: var(--chip-auth-fg); }
 .chip.act-danger { background: var(--chip-danger-bg); color: var(--chip-danger-fg); }

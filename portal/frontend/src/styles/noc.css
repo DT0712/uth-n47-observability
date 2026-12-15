@@ -90,16 +90,16 @@ html[data-present] .header-shell:focus-within .app-sidebar { transform: none; }
 @keyframes noc-pop { from { opacity: 0; transform: translate(-50%, -46%) scale(0.96); } }
 .noc-alert-head {
   display: flex; align-items: center; gap: 8px;
-  color: var(--sev-critical); font-weight: 800; letter-spacing: 2px; font-size: 0.85rem;
+  color: var(--noc-head-critical); font-weight: 800; letter-spacing: 2px; font-size: 0.85rem;
 }
-.noc-alert.sev-warning .noc-alert-head { color: var(--sev-warning); }
-.noc-alert.sev-info .noc-alert-head { color: var(--sev-info); }
+.noc-alert.sev-warning .noc-alert-head { color: var(--noc-head-warning); }
+.noc-alert.sev-info .noc-alert-head { color: var(--noc-head-info); }
 .noc-alert-name { font-size: 2rem; font-weight: 800; margin: 6px 0 10px; word-break: break-word; }
 .noc-alert-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 1rem; }
 .sev-pill, .test-pill { padding: 3px 12px; border-radius: var(--radius-pill); font-weight: 700; font-size: 0.85rem; }
-.sev-pill.sev-critical { background: var(--sev-critical); color: #fff; }
-.sev-pill.sev-warning { background: var(--sev-warning); color: #fff; }
-.sev-pill.sev-info { background: var(--sev-info); color: #fff; }
+.sev-pill.sev-critical { background: var(--badge-critical-bg); color: var(--badge-critical-fg); }
+.sev-pill.sev-warning { background: var(--badge-warning-bg); color: var(--badge-warning-fg); }
+.sev-pill.sev-info { background: var(--badge-info-bg); color: var(--badge-info-fg); }
 .test-pill { background: var(--noc-test-bg); color: var(--noc-test-fg); }
 .noc-alert-more { margin-top: 10px; color: var(--text-muted); font-size: 0.9rem; }
 .noc-alert-timer {

@@ -17,6 +17,6 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    css: false,
+    css: { include: [/\?raw$/] }, // chỉ đọc CSS khi test xin nguyên văn (tuong-phan.test.ts)
   },
 });

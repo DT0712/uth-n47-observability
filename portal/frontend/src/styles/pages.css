@@ -100,7 +100,7 @@ code { font-size: 0.7812rem; }
 .alert-list li { padding: 3px 0; }
 .role { display: inline-block; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 0.6875rem; font-weight: 600; }
 .role-root { background: var(--st-closed-bg); color: var(--st-closed-fg); }
-.role-expected { background: var(--kpi-blue-bg); color: var(--kpi-blue-fg); }
+.role-expected { background: var(--kpi-blue-bg); color: var(--on-blue); }
 .role-extra { background: var(--st-ack-bg); color: var(--st-ack-fg); }
 .role-unrelated { background: var(--bg-surface); color: var(--text-muted); }
 
