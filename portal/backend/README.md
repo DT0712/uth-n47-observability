@@ -28,7 +28,7 @@ số; kịch bản lỗi cũng giả lập, không gọi VM) và `python -m app.
 
 - Không đặt `DATABASE_URL`: dừng, không âm thầm mở `portal-dev.db` (biến gõ nhầm tên, vd. `PORTAL_DATABASE_URL`, được nhắc trong
   thông báo). Muốn dùng đúng CSDL mẫu thì đặt `PORTAL_USE_DEV_DB=1`.
-- pytest luôn ở chế độ chỉ CSDL tạm: SQLite trong bộ nhớ hoặc trong thư mục tạm, PostgreSQL tên `*_test`. Cả
+- pytest luôn ở chế độ chỉ CSDL tạm: SQLite trong bộ nhớ hoặc trong thư mục tạm, PostgreSQL tên đúng `portal_test`. Cả
   `sqlite3.connect()` trực tiếp vào `portal-dev.db` cũng bị chặn, `PORTAL_USE_DEV_DB` không có tác dụng.
 - Script tự viết: đặt `PORTAL_DB_GUARD=temp` để có cùng mức chặn.
 - Thử các nút đổi dữ liệu: `python -m app.dev_copy --port 8001` chạy backend trên bản sao tạm, `Ctrl+C` thì bản sao tự xóa

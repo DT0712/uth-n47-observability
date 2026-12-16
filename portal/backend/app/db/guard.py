@@ -6,7 +6,7 @@ Hai mức:
 - Bình thường (mọi tiến trình): không có DATABASE_URL thì DỪNG, không âm thầm mở portal-dev.db như trước. Muốn dùng đúng file đó
   phải nói rõ bằng PORTAL_USE_DEV_DB=1.
 - Chỉ CSDL tạm (PORTAL_DB_GUARD=temp; pytest và app.dev_copy tự bật): chỉ nhận SQLite trong bộ nhớ, SQLite nằm trong thư mục tạm
-  của hệ thống, hoặc PostgreSQL tên *_test. PORTAL_USE_DEV_DB không có tác dụng. Thêm audit hook của Python nên cả lời gọi
+  của hệ thống, hoặc PostgreSQL tên đúng portal_test. PORTAL_USE_DEV_DB không có tác dụng. Thêm audit hook của Python nên cả lời gọi
   sqlite3.connect() trực tiếp vào portal-dev.db trong tiến trình đó cũng bị chặn.
 
 Vi phạm thì ném DatabaseRefused (SystemExit): `except Exception` không nuốt được, tiến trình dừng ngay kèm lý do.
@@ -23,6 +23,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 REAL_NAME = "portal-dev.db"
+TEST_DATABASE = "portal_test"  # CSDL PostgreSQL duy nhất test được dùng (và được xóa sạch)
 REAL_FILE = Path(__file__).resolve().parents[2] / REAL_NAME
 REAL_URL = f"sqlite:///{REAL_FILE.as_posix()}"
 USE_DEV, STRICT = "PORTAL_USE_DEV_DB", "PORTAL_DB_GUARD"
@@ -83,8 +84,10 @@ def check(url: str) -> None:
     if strict():
         if sqlite and not _path(u.database).is_relative_to(Path(tempfile.gettempdir()).resolve()):
             raise DatabaseRefused(f"Đang ở chế độ chỉ CSDL tạm, {u.database} không nằm trong {tempfile.gettempdir()}")
-        if not sqlite and not (u.database or "").endswith("_test"):
-            raise DatabaseRefused(f"Đang ở chế độ chỉ CSDL tạm, CSDL {u.database!r} phải có tên *_test")
+        if not sqlite and (u.get_backend_name() != "postgresql" or u.database != TEST_DATABASE):
+            raise DatabaseRefused(f"Đang ở chế độ chỉ CSDL tạm, CSDL {u.database!r} phải là PostgreSQL tên đúng {TEST_DATABASE!r}")
+        if not sqlite and u.query:  # ?dbname=portal, ?service=... đè lên tên CSDL ở trên
+            raise DatabaseRefused("Đang ở chế độ chỉ CSDL tạm, URL PostgreSQL không được có tham số sau dấu ?")
 
 
 _hooked = False

@@ -45,6 +45,49 @@ def test_che_do_test_nhan_csdl_tam(tmp_path):
     guard.check("postgresql+psycopg://u:p@portal-db/portal_test")
 
 
+PG = "postgresql+psycopg://u:matkhau@127.0.0.1:9/"
+
+
+@pytest.mark.parametrize("url", [PG + n for n in (
+    "portal", "khac_test", "portal_test2", "my_portal_test", "PORTAL_TEST", "portal_test ", "", "postgres",
+    "portal_test?dbname=portal", "portal_test?service=that", "portal_test?host=portal-db")]
+    + ["mysql+pymysql://u:p@h/portal_test"])
+def test_postgresql_chi_nhan_dung_portal_test(url):
+    with pytest.raises(guard.DatabaseRefused):
+        guard.check(url)
+
+
+@pytest.mark.parametrize("name, ok", [("portal", False), ("khac_test", False), ("portal_test", True)])
+def test_pytest_dung_ngay_khi_sai_ten_va_in_chuoi_ket_noi(name, ok):
+    r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-p", "no:cacheprovider", "tests/test_auth.py"],
+                       cwd=BACKEND, capture_output=True, encoding="utf-8", timeout=60,
+                       env={**os.environ, "PORTAL_TEST_DATABASE_URL": PG + name})
+    out = r.stdout + r.stderr
+    assert "matkhau" not in out
+    if ok:
+        assert r.returncode == 0 and "CSDL test: postgresql+psycopg://u:***@127.0.0.1:9/portal_test" in out
+    else:
+        assert r.returncode != 0 and "phải là PostgreSQL tên đúng 'portal_test'" in out and "test_auth.py" not in out
+
+
+def test_may_chu_bao_ten_khac_thi_khong_xoa(monkeypatch):
+    """URL đúng nhưng máy chủ (ví dụ proxy) đưa tới CSDL khác: dừng trước DROP SCHEMA."""
+    from tests import conftest
+    ran = []
+
+    class Conn:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def scalar(self, q): return "portal"
+        def execute(self, q): ran.append(str(q))
+
+    monkeypatch.setattr(conftest, "TEST_DATABASE_URL", PG + "portal_test")
+    monkeypatch.setattr(conftest, "create_engine", lambda url: type("E", (), {"begin": lambda s: Conn(), "dispose": lambda s: None})())
+    with pytest.raises(guard.DatabaseRefused):
+        conftest.reset_test_database()
+    assert ran == []
+
+
 def test_bien_cho_phep_khong_mo_duoc_khoa_trong_test(monkeypatch):
     monkeypatch.setenv(guard.USE_DEV, "1")
     assert Settings().database_url == ""

@@ -4,7 +4,8 @@ Không cần lab, Prometheus hay mạng: mọi phụ thuộc ngoài được tha
 
 Chạy với PostgreSQL (kiểm ràng buộc có điều kiện, CHECK, FOR UPDATE trên CSDL thật):
   PORTAL_TEST_DATABASE_URL=postgresql+psycopg://user:pass@host/portal_test pytest
-Mỗi test xóa sạch schema public của CSDL đó rồi chạy migration lại, nên KHÔNG trỏ vào CSDL đang dùng.
+Mỗi test xóa sạch schema public của CSDL đó rồi chạy migration lại, nên tên CSDL phải đúng là portal_test, khác thì dừng
+(app/db/guard.py). Dòng đầu của pytest in ra chuỗi kết nối đang dùng, đã che mật khẩu.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ os.environ.pop("DATABASE_URL", None)
 
 import pytest
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -32,17 +34,27 @@ from tests.fakes import FakeAlertmanager, FakeFaultSSH, FakeLabChecks, FakeProme
 TEST_DATABASE_URL = os.environ.get("PORTAL_TEST_DATABASE_URL", "")
 
 
+def pytest_configure(config) -> None:
+    if TEST_DATABASE_URL:
+        guard.check(TEST_DATABASE_URL)  # sai tên thì dừng trước khi nạp test nào
+
+
+def pytest_sessionstart(session) -> None:  # không dùng pytest_report_header: dự án chạy -q nên phần đó bị ẩn
+    shown = make_url(TEST_DATABASE_URL).render_as_string(hide_password=True) if TEST_DATABASE_URL else "SQLite trong bộ nhớ"
+    session.config.get_terminal_writer().line(f"CSDL test: {shown}")
+
+
 def reset_test_database() -> str:
     """URL CSDL cho test: SQLite trong bộ nhớ, hoặc PostgreSQL đã xóa sạch schema khi có PORTAL_TEST_DATABASE_URL."""
     if not TEST_DATABASE_URL:
         return "sqlite://"
     guard.check(TEST_DATABASE_URL)
     engine = create_engine(TEST_DATABASE_URL)
-    # Chốt chặn: chỉ xóa CSDL có tên kết thúc bằng _test, không bao giờ đụng CSDL portal thật
-    if not (engine.url.database or "").endswith("_test"):
-        engine.dispose()
-        raise RuntimeError(f"PORTAL_TEST_DATABASE_URL phải trỏ vào CSDL tên *_test, không phải {engine.url.database!r}")
     with engine.begin() as conn:
+        # Hỏi chính máy chủ lần cuối trước khi xóa, không chỉ tin vào URL
+        current = conn.scalar(text("SELECT current_database()"))
+        if current != guard.TEST_DATABASE:
+            raise guard.DatabaseRefused(f"Máy chủ báo đang ở CSDL {current!r}, không phải {guard.TEST_DATABASE!r}")
         conn.execute(text("DROP SCHEMA public CASCADE"))
         conn.execute(text("CREATE SCHEMA public"))
     engine.dispose()
