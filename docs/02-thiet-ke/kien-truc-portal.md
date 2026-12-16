@@ -59,6 +59,7 @@ portal/backend/app/
     incident_stats.py    MTTA/MTTR theo tuần/máy/cảnh báo, CSV
     alertmanager.py  client silence API v2 (timeout 5 s); bản giả cho chế độ xem thử và test
     maintenance.py   lịch bảo trì, đối soát cảnh báo khi hết hạn/hủy (BR-15)
+    alert_reconcile.py  luồng nền đối chiếu đợt đang kích hoạt với Alertmanager + Prometheus (BR-16)
     prometheus.py    client PromQL chỉ đọc, timeout, bộ nhớ đệm ngắn
     runbooks.py      đọc runbooks/*.md (front matter + nội dung)
     fault_runner.py  gọi obslab-fault qua SSH, vòng đời lần chạy, tự khôi phục
@@ -136,6 +137,7 @@ Thêm vào `.env.example` khi hiện thực (giá trị giả):
 | `PORTAL_FAULT_MAX_DURATION_S` | `840` | ≤ giới hạn 900 s của `obslab-fault` trừ biên an toàn |
 | `PORTAL_SEED_INVENTORY` | `true` | Nạp 3 VM mẫu khi bảng hosts trống |
 | `PORTAL_PROMETHEUS_URL`, `PORTAL_GRAFANA_PUBLIC_URL` | `http://prometheus:9090`, `http://localhost:3000` | URL trong mạng Compose và URL trình duyệt mở |
+| `PORTAL_ALERT_RECONCILE` | `true` | Bật luồng tự đối chiếu cảnh báo (BR-16) |
 | `PORTAL_ALERTMANAGER_URL` | `http://alertmanager:9093` | Silence API v2 cho lịch bảo trì. Khi `PORTAL_FAKE_PROMETHEUS=true` dùng bản giả trong bộ nhớ, không gọi mạng |
 
 ## 7. Phát triển và kiểm thử trên Windows

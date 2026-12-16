@@ -7,7 +7,7 @@ Các quy tắc nghiệp vụ quan trọng có ràng buộc CSDL làm lớp chặ
   BR-04  báo giả phải có lý do                                  -> ck_incidents_false_positive_reason
   BR-06  mỗi VM tối đa một lần chạy kịch bản đang hoạt động     -> ux_fault_runs_active_host (unique có điều kiện)
   BR-08  mỗi (alertname, instance) tối đa một sự cố chưa đóng   -> ux_incidents_open_key (unique có điều kiện)
-  BR-09  sự cố thử nghiệm = incidents.fault_run_id khác rỗng (gắn khi cảnh báo khớp một lần chạy kịch bản lỗi)
+  BR-09  sự cố thử nghiệm = Incident.is_test: do kịch bản lỗi gây ra (fault_run_id) hoặc cảnh báo thử của tools/check_lab.py
   BR-11  đã xác nhận / đang xử lý thì có mốc xác nhận; đang xử lý thì có mốc bắt đầu -> ck_incidents_ack_at, _progress_at
   BR-12  chính sách SLA theo mức độ                              -> sla_policies, ck_sla_policies_limits
   BR-15  lịch bảo trì = silence của Alertmanager                 -> maintenance_windows
@@ -29,8 +29,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    or_,
     text,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UTCDateTime
@@ -46,6 +48,7 @@ SCENARIOS = ("cpu", "memory", "disk", "service-stop", "latency", "errors")
 FAULT_RUN_STATUSES = ("pending", "running", "recovering", "completed", "failed", "cancelled")
 FAULT_RUN_ACTIVE = ("pending", "running", "recovering")
 MATCH_ROLES = ("root", "expected", "extra", "unrelated")
+LAB_TEST_ALERT = "LabTestAlert"  # cảnh báo thử do `tools/check_lab.py --test-alert` gửi (BR-09)
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -184,6 +187,15 @@ class Incident(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # lúc đợt cuối hết firing (vạch biểu đồ)
     # BR-09: lần chạy kịch bản lỗi đầu tiên có cảnh báo (root/expected/extra) rơi vào sự cố này -> sự cố thử nghiệm
     fault_run_id: Mapped[int | None] = mapped_column(ForeignKey("fault_runs.id"), index=True)
+
+    @hybrid_property
+    def is_test(self) -> bool:
+        return self.fault_run_id is not None or self.alertname == LAB_TEST_ALERT
+
+    @is_test.inplace.expression
+    @classmethod
+    def _is_test_sql(cls):
+        return or_(cls.fault_run_id.is_not(None), cls.alertname == LAB_TEST_ALERT)
 
     episodes: Mapped[list[AlertEpisode]] = relationship(back_populates="incident", order_by="AlertEpisode.starts_at")
     events: Mapped[list[IncidentEvent]] = relationship(back_populates="incident", order_by="IncidentEvent.id",

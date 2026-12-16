@@ -109,7 +109,8 @@ class IncidentSummary(BaseModel):
     status: IncidentStatus
     firing: bool
     is_false_positive: bool
-    fault_run_id: int | None  # khác rỗng: sự cố thử nghiệm (BR-09)
+    fault_run_id: int | None  # lần chạy kịch bản lỗi gây ra sự cố
+    is_test: bool  # sự cố thử nghiệm (BR-09): do kịch bản lỗi hoặc cảnh báo thử của check_lab
     episode_count: int
     summary: str | None
     firing_since: datetime | None = None  # rỗng khi không còn firing

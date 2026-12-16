@@ -120,6 +120,9 @@ Quy tắc nghiệp vụ:
   báo bị chặn thì không đo được thời gian phát hiện). Khi lịch bảo trì hết hạn hoặc bị hủy, portal đối soát với
   Alertmanager để các đợt đã hết trong lúc bị chặn được đánh dấu *resolved* (nếu không, sự cố sẽ kẹt ở firing và không
   đóng được theo BR-01).
+- **BR-16** Portal tự đối chiếu các đợt *đang kích hoạt* với Alertmanager và Prometheus, từ lúc khởi động và mỗi 30 giây. Đợt mà
+  cả hai nơi đều không còn báo liên tục **5 phút** được đánh dấu đã hết, giờ hết lấy theo lần cuối Prometheus còn thấy cảnh báo,
+  kèm một dòng thời gian "tự đối chiếu". Một nơi không trả lời thì không kết luận. Portal **không** tự đóng sự cố.
 
 ### 4.1b Vòng đời xử lý và SLA
 
@@ -164,7 +167,8 @@ flowchart LR
 - **BR-07** Thời gian phát hiện chịu cận dưới bởi cấu hình (scrape interval + evaluation interval + `for` +
   `group_wait`); báo cáo phải ghi rõ các giá trị này.
 - **BR-09** Sự cố có cảnh báo do một lần chạy kịch bản lỗi gây ra là **sự cố thử nghiệm**: gắn nhãn kèm liên kết tới lần
-  chạy, **không** coi là báo giả (cảnh báo đã phát hiện đúng lỗi được gây ra), và không tính vào tỉ lệ báo giả.
+  chạy, **không** coi là báo giả (cảnh báo đã phát hiện đúng lỗi được gây ra), và không tính vào tỉ lệ báo giả. Cảnh báo thử
+  `LabTestAlert` của `tools/check_lab.py --test-alert` cũng là sự cố thử nghiệm (không có lần chạy để liên kết).
 
 ## 5. Hướng phát triển
 

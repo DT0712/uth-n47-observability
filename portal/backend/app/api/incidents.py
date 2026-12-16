@@ -82,7 +82,7 @@ def _event_data(e: m.IncidentEvent) -> dict | None:
     if e.type not in EVENT_DATA_TYPES or not e.data:
         return None
     if e.type == "episode_resolved":
-        return {k: e.data[k] for k in ("reconciled", "maintenance_id") if k in e.data} or None
+        return {k: e.data[k] for k in ("reconciled", "maintenance_id", "ends_at") if k in e.data} or None
     return e.data
 
 
@@ -156,7 +156,7 @@ class IncidentFilter:
             if value is not None:
                 stmt = stmt.where(column == value)
         if self.test is not None:
-            stmt = stmt.where(m.Incident.fault_run_id.is_not(None) if self.test else m.Incident.fault_run_id.is_(None))
+            stmt = stmt.where(m.Incident.is_test if self.test else ~m.Incident.is_test)
         if self.from_:
             stmt = stmt.where(m.Incident.opened_at >= self.from_)
         if self.to:

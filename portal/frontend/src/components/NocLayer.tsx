@@ -178,7 +178,8 @@ function NewIncidentAlert({ items, onClose }: { items: IncidentSummary[]; onClos
         <div className="noc-alert-meta">
           <span>Máy <b>{first.host ?? first.instance}</b></span>
           <span className={`sev-pill sev-${first.severity}`}>{SEVERITY_LABEL[first.severity] ?? first.severity}</span>
-          {first.fault_run_id !== null && <span className="test-pill">THỬ NGHIỆM · kịch bản #{first.fault_run_id}</span>}
+          {first.fault_run_id !== null ? <span className="test-pill">THỬ NGHIỆM · kịch bản #{first.fault_run_id}</span>
+            : first.is_test && <span className="test-pill">THỬ NGHIỆM</span>}
         </div>
         {rest.length > 0 && <div className="noc-alert-more">và {rest.length} sự cố mới khác</div>}
         <span className="noc-alert-timer" aria-hidden="true" />

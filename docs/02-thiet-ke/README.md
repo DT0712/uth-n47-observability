@@ -14,8 +14,8 @@ Bộ thiết kế web portal gửi giảng viên/mentor duyệt (tiêu chí hoà
 | 5 | [giao-dien.md](giao-dien.md) | Định hướng giao diện: phong cách, bộ màu và chữ, khung trang, bố cục màn hình tổng quan và các màn hình khác |
 | 6 | [adr/](adr/README.md) | 9 quyết định kiến trúc; liên quan trực tiếp portal: 0005 (CSDL riêng), 0006 (alert-recorder song song), 0007 (SSH giới hạn), 0008 (nhúng Grafana), 0009 (bỏ wireframe) |
 
-Đầu vào: [nghiệp vụ](../01-phan-tich/nghiep-vu.md) (quy tắc BR-01…BR-15), [use case](../01-phan-tich/use-case.md) (UC01–UC27),
-[yêu cầu](../01-phan-tich/yeu-cau.md) (FR-P01–FR-P28, NFR-01–NFR-15).
+Đầu vào: [nghiệp vụ](../01-phan-tich/nghiep-vu.md) (quy tắc BR-01…BR-16), [use case](../01-phan-tich/use-case.md) (UC01–UC27),
+[yêu cầu](../01-phan-tich/yeu-cau.md) (FR-P01–FR-P29, NFR-01–NFR-15).
 
 **Nâng cấp xử lý sự cố (sau GĐ7, chờ duyệt):** người phụ trách, trạng thái *đang xử lý*, SLA và MTTA/MTTR, sự cố liên
 quan, biểu đồ quanh sự cố, thao tác hàng loạt, xuất CSV (nhóm 1); lịch bảo trì bằng silence Alertmanager, trang thống kê

@@ -8,6 +8,7 @@ portal không gửi biểu thức lạ. Đặt `fail = True` để giả lập P
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Any
 
 from app.services.alertmanager import AlertmanagerError, SimulatedAlertmanager
@@ -59,6 +60,7 @@ class FakePrometheus:
         self.fail = False
         self.calls: list[tuple[str, str]] = []
         self.is_ready = True
+        self.alert_samples: list[float] = []  # giờ các mẫu ALERTS trong lịch sử, cho timestamp(ALERTS{...})
 
     def set(self, name: str, labels: dict[str, str], value: float) -> None:
         self.data = [d for d in self.data if not (d[0] == name and d[1] == labels)] + [(name, labels, value)]
@@ -102,6 +104,8 @@ class FakePrometheus:
 
     def query_range(self, expr: str, start: float, end: float, step: float) -> list[dict[str, Any]]:
         self._check("range", expr)
+        if expr.startswith("timestamp(ALERTS"):
+            return [{"metric": {}, "values": [[t, str(t)] for t in self.alert_samples if start <= t <= end]}]
         n = int((end - start) // step) + 1
         return [{"metric": lab, "values": [[start + i * step, str(v)] for i in range(n)]} for lab, v in self._select(expr)]
 
@@ -153,6 +157,7 @@ class FakeAlertmanager(SimulatedAlertmanager):
 
     def __init__(self, clock) -> None:
         self.alerts: set[str] = set()
+        self.starts: dict[str, datetime] = {}  # cảnh báo còn giữ kèm lúc bắt đầu
         self.fail = False
         super().__init__(clock.now, lambda: set(self.alerts))
 
@@ -175,6 +180,10 @@ class FakeAlertmanager(SimulatedAlertmanager):
     def active_fingerprints(self, matchers):
         self._check()
         return super().active_fingerprints(matchers)
+
+    def active_alerts(self):
+        self._check()
+        return {**super().active_alerts(), **self.starts}
 
 
 class FakeLabChecks:

@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     vm_web_ip: str = Field("192.168.56.11", alias="VM_WEB_IP")
     vm_db_ip: str = Field("192.168.56.12", alias="VM_DB_IP")
     fault_background: bool = Field(True, alias="PORTAL_FAULT_BACKGROUND")  # luồng nền theo dõi lần chạy (test tắt)
+    alert_reconcile: bool = Field(True, alias="PORTAL_ALERT_RECONCILE")  # BR-16, luồng nền đối chiếu cảnh báo (test tắt)
     fault_resolve_wait_s: float = Field(180, alias="PORTAL_FAULT_RESOLVE_WAIT_S", ge=0)
 
     # Nạp 3 VM mẫu (monitor, web, db) khi bảng hosts còn trống

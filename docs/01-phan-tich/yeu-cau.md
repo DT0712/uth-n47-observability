@@ -59,6 +59,7 @@
 | FR-P26 | Xuất danh sách sự cố theo bộ lọc hiện tại ra CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt) | UC24 | S |
 | FR-P27 | Lịch bảo trì: admin tạo/xem/hủy silence của Alertmanager theo máy hoặc dịch vụ, có thời hạn, lý do, người tạo; audit; đối soát khi hết hạn; kiểm điều kiện đo của kịch bản lỗi (BR-15) | UC25 | S |
 | FR-P28 | Trang thống kê sự cố: MTTA/MTTR trung bình theo tuần, theo máy, theo loại cảnh báo; top cảnh báo nhiều nhất; tỉ lệ báo giả; tỉ lệ đạt SLA; không tính sự cố thử nghiệm; xuất CSV | UC26 | S |
+| FR-P29 | Tự đối chiếu đợt cảnh báo đang kích hoạt với Alertmanager và Prometheus, để sự cố không kẹt khi lab tắt trước lúc gửi tin hết (BR-16) | UC05 | S |
 
 ## 2. Yêu cầu phi chức năng
 

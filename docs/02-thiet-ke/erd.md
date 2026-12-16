@@ -294,6 +294,9 @@ Khi webhook mang một đợt firing mới và đợt đó khớp một lần ch
 - **Không** đổi `status` hay `is_false_positive`: đây là phát hiện đúng, operator vẫn xử lý và đóng như sự cố thường.
 - Báo cáo tỉ lệ báo giả loại sự cố thử nghiệm khỏi cả tử số và mẫu số.
 
+Sự cố `LabTestAlert` (cảnh báo thử của `tools/check_lab.py`) cũng là thử nghiệm dù `fault_run_id` rỗng. `Incident.is_test` suy ra từ
+`fault_run_id` và `alertname`, không lưu thành cột; mọi bộ lọc, KPI và thống kê dùng thuộc tính này.
+
 Nhãn chỉ được gắn khi đợt cảnh báo tới (không quét lại sự cố cũ). Đợt tới trước T0 − 2 s không khớp nên sự cố thật có sẵn
 từ trước khi chạy kịch bản không bị gắn nhầm.
 

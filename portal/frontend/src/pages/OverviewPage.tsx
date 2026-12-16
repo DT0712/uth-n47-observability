@@ -214,7 +214,7 @@ function CurrentIncidents({ items, onOpen }: { items: IncidentSummary[] | null; 
               <tr key={i.id} className={`link${flash(i.id)}`} onClick={() => onOpen(i.id)} tabIndex={0}
                   onKeyDown={(e) => e.key === "Enter" && onOpen(i.id)}>
                 <td><SeverityBadge severity={i.severity} /></td>
-                <td>{i.alertname}<TestBadge runId={i.fault_run_id} inline /></td>
+                <td>{i.alertname}<TestBadge inc={i} inline /></td>
                 <td>{i.host ?? i.instance}</td>
                 <td><IncidentStatusBadge status={i.status} firing={i.firing} /></td>
                 <td className="nowrap">{time(i.opened_at)}</td>

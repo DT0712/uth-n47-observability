@@ -114,6 +114,25 @@ def resolve_hidden(db: Session, ep: m.AlertEpisode, now: datetime, maintenance_i
                {"episode_id": ep.id, "reconciled": True, "maintenance_id": maintenance_id})
 
 
+def resolve_stale(db: Session, episode_id: int, now: datetime, ends_at: datetime) -> bool:
+    """Đợt kẹt vì portal không nhận được resolved (BR-16, services/alert_reconcile.py). False nếu vừa hết theo đường webhook."""
+    ep = db.scalar(select(m.AlertEpisode).where(m.AlertEpisode.id == episode_id).with_for_update()
+                   .execution_options(populate_existing=True))
+    if ep is None or ep.status != "firing":
+        return False
+    ep.status, ep.ends_at, ep.resolved_received_at = "resolved", ends_at, now
+    inc = db.get(m.Incident, ep.incident_id) if ep.incident_id else None
+    if inc is not None:
+        _refresh_firing(db, inc, now)
+        if not inc.firing:  # giờ hết thật, không phải lúc đối chiếu
+            ended = db.scalars(select(m.AlertEpisode).where(m.AlertEpisode.incident_id == inc.id)).all()
+            inc.resolved_at = max(inc.opened_at, *(t for e in ended if (t := e.ends_at or e.resolved_received_at)))
+        _event(db, inc, now, "episode_resolved", "Portal tự đối chiếu: Alertmanager và Prometheus không còn cảnh báo này, "
+               "nhưng portal chưa nhận được tin hết (thường do lab tắt lúc đang có cảnh báo)",
+               {"episode_id": ep.id, "reconciled": True, "ends_at": ends_at.isoformat().replace("+00:00", "Z")})
+    return True
+
+
 def _ingest_alert(db: Session, a: AMAlert, receipt: m.WebhookReceipt, now: datetime, result: IngestResult) -> None:
     starts = parse_am_time(a.startsAt)
     if starts is None:

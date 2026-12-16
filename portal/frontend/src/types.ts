@@ -61,6 +61,7 @@ export interface IncidentSummary {
   is_false_positive: boolean;
   /** Khác rỗng: sự cố thử nghiệm do lần chạy kịch bản lỗi này gây ra (BR-09). */
   fault_run_id: number | null;
+  is_test?: boolean;  // sự cố thử nghiệm (BR-09): do kịch bản lỗi hoặc cảnh báo thử của check_lab
   episode_count: number;
   summary: string | null;
   /** Lúc bắt đầu kích hoạt; rỗng khi cảnh báo đã hết. */
@@ -151,7 +152,7 @@ export interface IncidentEvent {
     | "assigned" | "in_progress";
   content: string | null;
   /** fault_run: thông tin lần chạy; assigned: from_user/to_user; acknowledged/closed: bulk. */
-  data?: FaultRunEventData | AssignEventData | { bulk?: boolean; reconciled?: boolean } | null;
+  data?: FaultRunEventData | AssignEventData | { bulk?: boolean; reconciled?: boolean; maintenance_id?: number; ends_at?: string } | null;
 }
 
 export interface FaultRunEventData { fault_run_id: number; case: string; scenario: string; target_host: string; injected_at: string; role: string }

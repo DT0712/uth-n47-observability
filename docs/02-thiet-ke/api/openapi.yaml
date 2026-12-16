@@ -797,7 +797,7 @@ paths:
       tags: [incidents]
       summary: Tỉ lệ báo giả theo sự cố mở trong khoảng, KHÔNG tính sự cố thử nghiệm (BR-09)
       description: |
-        Tỉ lệ = số sự cố đánh dấu báo giả / số sự cố thật (mở trong [from, to)). Sự cố thử nghiệm (`fault_run_id` khác rỗng)
+        Tỉ lệ = số sự cố đánh dấu báo giả / số sự cố thật (mở trong [from, to)). Sự cố thử nghiệm (`is_test`)
         do kịch bản lỗi cố ý gây ra, là phát hiện đúng, nên bị loại khỏi cả tử số và mẫu số; số bị loại ghi ở `test_excluded`.
       x-min-role: operator
       parameters:
@@ -1330,6 +1330,7 @@ components:
         fault_run_id:
           type: [integer, 'null']
           description: 'Khác rỗng: sự cố thử nghiệm (BR-09), id lần chạy kịch bản lỗi đầu tiên có cảnh báo root/expected/extra rơi vào sự cố này'
+        is_test: { type: boolean, description: 'Sự cố thử nghiệm (BR-09): do kịch bản lỗi (fault_run_id khác rỗng) hoặc cảnh báo thử LabTestAlert của check_lab' }
         episode_count: { type: integer }
         summary: { type: string, description: annotations.summary của đợt mới nhất }
         firing_since: { type: [string, 'null'], format: date-time, description: Lúc bắt đầu của đợt đang firing lâu nhất; null khi không còn firing }
@@ -1390,7 +1391,7 @@ components:
           description: |
             `fault_run`: thông tin lần chạy kịch bản lỗi. `assigned`: `{from_user, to_user}` (tên đăng nhập, null = không có).
             `acknowledged`/`closed` làm hàng loạt: `{bulk: true}`. `episode_resolved` do đối soát lịch bảo trì:
-            `{reconciled: true, maintenance_id}`. Các trường hợp khác: null.
+            `{reconciled: true, maintenance_id}`; do portal tự đối chiếu (BR-16): `{reconciled: true, ends_at}`. Các trường hợp khác: null.
           oneOf:
             - type: 'null'
             - type: object
@@ -1404,6 +1405,7 @@ components:
               properties:
                 reconciled: { type: boolean }
                 maintenance_id: { type: integer }
+                ends_at: { type: string, format: date-time, description: Lần cuối còn thấy cảnh báo }
             - type: object
               properties:
                 fault_run_id: { type: integer }

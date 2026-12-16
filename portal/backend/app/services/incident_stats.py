@@ -96,13 +96,13 @@ def stats(db: Session, now: datetime, start: datetime | None, end: datetime | No
     start, end = period(now, start, end, tz)
     i = m.Incident
     stmt = select(i.alertname, i.host, i.opened_at, i.acknowledged_at, i.closed_at, i.ack_due_at, i.resolve_due_at,
-                  i.is_false_positive, i.fault_run_id).where(i.opened_at >= start, i.opened_at < end)
+                  i.is_false_positive, i.is_test.label("is_test")).where(i.opened_at >= start, i.opened_at < end)
     if host:
         stmt = stmt.where(i.host == host)
     if severity:
         stmt = stmt.where(i.severity == severity)
     found = db.execute(stmt).all()
-    rows = [r for r in found if r.fault_run_id is None]
+    rows = [r for r in found if not r.is_test]
     weeks: dict[date, list[Any]] = {}
     week, last = _monday(start, tz), _monday(end - timedelta(microseconds=1), tz)
     while week <= last:  # đủ mọi tuần, kể cả tuần không có sự cố

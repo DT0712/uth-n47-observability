@@ -237,7 +237,7 @@ def overview(db: Session, prom: PrometheusAPI, now: datetime, grafana_base: str,
                            "critical": sum(1 for i in open_rows if i.severity == "critical"),
                            "warning": sum(1 for i in open_rows if i.severity == "warning"),
                            "firing": sum(1 for i in open_rows if i.firing),
-                           "test": sum(1 for i in open_rows if i.fault_run_id is not None),  # BR-09, đã gồm trong total
+                           "test": sum(1 for i in open_rows if i.is_test),  # BR-09, đã gồm trong total
                            "mine": sum(1 for i in open_rows if viewer_id and i.assignee_id == viewer_id),  # BR-10
                            "sla_at_risk": sum(1 for at_risk, breached in flags if at_risk and not breached),  # BR-12
                            "sla_breached": sum(1 for _, breached in flags if breached)},

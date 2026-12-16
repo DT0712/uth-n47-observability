@@ -21,7 +21,7 @@ export function IncidentCards({ items, now, me, picked, onToggle, onToggleAll, a
             <div className="incident-card-head">
               <PickBox inc={i} picked={picked} onToggle={onToggle} />
               <SeverityBadge severity={i.severity} />
-              <TestBadge runId={i.fault_run_id} /><FalsePositiveBadge on={i.is_false_positive} />
+              <TestBadge inc={i} /><FalsePositiveBadge on={i.is_false_positive} />
               <span className="spacer" />
               <RowActions inc={i} actions={actions} onAsk={onAsk} onOpen={onOpen} />
             </div>

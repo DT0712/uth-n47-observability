@@ -49,7 +49,7 @@ def counts(db: Session, user: m.User, now: datetime) -> dict[str, IncidentCounts
     out = {"real": IncidentCounts(), "test": IncidentCounts()}
     for inc in db.scalars(select(m.Incident).where(m.Incident.status != "closed")):
         at_risk, breached = sla.attention(sla.incident_sla(inc, pols, now), False)
-        c = out["real" if inc.fault_run_id is None else "test"]
+        c = out["test" if inc.is_test else "real"]
         c.total += 1
         c.critical += inc.severity == "critical"
         c.warning += inc.severity == "warning"
@@ -225,9 +225,9 @@ def bulk(db: Session, request: Request, user: m.User, body: BulkIn) -> list[Bulk
 
 
 def false_positive_report(db: Session, start: datetime | None, end: datetime | None) -> FalsePositiveReport:
-    """Tỉ lệ báo giả = sự cố đánh dấu báo giả / sự cố thật. Sự cố thử nghiệm (BR-09) do kịch bản lỗi cố ý gây ra, là
+    """Tỉ lệ báo giả = sự cố đánh dấu báo giả / sự cố thật. Sự cố thử nghiệm (BR-09) do kịch bản lỗi hoặc check_lab cố ý gây ra, là
     phát hiện đúng, nên không vào cả tử số lẫn mẫu số."""
-    stmt = select(m.Incident.alertname, m.Incident.fault_run_id.is_not(None), m.Incident.is_false_positive)
+    stmt = select(m.Incident.alertname, m.Incident.is_test, m.Incident.is_false_positive)
     if start:
         stmt = stmt.where(m.Incident.opened_at >= start)
     if end:
@@ -272,7 +272,7 @@ def summaries(db: Session, rows: list[m.Incident], now: datetime) -> list[Incide
     pols = sla.policies(db)
     return [IncidentSummary(id=r.id, alertname=r.alertname, instance=r.instance, host=r.host, service=r.service,
                             severity=r.severity, status=r.status, firing=r.firing, is_false_positive=r.is_false_positive,
-                            fault_run_id=r.fault_run_id,
+                            fault_run_id=r.fault_run_id, is_test=r.is_test,
                             episode_count=len(episodes[r.id]),
                             summary=episodes[r.id][-1].annotations.get("summary") if episodes[r.id] else None,
                             **_firing_times(r, episodes[r.id]), opened_at=r.opened_at,

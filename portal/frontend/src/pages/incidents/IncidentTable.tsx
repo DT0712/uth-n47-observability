@@ -64,7 +64,7 @@ export function IncidentTable({ items, now, me, picked, onToggle, onToggleAll, a
                 onKeyDown={(e) => e.key === "Enter" && onOpen(i.id)}>
               <td className="pick" onClick={stop} onKeyDown={stop}><PickBox inc={i} picked={picked} onToggle={onToggle} /></td>
               <td className="stick-sev"><SeverityBadge severity={i.severity} /></td>
-              <td className="stick-name"><b>{i.alertname}</b><FalsePositiveBadge on={i.is_false_positive} inline /><TestBadge runId={i.fault_run_id} inline /></td>
+              <td className="stick-name"><b>{i.alertname}</b><FalsePositiveBadge on={i.is_false_positive} inline /><TestBadge inc={i} inline /></td>
               {show("host") && <td>{i.host ?? i.instance}{i.host && i.instance !== i.host && <div className="muted">{i.instance}</div>}</td>}
               <td><IncidentStateCell inc={i} now={now} /></td>
               {show("assignee") && <td><AssigneeCell inc={i} me={me} actions={actions} /></td>}

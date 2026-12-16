@@ -1,4 +1,4 @@
-"""Client Alertmanager API v2: chỉ dùng cho lịch bảo trì (BR-15) gồm tạo / hết hạn / liệt kê silence và đọc cảnh báo.
+"""Client Alertmanager API v2: tạo / hết hạn / liệt kê silence cho lịch bảo trì (BR-15) và đọc cảnh báo (BR-15, BR-16).
 
 Không có bộ nhớ đệm và không thử lại: thao tác ghi do admin bấm, lỗi thì báo ngay (503). Timeout 5 s.
 """
@@ -11,6 +11,11 @@ from datetime import datetime, timezone
 from typing import Protocol
 
 import httpx
+
+from app.core.timeutil import parse_am_time
+
+
+_UNKNOWN = datetime.min.replace(tzinfo=timezone.utc)  # không rõ lúc bắt đầu: coi như vẫn là đợt cũ
 
 
 class AlertmanagerError(Exception):
@@ -26,6 +31,7 @@ class AlertmanagerAPI(Protocol):
     def expire_silence(self, silence_id: str) -> None: ...
     def silence_states(self) -> dict[str, str]: ...
     def active_fingerprints(self, matchers: Matchers) -> set[str]: ...
+    def active_alerts(self) -> dict[str, datetime]: ...
 
 
 def _iso(t: datetime) -> str:
@@ -75,6 +81,10 @@ class AlertmanagerClient:
         params = [("filter", f'{m["name"]}={_quote(m["value"])}') for m in matchers]
         return {a["fingerprint"] for a in self._json("GET", "/api/v2/alerts", params=params)}
 
+    def active_alerts(self) -> dict[str, datetime]:
+        """Fingerprint -> lúc bắt đầu của mọi cảnh báo Alertmanager còn giữ (kể cả đang bị silence / inhibit)."""
+        return {a["fingerprint"]: parse_am_time(a["startsAt"]) or _UNKNOWN for a in self._json("GET", "/api/v2/alerts")}
+
 
 class SimulatedAlertmanager:
     """Chế độ xem thử (PORTAL_FAKE_PROMETHEUS=true): silence chỉ nằm trong bộ nhớ, không gọi mạng.
@@ -104,3 +114,6 @@ class SimulatedAlertmanager:
 
     def active_fingerprints(self, matchers: Matchers) -> set[str]:
         return self._firing()
+
+    def active_alerts(self) -> dict[str, datetime]:
+        return {f: _UNKNOWN for f in self._firing()}

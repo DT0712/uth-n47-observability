@@ -196,7 +196,7 @@ function where(i: IncidentSummary): string {
 }
 
 export function phraseNew(i: IncidentSummary): string {
-  const test = i.fault_run_id !== null ? ` Sự cố thử nghiệm, kịch bản số ${i.fault_run_id}.` : "";
+  const test = i.fault_run_id !== null ? ` Sự cố thử nghiệm, kịch bản số ${i.fault_run_id}.` : i.is_test ? " Sự cố thử nghiệm." : "";
   return `${LEVEL[i.severity] ?? "Cảnh báo"}. ${where(i)}${test}`;
 }
 

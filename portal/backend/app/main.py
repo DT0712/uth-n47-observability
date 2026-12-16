@@ -21,6 +21,7 @@ from app.core.errors import install_error_handlers
 from app.db import models as m
 from app.db.base import Database
 from app.services import runbooks as runbook_loader
+from app.services.alert_reconcile import AlertReconciler
 from app.services.alertmanager import AlertmanagerAPI, AlertmanagerClient, SimulatedAlertmanager
 from app.services.inventory import seed_inventory
 from app.services.fault_runner import FaultRunner
@@ -56,7 +57,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
             pass
         if application.state.settings.fault_background:
             runner.start_background()
+        if application.state.settings.alert_reconcile:
+            application.state.alert_reconciler.start()
         yield
+        application.state.alert_reconciler.stop()
         runner.stop_background()
 
     app = FastAPI(title="Obslab Portal API", version=settings.version, lifespan=lifespan,
@@ -93,8 +97,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
                 return set(db.scalars(select(m.AlertEpisode.fingerprint).where(m.AlertEpisode.status == "firing")))
 
         alertmanager = SimulatedAlertmanager(app.state.clock.now, firing)
-    app.state.maintenance = MaintenanceService(alertmanager or AlertmanagerClient(settings.alertmanager_url),
-                                               app.state.prometheus, app.state.clock)
+    alertmanager = alertmanager or AlertmanagerClient(settings.alertmanager_url)
+    app.state.maintenance = MaintenanceService(alertmanager, app.state.prometheus, app.state.clock)
+    app.state.alert_reconciler = AlertReconciler(alertmanager, app.state.prometheus, app.state.clock, app.state.db.SessionLocal)
 
     # Metric riêng của portal (NFR-13); registry riêng để nhiều app trong test không đụng nhau
     registry = CollectorRegistry()

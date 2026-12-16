@@ -143,7 +143,7 @@ function InfoCard({ inc, error, onAck, onFalsePositive, onClose, onStart, onAssi
         <h1>{inc.alertname}</h1>
         <IncidentStatusBadge status={inc.status} firing={inc.firing} />
         <FalsePositiveBadge on={inc.is_false_positive} />
-        <TestBadge runId={inc.fault_run_id} />
+        <TestBadge inc={inc} />
       </div>
       {inc.summary && <p className="muted" style={{ margin: "8px 0 0" }}>{inc.summary}</p>}
       <dl className="kv">
@@ -254,10 +254,12 @@ function TimelineCard({ inc, onNote }: { inc: IncidentDetail; onNote: (text: str
           <li key={e.id} className={`ev-${e.type}`}>
             <div><b>{EVENT_LABEL[e.type] ?? e.type}</b> <span className="when">· {e.user ?? "hệ thống"} · {dateTime(e.at)}</span>
               {e.data && "bulk" in e.data && e.data.bulk && <span className="badge-sm st-closed tag">hàng loạt</span>}
-              {e.data && "reconciled" in e.data && e.data.reconciled && <span className="badge-sm st-test tag">đối soát bảo trì</span>}</div>
+              {e.data && "reconciled" in e.data && e.data.reconciled && (
+                <span className="badge-sm st-test tag">{e.data.maintenance_id ? "đối soát bảo trì" : "tự đối chiếu"}</span>)}</div>
             {e.type === "fault_run" && e.data ? <FaultRunLine e={e} />
               : e.type === "assigned" && e.data ? <AssignLine e={e} />
-              : e.content && <div className="content">{e.content}</div>}
+              : e.content && <div className="content">{e.content}
+                {e.data && "ends_at" in e.data && e.data.ends_at && <> Lần cuối còn thấy: {dateTime(e.data.ends_at)}.</>}</div>}
           </li>
         ))}
       </ol>

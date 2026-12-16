@@ -289,3 +289,13 @@ describe("màn hình nhỏ và chọn cột", () => {
     expect(screen.getByRole("menuitem", { name: "Đánh dấu báo giả" })).toBeInTheDocument();
   });
 });
+
+describe("cảnh báo thử của check_lab", () => {
+  it("có nhãn Thử nghiệm dù không gắn kịch bản lỗi", async () => {
+    mockFetch({ ...common, "/api/incidents": page([inc({ alertname: "LabTestAlert", severity: "info", is_test: true }), inc({ id: 8 })]) });
+    openAt("/su-co?test=all");
+    const row = (await screen.findByText("LabTestAlert", { selector: "td b" })).closest("tr")!;
+    expect(within(row).getByText("Thử nghiệm")).toHaveAttribute("title", "Cảnh báo thử của công cụ check_lab");
+    expect(within(screen.getByText("NginxDown", { selector: "td b" }).closest("tr")!).queryByText("Thử nghiệm")).toBeNull();
+  });
+});

@@ -46,7 +46,7 @@ def to_csv(db: Session, stmt, now: datetime) -> str:
         part = rows[i:i + CHUNK]
         for inc, s in zip(part, summaries(db, part, now)):
             ack, resolve = s.sla.ack, s.sla.resolve
-            extra = {"test": s.fault_run_id is not None, "assignee": s.assignee.username if s.assignee else None,
+            extra = {"test": s.is_test, "assignee": s.assignee.username if s.assignee else None,
                      "ack_due_at": ack.due_at if ack else None, "resolve_due_at": resolve.due_at if resolve else None,
                      "sla_ack": ack.state if ack else None, "sla_resolve": resolve.state if resolve else None,
                      "conclusion": inc.conclusion}

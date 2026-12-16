@@ -30,11 +30,12 @@ export function StatusDot({ up, label }: { up: boolean | null; label?: string })
   );
 }
 
-/** Sự cố thử nghiệm (BR-09): cảnh báo do kịch bản lỗi gây ra, là phát hiện đúng, không phải báo giả. */
-export function TestBadge({ runId, inline }: { runId: number | null; inline?: boolean }) {
-  if (runId === null) return null;
+/** Sự cố thử nghiệm (BR-09): do kịch bản lỗi gây ra hoặc là cảnh báo thử của check_lab; không phải báo giả. */
+export function TestBadge({ inc, inline }: { inc: Pick<IncidentSummary, "fault_run_id" | "is_test">; inline?: boolean }) {
+  const runId = inc.fault_run_id;
+  if (runId === null && !inc.is_test) return null;
   return <span className="badge-sm st-test" style={inline ? { marginLeft: 6 } : undefined}
-               title={`Do kịch bản lỗi #${runId} gây ra`}>Thử nghiệm</span>;
+               title={runId !== null ? `Do kịch bản lỗi #${runId} gây ra` : "Cảnh báo thử của công cụ check_lab"}>Thử nghiệm</span>;
 }
 
 export function FalsePositiveBadge({ on, inline }: { on: boolean; inline?: boolean }) {
