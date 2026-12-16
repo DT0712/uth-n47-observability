@@ -264,6 +264,16 @@ describe("trước khi chạy", () => {
     expect(screen.getByRole("button", { name: "Chạy" })).toBeEnabled();
   });
 
+  it("lần chạy gần nhất kết thúc chưa đủ 5 phút: chỉ nhắc, điều kiện vẫn đạt và vẫn chạy được", async () => {
+    const note = "Lần chạy #14 kết thúc chưa đủ 5 phút: % thay đổi trong phần Ảnh hưởng có thể sai. Nên chờ thêm 126 s";
+    mockFetch(routes(ADMIN, { "/api/faults/preflight": { ...CLEAN, warnings: [note] } }));
+    openAt("/kich-ban-loi");
+    const group = await screen.findByRole("group", { name: "Điều kiện đo trên web" });
+    expect(within(await within(group).findByRole("list", { name: "Lưu ý, không chặn" })).getByRole("listitem")).toHaveTextContent(note);
+    expect(group).toHaveTextContent("Điều kiện đo trên web: đạt");
+    expect(screen.getByRole("button", { name: "Chạy" })).toBeEnabled();
+  });
+
   it("mục chặn (đang nghỉ giữa hai lần chạy) thì khóa nút", async () => {
     mockFetch(routes(ADMIN, { "/api/faults/preflight": { ...CLEAN, clean: false, reasons: ["nghỉ"], cooldown_left_s: 40, checks: [
       check("cooldown", "Đã qua thời gian nghỉ", false, true, "VM web vừa gỡ lỗi, nghỉ thêm 40 s")] } }));

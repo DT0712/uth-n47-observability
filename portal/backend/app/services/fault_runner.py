@@ -39,7 +39,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -155,8 +155,29 @@ class FaultRunner:
             return 0
         return max(0, math.ceil(self.cooldown_s - (self.clock.now() - last).total_seconds()))
 
+    def _baseline_warnings(self, db: Session) -> list[str]:
+        """Lần chạy gần nhất trên lab (máy nào cũng tính, chỉ số ảnh hưởng là của toàn lab) kết thúc chưa đủ 5 phút. Chỉ để báo:
+        không liên quan thời gian phát hiện nên không chặn và không làm lần chạy mất hợp lệ."""
+        now = self.clock.now()
+        text = "% thay đổi trong phần Ảnh hưởng có thể sai"
+        active = db.scalar(select(func.max(m.FaultRun.id)).where(m.FaultRun.status.in_(m.FAULT_RUN_ACTIVE),
+                                                                 m.FaultRun.injected_at.is_not(None)))
+        if active is not None:
+            return [f"Lần chạy #{active} trên lab chưa kết thúc: {text}"]
+        recent = db.scalars(select(m.FaultRun).where(
+            m.FaultRun.injected_at.is_not(None),
+            or_(m.FaultRun.recovered_at.is_(None),
+                m.FaultRun.recovered_at > now - timedelta(seconds=fault_impact.BASELINE_S)))).all()
+        ended = [(at, run.id) for run in recent if (at := fault_impact.ended_at(run)) is not None]
+        if not ended:
+            return []
+        at, run_id = max(ended)
+        left = math.ceil(fault_impact.BASELINE_S - (now - at).total_seconds())
+        return [f"Lần chạy #{run_id} kết thúc chưa đủ 5 phút: {text}. Nên chờ thêm {left} s"] if left > 0 else []
+
     def preflight(self, db: Session, host: str) -> dict[str, Any]:
-        """Danh sách kiểm tra (checks). blocking: không đạt thì không cho chạy; còn lại: vẫn chạy nhưng valid=false."""
+        """Danh sách kiểm tra (checks). blocking: không đạt thì không cho chạy; còn lại: vẫn chạy nhưng valid=false.
+        warnings: chỉ để báo, không ảnh hưởng clean, reasons hay valid."""
         checks: list[dict[str, Any]] = []
         reasons: list[str] = []
 
@@ -185,7 +206,8 @@ class FaultRunner:
         add("alerts", "Không có cảnh báo đang hoạt động",
             [f"Cảnh báo đang hoạt động: {a}" for a in self.checks.active_alerts()], "không có")
         return {"host": host, "clean": not reasons, "reasons": reasons, "eval_lag_s": lag, "vm_clock_offset_s": offset,
-                "active_run_id": active, "cooldown_left_s": left, "checks": checks}
+                "active_run_id": active, "cooldown_left_s": left, "checks": checks,
+                "warnings": self._baseline_warnings(db)}
 
     # ------------------------------------------------------------------ bắt đầu
     def start(self, db: Session, user: m.User, steps: list[dict[str, Any]], mode: str, stop_on_alert: bool,

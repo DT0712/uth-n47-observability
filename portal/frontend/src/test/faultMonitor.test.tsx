@@ -130,6 +130,13 @@ describe("giám sát trực tiếp lần chạy", () => {
     expect(await screen.findByText(/Số liệu bị gián đoạn, điểm có thể thấp hơn thực tế/)).toBeInTheDocument();
   });
 
+  it("thẻ Ảnh hưởng ghi rõ baseline đã thu ngắn và lần chạy làm lệch", async () => {
+    mockFetch(routes({ "/api/faults/runs/12/impact": { ...IMPACT, baseline_s: 84, baseline_affected_by: 11 } }));
+    openAt("/kich-ban-loi/12");
+    expect(await screen.findByText("Baseline bị ảnh hưởng bởi lần chạy #11, % thay đổi có thể sai.")).toBeInTheDocument();
+    expect(screen.getByText("So với trung bình 1,4 phút trước lúc gây lỗi")).toBeInTheDocument();
+  });
+
   it("Prometheus lỗi và lần chạy chưa gây lỗi vẫn hiển thị được", async () => {
     mockFetch(routes({
       "/api/faults/runs/12": { ...RUN, status: "pending", injected_at: null, steps: [{ ...RUN.steps[0], status: "pending", injected_at: null }] },

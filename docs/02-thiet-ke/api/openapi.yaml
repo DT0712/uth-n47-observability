@@ -1418,6 +1418,10 @@ components:
         vm_clock_offset_s: { type: [number, 'null'] }
         active_run_id: { type: [integer, 'null'] }
         cooldown_left_s: { type: integer, description: Số giây còn phải nghỉ trên máy này }
+        warnings:
+          type: array
+          items: { type: string }
+          description: Chỉ để báo (lần chạy gần nhất trên lab kết thúc chưa đủ 5 phút). Không chặn, không làm thay đổi clean và valid
         checks:
           type: array
           description: Danh sách kiểm tra để hiển thị đạt/không đạt
@@ -1656,7 +1660,8 @@ components:
       type: object
       properties:
         t0: { type: [string, 'null'], format: date-time }
-        baseline_s: { type: integer, example: 300 }
+        baseline_s: { type: integer, example: 300, description: 'Số giây trước T0 dùng làm baseline; dưới 300 khi phải bỏ đoạn dính lần chạy trước' }
+        baseline_affected_by: { type: [integer, 'null'], description: 'ID lần chạy làm đoạn baseline sạch còn dưới 2 phút: % thay đổi có thể sai' }
         gap_s: { type: [number, 'null'], description: 'Khoảng trống mẫu dài nhất lúc đang có lỗi, nếu quá 2 chu kỳ scrape: điểm có thể thấp hơn thực tế' }
         unavailable: { type: [string, 'null'], enum: [no_data, expired, not_injected, prometheus_error, null] }
         start: { type: [string, 'null'], format: date-time }

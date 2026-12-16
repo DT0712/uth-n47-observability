@@ -242,6 +242,7 @@ export interface Preflight {
   active_run_id: number | null;
   cooldown_left_s?: number;
   checks?: PreflightCheck[]; // thiếu khi backend là bản cũ
+  warnings?: string[]; // chỉ để báo: không chặn, không làm lần chạy mất hợp lệ
 }
 
 /** Một mục kiểm tra trước khi chạy. blocking: không đạt thì backend từ chối; còn lại vẫn chạy nhưng không hợp lệ. */
@@ -476,7 +477,8 @@ export interface ImpactTarget {
 
 export interface FaultImpact {
   t0: string | null;
-  baseline_s: number;
+  baseline_s: number; // 300, ngắn hơn nếu phải bỏ đoạn dính lần chạy trước
+  baseline_affected_by?: number | null; // còn dưới 2 phút sạch vì lần chạy này
   start: string | null;
   end: string | null;
   step_s: number | null;

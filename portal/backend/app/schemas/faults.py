@@ -289,7 +289,8 @@ class ImpactTarget(BaseModel):
 class FaultImpact(BaseModel):
     """Ảnh hưởng của lần chạy so với baseline T0 − 5 phút; công thức điểm ở services/fault_impact.py."""
     t0: datetime | None
-    baseline_s: int
+    baseline_s: int  # số giây trước T0 dùng làm baseline: 300, ngắn hơn nếu phải bỏ đoạn dính lần chạy trước
+    baseline_affected_by: int | None = None  # còn dưới 2 phút sạch vì lần chạy này: % thay đổi có thể sai
     start: datetime | None
     end: datetime | None
     step_s: float | None

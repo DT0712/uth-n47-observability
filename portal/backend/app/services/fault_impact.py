@@ -1,6 +1,7 @@
 """Ảnh hưởng và dòng sự kiện của một lần chạy kịch bản lỗi (GĐ3 nâng cấp: giám sát trực tiếp).
 
-Ảnh hưởng: chỉ số người dùng thấy được, so với baseline là trung bình khoảng T0 − 5 phút → T0 (T0 = lúc gây lỗi sớm nhất).
+Ảnh hưởng: chỉ số người dùng thấy được, so với baseline là trung bình khoảng T0 − 5 phút → T0 (T0 = lúc gây lỗi sớm nhất),
+thu ngắn lại nếu khoảng đó còn dính lần chạy trước (xem baseline_window).
 Biểu thức chỉ lấy từ danh mục dựng sẵn IMPACT_METRICS (recording rule/metric của lab), không từ người dùng.
 
 Điểm "Ảnh hưởng người dùng" 0–100 (impact score; tính ở đây để giao diện, báo cáo và tự hủy ở GĐ4 dùng cùng giá trị):
@@ -33,6 +34,10 @@ from app.services.monitoring import iso, step_for, threshold_map
 from app.services.prometheus import PrometheusAPI, PrometheusError, as_float, selector
 
 BASELINE_S = 300  # baseline = T0 − 5 phút → T0
+BASELINE_MIN_S = 120  # còn ít hơn mức này sau khi thu ngắn thì % thay đổi không đáng tin: phải ghi rõ
+BASELINE_USABLE_S = 30  # ít hơn 2 mẫu thì không đủ làm mốc: dùng lại cả 5 phút (vẫn kèm ghi chú)
+# Sau khi gỡ lỗi, chỉ số còn mang dư âm: rate[1m] + 15 s scrape + 15 s đánh giá luật. Đo trên lab thật: lưu lượng về mức thường sau 84 s
+RECOVERY_S = 90.0
 TAIL_S = 180  # sau khi gỡ lỗi xem thêm 3 phút (chỉ số hồi phục)
 SPARK_POINTS = 60
 RETENTION_S = 15 * 86400  # PROM_RETENTION của lab: quá hạn này Prometheus không còn dữ liệu để chụp
@@ -51,6 +56,8 @@ UNAVAILABLE = {
     "not_injected": "Không có số liệu: lần chạy chưa gây lỗi.",
     "prometheus_error": "Không có số liệu: Prometheus không phản hồi. Portal sẽ tự thử chụp lại.",
 }
+
+BASELINE_NOTE = "Baseline bị ảnh hưởng bởi lần chạy #{}, % thay đổi có thể sai"
 
 # key -> (tên hiển thị, biểu thức, đơn vị, chiều xấu: "down" = giảm là xấu, "up" = tăng là xấu)
 IMPACT_METRICS: dict[str, tuple[str, str, str, str]] = {
@@ -133,6 +140,42 @@ def window_of(run: m.FaultRun, now: datetime) -> tuple[float, float, float] | No
     return t0, t0 - BASELINE_S, max(end, t0 + 15)
 
 
+def _previous_run(db: Session, run: m.FaultRun) -> tuple[int, float] | None:
+    """(id, lúc hết dư âm theo epoch) của lần chạy khác còn dính vào T0 − 5 phút → T0 muộn nhất; None nếu khoảng này sạch.
+    Lần chạy khác còn lỗi lúc T0 thì "hết dư âm" là chính T0 (không còn đoạn sạch nào)."""
+    if run.injected_at is None:
+        return None
+    t0 = run.injected_at.timestamp()
+    rows = db.scalars(select(m.FaultRun).where(
+        m.FaultRun.id != run.id, m.FaultRun.injected_at.is_not(None), m.FaultRun.injected_at < run.injected_at,
+        or_(m.FaultRun.recovered_at.is_(None), m.FaultRun.status.in_(m.FAULT_RUN_ACTIVE),
+            m.FaultRun.recovered_at > run.injected_at - timedelta(seconds=BASELINE_S + RECOVERY_S)))).all()
+    found = None
+    for other in rows:
+        ended = None if other.status == "running" else ended_at(other)
+        clean_from = t0 if ended is None else min(t0, ended.timestamp() + RECOVERY_S)
+        if clean_from > t0 - BASELINE_S and (found is None or (clean_from, other.id) > (found[1], found[0])):
+            found = other.id, clean_from
+    return found
+
+
+def baseline_window(db: Session, run: m.FaultRun, t0: float) -> tuple[float, int | None]:
+    """(lúc bắt đầu tính baseline, id lần chạy làm baseline không đáng tin hoặc None).
+
+    Khoảng T0 − 5 phút dính lúc gây lỗi hoặc khôi phục của lần chạy trước thì chỉ lấy đoạn liền trước T0, sau khi lần chạy đó hết
+    dư âm. Đoạn còn lại dưới BASELINE_MIN_S thì vẫn dùng nhưng nêu tên lần chạy đó."""
+    prev = _previous_run(db, run)
+    if prev is None:
+        return t0 - BASELINE_S, None
+    run_id, clean_from = prev
+    left = t0 - clean_from
+    return (clean_from if left >= BASELINE_USABLE_S else t0 - BASELINE_S), (run_id if left < BASELINE_MIN_S else None)
+
+
+def baseline_note(run_id: int | None) -> str | None:
+    return None if run_id is None else f"{BASELINE_NOTE.format(run_id)}."
+
+
 def overlapping_runs(db: Session, run: m.FaultRun, now: datetime) -> list[int]:
     """Các lần chạy khác có lỗi trùng thời gian với lần chạy này. Điểm ảnh hưởng đo trên TOÀN LAB nên khi có trùng thì không
     biết lần chạy nào gây ra: giao diện hiện banner, và không tự hủy theo ảnh hưởng. Lần chạy vừa gỡ lỗi trong OVERLAP_S
@@ -163,12 +206,12 @@ def _zero_when_down(points: list[list], up: list[list]) -> list[list]:
     return [[t, v] for t, v in sorted(merged.items())]
 
 
-def _metric(prom: PrometheusAPI, key: str, t0: float, start: float, end: float, step: float) -> dict[str, Any]:
+def _metric(prom: PrometheusAPI, key: str, t0: float, base_from: float, start: float, end: float, step: float) -> dict[str, Any]:
     title, expr, unit, bad = IMPACT_METRICS[key]
     points = _mean_by_time(prom.query_range(expr, start, end, step))
     if key == "request_rate":
         points = _zero_when_down(points, _mean_by_time(prom.query_range(NGINX_UP, start, end, step)))
-    return {"key": key, "title": title, "unit": unit, "bad": bad, **_compare(points, bad, t0)}
+    return {"key": key, "title": title, "unit": unit, "bad": bad, **_compare(points, bad, t0, base_from)}
 
 
 def _longest_gap(prom: PrometheusAPI, run: m.FaultRun, t0: float, now: datetime) -> float | None:
@@ -196,8 +239,8 @@ def gap_note(gap_s: float | None) -> str | None:
     return None if gap_s is None else f"{GAP_NOTE} (khoảng trống dài nhất {gap_s:.0f} s)."
 
 
-def _compare(points: list[list], bad: str, t0: float) -> dict[str, Any]:
-    before = [v for t, v in points if t < t0]
+def _compare(points: list[list], bad: str, t0: float, base_from: float) -> dict[str, Any]:
+    before = [v for t, v in points if base_from <= t < t0]
     after = [v for t, v in points if t >= t0]
     baseline = sum(before) / len(before) if before else None
     current = points[-1][1] if points else None
@@ -222,15 +265,15 @@ def _target_spec(s: m.FaultRunStep) -> tuple[str, str, str, str, str, str | None
     return None
 
 
-def _targets(prom: PrometheusAPI, run: m.FaultRun, thr: dict[str, float | None], t0: float, start: float, end: float,
-             step: float) -> list[dict[str, Any]]:
+def _targets(prom: PrometheusAPI, run: m.FaultRun, thr: dict[str, float | None], t0: float, base_from: float, start: float,
+             end: float, step: float) -> list[dict[str, Any]]:
     """Tải/trạng thái của từng đối tượng bị gây lỗi (mỗi đối tượng một dòng dù có nhiều bước)."""
     specs = {spec[0]: spec for s in run.steps if (spec := _target_spec(s))}
     out = []
     for key, title, expr, unit, bad, thr_name in specs.values():
         limit = thr.get(thr_name) if thr_name else None
         row = {"key": key, "title": title, "unit": unit, "bad": bad, "threshold": limit,
-               **_compare(_mean_by_time(prom.query_range(expr, start, end, step)), bad, t0)}
+               **_compare(_mean_by_time(prom.query_range(expr, start, end, step)), bad, t0, base_from)}
 
         def over(v: float | None, unit: str = unit, limit: float | None = limit) -> bool | None:
             if v is None:
@@ -302,6 +345,7 @@ def _empty(db: Session, run: m.FaultRun, now: datetime) -> dict[str, Any]:
     return {"t0": run.injected_at, "baseline_s": BASELINE_S, "start": None, "end": None, "step_s": None,
                             "metrics_available": True, "metrics": [], "probes": [], "roles": roles, "score": None,
                             "level": None, "parts": {}, "missing": [], "targets": [], "floor_reasons": [], "unavailable": None, "gap_s": None,
+                            "baseline_affected_by": None,
                             "shared_with": shared, "shared_active": bool(shared) and db.scalar(
                                 select(func.count()).where(m.FaultRun.id.in_(shared),
                                                            m.FaultRun.status.in_(m.FAULT_RUN_ACTIVE))) > 0}
@@ -315,13 +359,14 @@ def impact(db: Session, prom: PrometheusAPI, run: m.FaultRun, now: datetime) -> 
         return base | {"unavailable": None if run.status in m.FAULT_RUN_ACTIVE else "not_injected"}
     t0, start, end = win
     step = step_for(end - start)
-    base.update(start=iso(start), end=iso(end), step_s=step)
+    base_from, affected = baseline_window(db, run, t0)
+    base.update(baseline_s=round(t0 - base_from), baseline_affected_by=affected, start=iso(start), end=iso(end), step_s=step)
     try:
-        metrics = {key: _metric(prom, key, t0, start, end, step) for key in IMPACT_METRICS}
+        metrics = {key: _metric(prom, key, t0, base_from, start, end, step) for key in IMPACT_METRICS}
         probes = [{"instance": r["metric"].get("instance", ""), "value": as_float(r["value"][1])}
                   for r in prom.query(selector("probe_success"))]
         thr = threshold_map(prom)
-        targets = _targets(prom, run, thr, t0, start, end, step)
+        targets = _targets(prom, run, thr, t0, base_from, start, end, step)
         gap_s = _longest_gap(prom, run, t0, now)
     except PrometheusError:
         base["metrics_available"], base["unavailable"] = False, "prometheus_error"
@@ -362,6 +407,8 @@ def current(db: Session, prom: PrometheusAPI, run: m.FaultRun, now: datetime) ->
     base = _empty(db, run, now)
     if "unavailable" in snap:
         return base | {"unavailable": snap["unavailable"]}
+    if "baseline_affected_by" not in snap and (prev := _previous_run(db, run)):
+        base["baseline_affected_by"] = prev[0]  # bản chốt cũ: baseline tính trên cả 5 phút, chưa bỏ đoạn dính lần chạy trước
     return {**base, **snap, "start": datetime.fromisoformat(snap["start"]), "end": datetime.fromisoformat(snap["end"])}
 
 

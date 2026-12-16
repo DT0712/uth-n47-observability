@@ -158,6 +158,7 @@ Hiện thực trong `services/fault_runner.py`; lớp cuối cùng vẫn là tim
 | Tự hủy: cảnh báo critical trên máy ngoài phạm vi | chỉ `explore` | Lỗi lan sang máy không thuộc lần chạy |
 | Dừng khẩn cấp tất cả (nút, `Ctrl+Shift+X`) | mọi lần chạy | `obslab-fault recover` song song trên mọi VM, kể cả máy không có lần chạy; VM không trả lời thì portal thử lại |
 | Xác nhận tên máy | lần chạy mới trên lab thật | Backend bắt buộc `confirm_hosts` đúng bằng tập máy sẽ bị gây lỗi; thiếu/sai trả 422 `host_confirm_required` và ghi audit `fault_start` (`rejected`) |
+| Nhắc chờ đủ 5 phút | lần chạy mới | `warnings` của preflight: lần chạy gần nhất trên lab chưa kết thúc hoặc kết thúc chưa đủ 5 phút. Chỉ báo: không chặn, không đổi `clean`, `valid` |
 | Thời gian nghỉ, khóa lab | lần chạy mới | Trả 409; khóa lab dùng khi đo baseline, không dừng lần đang chạy |
 
 - `measure` không bao giờ bị hủy theo ảnh hưởng, vì hủy sớm sẽ làm sai T0/T1 và thời gian phát hiện.
@@ -197,6 +198,12 @@ lần chạy: backend vẫn theo dõi và gỡ lỗi đúng hạn.
   thẻ Ảnh hưởng ghi "Số liệu bị gián đoạn, điểm có thể thấp hơn thực tế". Dò bằng `timestamp()` của `probe_success` và `nginx_up`,
   vì truy vấn giá trị được Prometheus điền lại mẫu cũ tới 5 phút. Không xét chuỗi p95, 5xx, lưu lượng: chúng mất đi khi dịch vụ
   dừng là do chính lỗi.
+- **Baseline dính lần chạy trước**: khoảng T0 − 5 phút → T0 chồng lên lúc gây lỗi hoặc khôi phục của lần chạy khác thì chỉ lấy đoạn
+  liền trước T0, sau khi lần chạy đó hết dư âm. Dư âm tính 90 giây sau khi gỡ lỗi: `rate[1m]` + 15 giây scrape + 15 giây đánh giá
+  luật (đo trên lab thật: lưu lượng về mức thường sau 84 giây). Còn dưới 2 phút thì báo cáo và thẻ Ảnh hưởng ghi "Baseline bị ảnh
+  hưởng bởi lần chạy #N, % thay đổi có thể sai"; còn dưới 30 giây (2 mẫu) thì dùng lại cả 5 phút, vẫn kèm ghi chú. Chỉ ảnh hưởng
+  phần Ảnh hưởng và điều kiện tự hủy theo điểm, không liên quan T0, T1, CSV. Bản chốt lưu trước khi có cách tính này không tính lại,
+  chỉ được kèm ghi chú nếu có dính. Lỗi gây bằng `tools/fault.py` không nằm trong DB của portal nên không nhận ra được.
 - **Khuyến nghị sinh theo luật** (`services/run_report.py`), không dùng AI. Mỗi khuyến nghị ghi mã luật, điều kiện và bằng chứng.
   Luật phát hiện D01–D13 xếp theo ưu tiên, lấy tối đa 5; chưa đủ 3 thì bổ sung luật chung C01–C06; luật khớp mà bị cắt được
   liệt kê.

@@ -387,6 +387,8 @@ def to_markdown(run: m.FaultRun, rep: dict[str, Any]) -> str:
     lines += [imp["source_note"]]
     if imp["source"] != "none" and (gap := fault_impact.gap_note(imp["gap_s"])):
         lines += ["", f"**{gap}**", ""]
+    if imp["source"] != "none" and (note := fault_impact.baseline_note(imp["baseline_affected_by"])):
+        lines += ["", f"**{note}**", ""]
     if imp["shared_with"]:
         lines.append(f"Có lần chạy khác trùng hoặc sát thời gian ({', '.join(f'#{i}' for i in imp['shared_with'])}): điểm tính chung toàn lab.")
     if imp["metrics"] and imp["source"] != "none":

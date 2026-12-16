@@ -127,6 +127,12 @@ describe("bộ lọc lịch sử trên URL", () => {
     expect(await screen.findByText("Số liệu bị gián đoạn, điểm có thể thấp hơn thực tế (khoảng trống dài nhất 75 s).")).toBeInTheDocument();
   });
 
+  it("baseline dính lần chạy trước thì báo cáo ghi rõ", async () => {
+    mockFetch(routes({ "/api/faults/runs/7/report": { ...REPORT, impact: { ...IMPACT, baseline_affected_by: 6 } } }));
+    openAt("/kich-ban-loi/7/bao-cao");
+    expect(await screen.findByText("Baseline bị ảnh hưởng bởi lần chạy #6, % thay đổi có thể sai.")).toBeInTheDocument();
+  });
+
   it("thiếu một chỉ số thì ô đó ghi không có số liệu", async () => {
     mockFetch(routes({ "/api/faults/runs/7/report": { ...REPORT, impact: { ...IMPACT, metrics: [{ ...metric(0), baseline: null, worst: null }], missing: ["latency_p95"] } } }));
     openAt("/kich-ban-loi/7/bao-cao");

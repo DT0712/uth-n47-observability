@@ -152,6 +152,11 @@ export function PreflightList({ host, pf, error = null }: { host: string; pf: Pr
           ))}
         </ul>
       ) : !pf.clean && <ul className="pf-list">{pf.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
+      {(pf.warnings?.length ?? 0) > 0 && (
+        <ul className="check-list" aria-label="Lưu ý, không chặn">
+          {pf.warnings!.map((x) => <li key={x} className="pf-warn"><TriangleAlert size={15} aria-hidden="true" /><span><b>Lưu ý</b><span className="check-detail"> · {x}</span></span></li>)}
+        </ul>
+      )}
     </div>
   );
 }

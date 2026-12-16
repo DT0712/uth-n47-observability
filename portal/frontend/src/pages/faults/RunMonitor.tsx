@@ -101,6 +101,10 @@ const UNAVAILABLE: Record<string, string> = {
 export const gapNote = (i: FaultImpact): string | null =>
   (i.gap_s ? `Số liệu bị gián đoạn, điểm có thể thấp hơn thực tế (khoảng trống dài nhất ${Math.round(i.gap_s)} s).` : null);
 
+export const baselineNote = (i: FaultImpact): string | null =>
+  (i.baseline_affected_by ? `Baseline bị ảnh hưởng bởi lần chạy #${i.baseline_affected_by}, % thay đổi có thể sai.` : null);
+const baselineSpan = (s: number) => (s >= 60 ? `${(s / 60).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} phút` : `${s} giây`);
+
 export function impactValue(m: Pick<ImpactMetric, "unit" | "key">, v: number | null): string {
   if (v === null) return "—";
   if (m.unit === "ratio") return `${(v * 100).toFixed(m.key === "probe_success" ? 0 : 1)}%`;
@@ -183,7 +187,7 @@ export const ImpactPanel = memo(function ImpactPanel({ impact, loading, error = 
   const targets = impact.targets ?? [];
   const floor = impact.floor_reasons ?? [];
   return (
-    <Card title="Ảnh hưởng" sub={impact.t0 ? `So với trung bình ${impact.baseline_s / 60} phút trước lúc gây lỗi` : "Chưa gây lỗi: chưa có số liệu"}>
+    <Card title="Ảnh hưởng" sub={impact.t0 ? `So với trung bình ${baselineSpan(impact.baseline_s)} trước lúc gây lỗi` : "Chưa gây lỗi: chưa có số liệu"}>
       <div className="impact-top">
         <div>
           <KpiTile icon={Gauge} label={SCORE_LABEL} help="impact" tone={impact.level ? LEVEL_TONE[impact.level] : "blue"}
@@ -204,6 +208,7 @@ export const ImpactPanel = memo(function ImpactPanel({ impact, loading, error = 
       {!impact.metrics_available && <p className="notice warn">Không đọc được Prometheus: chưa tính được chỉ số ảnh hưởng.</p>}
       {impact.unavailable && UNAVAILABLE[impact.unavailable] && <p className="notice info">{UNAVAILABLE[impact.unavailable]}</p>}
       {gapNote(impact) && <p className="notice warn">{gapNote(impact)}</p>}
+      {impact.metrics.length > 0 && baselineNote(impact) && <p className="notice warn">{baselineNote(impact)}</p>}
       {impact.missing.length > 0 && <p className="muted hint">Thiếu dữ liệu: {impact.missing.join(", ")} (phần điểm tương ứng tính 0).</p>}
       {impact.metrics.length > 0 && (
         <div className="impact-grid">

@@ -16,7 +16,7 @@ import { useTitle } from "../../hooks/useTitle";
 import type { FaultRunReport, ImpactMetric } from "../../types";
 import { FewBadge, RunStatus, sec } from "./common";
 import { RerunButton } from "./Rerun";
-import { gapNote, impactValue, LEVEL_LABEL } from "./RunMonitor";
+import { baselineNote, gapNote, impactValue, LEVEL_LABEL } from "./RunMonitor";
 
 const ONCE = 3_600_000;  // lần chạy đã kết thúc: báo cáo gần như không đổi, không cần tải lại liên tục
 const VERDICT: Record<FaultRunReport["conclusion"]["verdict"], [string, string]> = {
@@ -112,6 +112,7 @@ export function ReportBody({ rep }: { rep: FaultRunReport }) {
           )} <Help term="impact" />
         </p>
         {impact.source !== "none" && gapNote(impact) && <p className="notice warn">{gapNote(impact)}</p>}
+        {impact.source !== "none" && baselineNote(impact) && <p className="notice warn">{baselineNote(impact)}</p>}
         {(impact.floor_reasons?.length ?? 0) > 0 && <p className="notice warn">Áp sàn 70 điểm vì {impact.floor_reasons!.join("; ")}. <Help term="floor" /></p>}
         {(impact.shared_with?.length ?? 0) > 0 && (
           <p className="notice info">Trùng hoặc sát thời gian với lần chạy {impact.shared_with!.map((i) => `#${i}`).join(", ")}: điểm tính chung toàn lab.</p>
