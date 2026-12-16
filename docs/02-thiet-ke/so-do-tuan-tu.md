@@ -78,6 +78,7 @@ sequenceDiagram
   API->>DB: BEGIN, INSERT webhook_receipts (payload_sha256 unique)
   alt Payload trùng hoàn toàn
     API->>DB: ROLLBACK
+    API->>DB: Đợt portal đã tự đối chiếu là hết (BR-16)? Chuyển lại firing
     API-->>AM: 200 duplicate=true
   end
   loop Mỗi alert trong payload
@@ -96,7 +97,7 @@ sequenceDiagram
         DET->>DB: INSERT fault_run_alerts (role root/expected/extra, delay_s = T1 - T0)
       end
     else status firing, đợt đã có (Alertmanager gửi lại)
-      API->>DB: Chỉ cập nhật last_received_at
+      API->>DB: Chỉ cập nhật last_received_at (đợt đã tự gỡ theo BR-16 thì chuyển lại firing)
     else status resolved
       API->>DB: Đợt resolved, ends_at, resolved_received_at = T1
       API->>DB: Sự cố còn đợt firing nào? Cập nhật incidents.firing, incident_events episode_resolved

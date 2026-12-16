@@ -65,7 +65,9 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def prom(clock: FakeClock) -> FakePrometheus:
-    return FakePrometheus(now=clock.now().timestamp())
+    fake = FakePrometheus(now=clock.now().timestamp())
+    fake.clock = clock
+    return fake
 
 
 @pytest.fixture

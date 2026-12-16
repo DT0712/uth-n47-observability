@@ -1,6 +1,6 @@
 """Client Prometheus CHỈ ĐỌC, có timeout và bộ nhớ đệm ngắn.
 
-- Chỉ gọi /api/v1/query, /api/v1/query_range và /-/ready. Không có API nào ghi vào Prometheus.
+- Chỉ gọi /api/v1/query, /api/v1/query_range, /api/v1/rules, /api/v1/status/runtimeinfo và /-/ready. Không có API nào ghi vào Prometheus.
 - Timeout 5 s: Prometheus chậm hay chết thì portal trả lỗi nhanh (hoặc metrics_available=false), không treo.
 - Cache 15 s (bằng chu kỳ scrape) theo (biểu thức, khoảng thời gian), nhớ cả lỗi: nhiều người mở trang cùng lúc vẫn chỉ tạo mỗi
   truy vấn một lần mỗi 15 s. Khoảng thời gian của query_range được làm tròn theo bước để cache trúng.
@@ -13,19 +13,34 @@ import math
 import re
 import threading
 import time
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 
 import httpx
+
+from app.core.timeutil import parse_am_time
 
 
 class PrometheusError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class AlertRule:
+    name: str
+    for_s: float  # `for` của luật
+    interval_s: float  # chu kỳ đánh giá của nhóm
+    health: str  # ok | err | unknown (chưa đánh giá lần nào)
+    last_evaluation: datetime | None
+
+
 class PrometheusAPI(Protocol):
     def query(self, expr: str) -> list[dict[str, Any]]: ...
     def query_range(self, expr: str, start: float, end: float, step: float) -> list[dict[str, Any]]: ...
     def ready(self) -> bool: ...
+    def alert_rules(self) -> list[AlertRule]: ...
+    def started_at(self) -> datetime: ...
 
 
 class PrometheusClient:
@@ -75,7 +90,6 @@ class PrometheusClient:
 
     def rule_last_evaluation(self, rule: str) -> float | None:
         """lastEvaluation (epoch giây) của nhóm chứa recording rule `rule`; không cache (dùng đo trễ đánh giá luật)."""
-        from app.core.timeutil import parse_am_time
         self.requests += 1
         try:
             body = self._http.get("/api/v1/rules", params={"type": "record"}).json()
@@ -86,6 +100,34 @@ class PrometheusClient:
                 t = parse_am_time(g.get("lastEvaluation"))
                 return t.timestamp() if t else None
         return None
+
+    def _data(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        self.requests += 1
+        try:
+            r = self._http.get(path, params=params)
+            body = r.json()
+        except (httpx.HTTPError, ValueError) as e:
+            raise PrometheusError(f"Không truy vấn được Prometheus: {e}") from None
+        if r.status_code != 200 or not isinstance(body, dict) or body.get("status") != "success":
+            raise PrometheusError(f"Prometheus lỗi {r.status_code} ở {path}")
+        return body.get("data") or {}
+
+    def alert_rules(self) -> list[AlertRule]:
+        """Mọi luật cảnh báo đang nạp, kèm `for`, tình trạng và lần đánh giá gần nhất; không cache (BR-16)."""
+        try:
+            return [AlertRule(r["name"], float(r["duration"]), float(g["interval"]), r["health"],
+                              parse_am_time(r["lastEvaluation"]))
+                    for g in self._data("/api/v1/rules", {"type": "alert"}).get("groups") or []
+                    for r in g["rules"] if r["type"] == "alerting"]
+        except (KeyError, TypeError, ValueError) as e:
+            raise PrometheusError(f"Không đọc được danh sách luật của Prometheus: {e!r}") from None
+
+    def started_at(self) -> datetime:
+        """Lúc tiến trình Prometheus khởi động, do chính nó báo; không cache."""
+        t = parse_am_time(self._data("/api/v1/status/runtimeinfo").get("startTime"))
+        if t is None:
+            raise PrometheusError("Prometheus không cho biết thời điểm khởi động")
+        return t
 
     def query_range(self, expr: str, start: float, end: float, step: float) -> list[dict[str, Any]]:
         start, end = math.floor(start / step) * step, math.ceil(end / step) * step

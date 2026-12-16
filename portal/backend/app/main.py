@@ -7,6 +7,7 @@ create_app() nhận Settings/Clock để test dựng app riêng với CSDL trong
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -59,6 +60,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
             runner.start_background()
         if application.state.settings.alert_reconcile:
             application.state.alert_reconciler.start()
+        # logger của uvicorn: mức INFO của app không hiện trong log container
+        logging.getLogger("uvicorn.error").info("Tự đối chiếu cảnh báo (PORTAL_ALERT_RECONCILE): %s",
+                                                "BẬT" if application.state.settings.alert_reconcile else "TẮT")
         yield
         application.state.alert_reconciler.stop()
         runner.stop_background()

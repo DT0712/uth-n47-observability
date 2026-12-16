@@ -1391,7 +1391,9 @@ components:
           description: |
             `fault_run`: thông tin lần chạy kịch bản lỗi. `assigned`: `{from_user, to_user}` (tên đăng nhập, null = không có).
             `acknowledged`/`closed` làm hàng loạt: `{bulk: true}`. `episode_resolved` do đối soát lịch bảo trì:
-            `{reconciled: true, maintenance_id}`; do portal tự đối chiếu (BR-16): `{reconciled: true, ends_at}`. Các trường hợp khác: null.
+            `{reconciled: true, maintenance_id}`; do portal tự đối chiếu (BR-16):
+            `{reconciled: true, episode_id, starts_at, ends_at}`. `episode_firing` khi Alertmanager báo lại đợt đã tự gỡ:
+            `{reopened: true, episode_id, starts_at}`. Các trường hợp khác: null.
           oneOf:
             - type: 'null'
             - type: object
@@ -1404,7 +1406,10 @@ components:
             - type: object
               properties:
                 reconciled: { type: boolean }
+                reopened: { type: boolean }
                 maintenance_id: { type: integer }
+                episode_id: { type: integer }
+                starts_at: { type: string, format: date-time }
                 ends_at: { type: string, format: date-time, description: Lần cuối còn thấy cảnh báo }
             - type: object
               properties:

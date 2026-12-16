@@ -48,7 +48,7 @@ sla_router = APIRouter(prefix="/api/sla-policies", tags=["sla"])
 STATUSES = set(m.INCIDENT_STATUSES)
 # Hạn gần nhất chưa xong: chưa xác nhận -> hạn xác nhận, ngược lại hạn khắc phục; sự cố đã đóng xuống cuối
 DUE_ORDER = (m.Incident.closed_at.is_not(None), svc.ACTIVE_DUE, m.Incident.id)
-EVENT_DATA_TYPES = {"fault_run", "assigned", "acknowledged", "closed", "episode_resolved", "false_positive"}
+EVENT_DATA_TYPES = {"fault_run", "assigned", "acknowledged", "closed", "episode_firing", "episode_resolved", "false_positive"}
 
 
 # ------------------------------------------------------------------ webhook
@@ -81,8 +81,11 @@ def _event_data(e: m.IncidentEvent) -> dict | None:
     """Dữ liệu kèm theo trả cho giao diện; episode_id của đợt firing/resolved thường là nội bộ."""
     if e.type not in EVENT_DATA_TYPES or not e.data:
         return None
-    if e.type == "episode_resolved":
-        return {k: e.data[k] for k in ("reconciled", "maintenance_id", "ends_at") if k in e.data} or None
+    if e.type in ("episode_firing", "episode_resolved"):
+        if not (e.data.get("reconciled") or e.data.get("reopened")):
+            return None
+        return {k: e.data[k] for k in ("reconciled", "reopened", "maintenance_id", "episode_id", "starts_at", "ends_at")
+                if k in e.data}
     return e.data
 
 

@@ -152,7 +152,8 @@ export interface IncidentEvent {
     | "assigned" | "in_progress";
   content: string | null;
   /** fault_run: thông tin lần chạy; assigned: from_user/to_user; acknowledged/closed: bulk. */
-  data?: FaultRunEventData | AssignEventData | { bulk?: boolean; reconciled?: boolean; maintenance_id?: number; ends_at?: string } | null;
+  data?: FaultRunEventData | AssignEventData | { bulk?: boolean; reconciled?: boolean; reopened?: boolean; maintenance_id?: number;
+    episode_id?: number; starts_at?: string; ends_at?: string } | null;
 }
 
 export interface FaultRunEventData { fault_run_id: number; case: string; scenario: string; target_host: string; injected_at: string; role: string }

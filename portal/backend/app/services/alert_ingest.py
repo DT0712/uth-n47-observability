@@ -5,7 +5,8 @@ Thứ tự trong một transaction (docs/02-thiet-ke/so-do-tuan-tu.md, luồng 2
   2. Mỗi alert:
      - firing, đợt mới (fingerprint, startsAt chưa có)  -> tạo đợt; gắn vào sự cố chưa đóng cùng (alertname, instance),
        không có thì tạo sự cố mới; gọi các hook (phần 7: khớp với lần chạy kịch bản lỗi)
-     - firing, đợt đã có (Alertmanager gửi lại theo repeat_interval) -> chỉ cập nhật last_received_at
+     - firing, đợt đã có (Alertmanager gửi lại theo repeat_interval) -> chỉ cập nhật last_received_at;
+       đợt do portal tự đối chiếu là đã hết (BR-16) thì chuyển lại thành đang kích hoạt, kể cả khi payload trùng
      - resolved -> đợt resolved; sự cố còn đợt nào firing không
      - resolved mà chưa từng thấy firing (portal tắt lúc đó) -> tạo đợt đã resolved, đánh dấu "nhận muộn"
   Lỗi ở một alert không làm hỏng các alert khác (savepoint), được đếm vào errors.
@@ -33,6 +34,7 @@ from app.services import sla
 log = logging.getLogger(__name__)
 
 SEVERITY_RANK = {"info": 0, "warning": 1, "critical": 2}
+REOPENED_TEXT = "Alertmanager báo lại đợt mà portal đã tự coi là hết; chuyển lại thành đang kích hoạt."
 # Hook nhận (db, đợt firing mới); phần 7 đăng ký hàm khớp với lần chạy kịch bản lỗi
 FiringHook = Callable[[Session, m.AlertEpisode], None]
 
@@ -66,7 +68,8 @@ def _event(db: Session, inc: m.Incident, now: datetime, type_: str, content: str
     db.add(m.IncidentEvent(incident_id=inc.id, at=now, user_id=None, type=type_, content=content, data=data))
 
 
-def _attach(db: Session, ep: m.AlertEpisode, now: datetime, result: IngestResult) -> m.Incident:
+def _attach(db: Session, ep: m.AlertEpisode, now: datetime, result: IngestResult,
+            reopened: dict | None = None) -> m.Incident:
     """BR-08: gắn đợt vào sự cố chưa đóng cùng (alertname, instance), không có thì tạo mới."""
     key = (m.Incident.alertname == ep.alertname, m.Incident.instance == ep.instance, m.Incident.status != "closed")
     inc = db.scalar(select(m.Incident).where(*key))
@@ -91,8 +94,44 @@ def _attach(db: Session, ep: m.AlertEpisode, now: datetime, result: IngestResult
     ep.incident_id = inc.id
     if ep.status == "firing":
         inc.firing, inc.resolved_at = True, None
-        _event(db, inc, now, "episode_firing", ep.annotations.get("summary"), {"episode_id": ep.id})
+        _event(db, inc, now, "episode_firing", REOPENED_TEXT if reopened else ep.annotations.get("summary"),
+               {"episode_id": ep.id, **(reopened or {})})
     return inc
+
+
+def _iso(t: datetime) -> str:
+    return t.isoformat().replace("+00:00", "Z")
+
+
+def _find_episode(db: Session, a: AMAlert, starts: datetime | None) -> m.AlertEpisode | None:
+    """Khóa dòng: luồng tự đối chiếu có thể đang sửa đúng đợt này."""
+    return db.scalar(select(m.AlertEpisode).where(m.AlertEpisode.fingerprint == a.fingerprint,
+                                                  m.AlertEpisode.starts_at == starts).with_for_update())
+
+
+def _reopen_stale(db: Session, ep: m.AlertEpisode, now: datetime, result: IngestResult) -> bool:
+    """Alertmanager báo lại đợt mà portal đã tự coi là hết (BR-16): chuyển về đang kích hoạt.
+
+    Đợt hết theo tin thật của Alertmanager (hoặc do đối soát bảo trì) không đổi. Sự cố cũ đã đóng thì không mở lại: đợt chuyển
+    sang sự cố mới (một đợt chỉ có một dòng theo fingerprint + startsAt), sự cố cũ ghi lại nơi đợt chuyển tới.
+    """
+    if ep.status != "resolved" or ep.incident_id is None:
+        return False
+    old = db.get(m.Incident, ep.incident_id)
+    last = next((e for e in reversed(old.events) if e.type == "episode_resolved" and (e.data or {}).get("episode_id") == ep.id),
+                None)
+    if last is None or not last.data.get("reconciled") or last.data.get("maintenance_id"):
+        return False
+    ep.status, ep.ends_at, ep.resolved_received_at, ep.last_received_at = "firing", None, None, now
+    db.flush()
+    inc = _attach(db, ep, now, result, {"reopened": True, "starts_at": _iso(ep.starts_at)})
+    if inc.id != old.id:
+        if inc.fault_run_id is None:
+            inc.fault_run_id = old.fault_run_id  # cùng một đợt: vẫn là thử nghiệm (BR-09)
+        _event(db, old, now, "note", f"Alertmanager báo lại đợt #{ep.id} sau khi sự cố đã đóng; đợt chuyển sang sự cố #{inc.id}")
+    log.warning("Tự đối chiếu: Alertmanager báo lại đợt #%s (%s, máy %s, bắt đầu %s) mà portal đã tự đánh dấu hết; "
+                "chuyển lại thành đang kích hoạt ở sự cố #%s", ep.id, ep.alertname, ep.host or ep.instance, _iso(ep.starts_at), inc.id)
+    return True
 
 
 def _refresh_firing(db: Session, inc: m.Incident, now: datetime) -> None:
@@ -114,7 +153,7 @@ def resolve_hidden(db: Session, ep: m.AlertEpisode, now: datetime, maintenance_i
                {"episode_id": ep.id, "reconciled": True, "maintenance_id": maintenance_id})
 
 
-def resolve_stale(db: Session, episode_id: int, now: datetime, ends_at: datetime) -> bool:
+def resolve_stale(db: Session, episode_id: int, now: datetime, ends_at: datetime, reason: str) -> bool:
     """Đợt kẹt vì portal không nhận được resolved (BR-16, services/alert_reconcile.py). False nếu vừa hết theo đường webhook."""
     ep = db.scalar(select(m.AlertEpisode).where(m.AlertEpisode.id == episode_id).with_for_update()
                    .execution_options(populate_existing=True))
@@ -127,9 +166,9 @@ def resolve_stale(db: Session, episode_id: int, now: datetime, ends_at: datetime
         if not inc.firing:  # giờ hết thật, không phải lúc đối chiếu
             ended = db.scalars(select(m.AlertEpisode).where(m.AlertEpisode.incident_id == inc.id)).all()
             inc.resolved_at = max(inc.opened_at, *(t for e in ended if (t := e.ends_at or e.resolved_received_at)))
-        _event(db, inc, now, "episode_resolved", "Portal tự đối chiếu: Alertmanager và Prometheus không còn cảnh báo này, "
-               "nhưng portal chưa nhận được tin hết (thường do lab tắt lúc đang có cảnh báo)",
-               {"episode_id": ep.id, "reconciled": True, "ends_at": ends_at.isoformat().replace("+00:00", "Z")})
+        _event(db, inc, now, "episode_resolved", f"Portal tự đối chiếu: {reason}, nhưng portal chưa nhận được tin hết "
+               "(thường do lab tắt lúc đang có cảnh báo).",
+               {"episode_id": ep.id, "reconciled": True, "starts_at": _iso(ep.starts_at), "ends_at": _iso(ends_at)})
     return True
 
 
@@ -137,8 +176,7 @@ def _ingest_alert(db: Session, a: AMAlert, receipt: m.WebhookReceipt, now: datet
     starts = parse_am_time(a.startsAt)
     if starts is None:
         raise ValueError(f"startsAt không hợp lệ: {a.startsAt!r}")
-    ep = db.scalar(select(m.AlertEpisode).where(m.AlertEpisode.fingerprint == a.fingerprint,
-                                                m.AlertEpisode.starts_at == starts))
+    ep = _find_episode(db, a, starts)
     if ep is not None:
         ep.last_received_at, ep.last_receipt_id = now, receipt.id
         if a.status == "resolved" and ep.status == "firing":
@@ -147,6 +185,8 @@ def _ingest_alert(db: Session, a: AMAlert, receipt: m.WebhookReceipt, now: datet
             if inc is not None:
                 _refresh_firing(db, inc, now)
                 _event(db, inc, now, "episode_resolved", None, {"episode_id": ep.id})
+        elif a.status == "firing":
+            _reopen_stale(db, ep, now, result)
         result.episodes_updated += 1
         return
 
@@ -181,7 +221,13 @@ def ingest(db: Session, payload: dict, clock: Clock, hooks: list[FiringHook] | N
             db.flush()
     except IntegrityError:
         db.rollback()
-        return IngestResult(duplicate=True)
+        # Alertmanager nhắc lại cảnh báo còn firing bằng payload y hệt: vẫn phải sửa đợt portal đã tự gỡ nhầm (BR-16)
+        result = IngestResult(duplicate=True)
+        for a in body.alerts:
+            if a.status == "firing" and (ep := _find_episode(db, a, parse_am_time(a.startsAt))):
+                result.episodes_updated += _reopen_stale(db, ep, now, result)
+        db.commit()
+        return result
     result.receipt_id = receipt.id
     for a in body.alerts:
         try:

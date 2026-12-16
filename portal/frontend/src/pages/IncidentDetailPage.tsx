@@ -255,10 +255,12 @@ function TimelineCard({ inc, onNote }: { inc: IncidentDetail; onNote: (text: str
             <div><b>{EVENT_LABEL[e.type] ?? e.type}</b> <span className="when">· {e.user ?? "hệ thống"} · {dateTime(e.at)}</span>
               {e.data && "bulk" in e.data && e.data.bulk && <span className="badge-sm st-closed tag">hàng loạt</span>}
               {e.data && "reconciled" in e.data && e.data.reconciled && (
-                <span className="badge-sm st-test tag">{e.data.maintenance_id ? "đối soát bảo trì" : "tự đối chiếu"}</span>)}</div>
+                <span className="badge-sm st-test tag">{e.data.maintenance_id ? "đối soát bảo trì" : "tự đối chiếu"}</span>)}
+              {e.data && "reopened" in e.data && e.data.reopened && <span className="badge-sm st-test tag">báo lại</span>}</div>
             {e.type === "fault_run" && e.data ? <FaultRunLine e={e} />
               : e.type === "assigned" && e.data ? <AssignLine e={e} />
               : e.content && <div className="content">{e.content}
+                {e.data && "starts_at" in e.data && e.data.starts_at && <> Đợt #{e.data.episode_id}, bắt đầu {dateTime(e.data.starts_at)}.</>}
                 {e.data && "ends_at" in e.data && e.data.ends_at && <> Lần cuối còn thấy: {dateTime(e.data.ends_at)}.</>}</div>}
           </li>
         ))}

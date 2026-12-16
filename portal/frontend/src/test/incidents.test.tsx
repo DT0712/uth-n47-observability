@@ -144,6 +144,21 @@ describe("chi tiết sự cố", () => {
     expect(timeline.querySelector(".ev-fault_run .content")?.textContent).toMatch(/^Do kịch bản lỗi #12 \(dừng nginx\) gây ra lúc \S/);
   });
 
+  it("đợt portal tự gỡ và đợt được báo lại ghi rõ đợt nào, giờ nào", async () => {
+    const at = "2026-11-26T08:00:00Z";
+    mockFetch({ ...common(), "/api/incidents/7": detail({ events: [
+      { id: 1, at, user: null, type: "episode_resolved", content: "Portal tự đối chiếu: không còn cảnh báo này.",
+        data: { reconciled: true, episode_id: 12, starts_at: "2026-11-26T06:59:55Z", ends_at: "2026-11-26T07:30:00Z" } },
+      { id: 2, at, user: null, type: "episode_firing", content: "Alertmanager báo lại.",
+        data: { reopened: true, episode_id: 12, starts_at: "2026-11-26T06:59:55Z" } }] }) });
+    openAt("/su-co/7");
+    const gone = (await screen.findByText("tự đối chiếu")).closest("li")!;
+    expect(gone).toHaveTextContent(/Đợt #12, bắt đầu .+ Lần cuối còn thấy: /);
+    const back = screen.getByText("báo lại").closest("li")!;
+    expect(back).toHaveTextContent(/Đợt #12, bắt đầu /);
+    expect(back).not.toHaveTextContent("Lần cuối còn thấy");
+  });
+
   it("xác nhận gọi đúng API rồi tải lại", async () => {
     let state = detail();
     const calls = mockFetch({

@@ -8,11 +8,11 @@ portal không gửi biểu thức lạ. Đặt `fail = True` để giả lập P
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.services.alertmanager import AlertmanagerError, SimulatedAlertmanager
-from app.services.prometheus import PrometheusError
+from app.services.prometheus import AlertRule, PrometheusError
 
 SEL = re.compile(r"(?P<name>[a-zA-Z_:][\w:]*)?\{(?P<body>[^}]*)\}|(?P<bare>[a-zA-Z_:][\w:]*)")
 MATCHER = re.compile(r'(\w+)\s*(=~|=)\s*"((?:[^"\\]|\\.)*)"')
@@ -60,6 +60,9 @@ class FakePrometheus:
         self.fail = False
         self.calls: list[tuple[str, str]] = []
         self.is_ready = True
+        self.clock = None  # conftest gắn đồng hồ giả: luật luôn vừa được đánh giá
+        self.rules: list[AlertRule] | None = None  # None: hai luật khỏe, `for` dài nhất 2 phút
+        self.started: datetime | None = None  # None: Prometheus đã chạy từ lâu
         self.alert_samples: list[float] = []  # giờ các mẫu ALERTS trong lịch sử, cho timestamp(ALERTS{...})
 
     def set(self, name: str, labels: dict[str, str], value: float) -> None:
@@ -108,6 +111,19 @@ class FakePrometheus:
             return [{"metric": {}, "values": [[t, str(t)] for t in self.alert_samples if start <= t <= end]}]
         n = int((end - start) // step) + 1
         return [{"metric": lab, "values": [[start + i * step, str(v)] for i in range(n)]} for lab, v in self._select(expr)]
+
+    def _now(self) -> datetime:
+        return self.clock.now() if self.clock else datetime.fromtimestamp(self.now, timezone.utc)
+
+    def alert_rules(self) -> list[AlertRule]:
+        self._check("rules", "")
+        if self.rules is not None:
+            return self.rules
+        return [AlertRule("NginxDown", 30, 15, "ok", self._now()), AlertRule("HostHighCpu", 120, 15, "ok", self._now())]
+
+    def started_at(self) -> datetime:
+        self._check("runtimeinfo", "")
+        return self.started or self._now() - timedelta(days=1)
 
     def ready(self) -> bool:
         self.calls.append(("ready", ""))

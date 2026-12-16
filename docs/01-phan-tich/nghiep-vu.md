@@ -121,8 +121,12 @@ Quy tắc nghiệp vụ:
   Alertmanager để các đợt đã hết trong lúc bị chặn được đánh dấu *resolved* (nếu không, sự cố sẽ kẹt ở firing và không
   đóng được theo BR-01).
 - **BR-16** Portal tự đối chiếu các đợt *đang kích hoạt* với Alertmanager và Prometheus, từ lúc khởi động và mỗi 30 giây. Đợt mà
-  cả hai nơi đều không còn báo liên tục **5 phút** được đánh dấu đã hết, giờ hết lấy theo lần cuối Prometheus còn thấy cảnh báo,
-  kèm một dòng thời gian "tự đối chiếu". Một nơi không trả lời thì không kết luận. Portal **không** tự đóng sự cố.
+  cả hai nơi đều không còn báo được đánh dấu đã hết khi đủ **mọi** điều kiện: vắng liên tục **5 phút** và ít nhất **10 lần hỏi**
+  liên tiếp (hai lần cách nhau quá 2 phút thì đếm lại); mọi luật cảnh báo của Prometheus đã nạp, không lỗi, được đánh giá ít nhất
+  2 chu kỳ từ lúc bắt đầu đếm; Prometheus đã chạy lâu hơn `for` dài nhất (đọc từ API luật) cộng 1 phút. Một nơi không trả lời thì
+  không kết luận và đếm lại. Giờ hết lấy theo lần cuối Prometheus còn thấy cảnh báo; mỗi lần gỡ ghi dòng thời gian "tự đối chiếu"
+  (đợt, lý do, giờ) và một dòng log WARNING. Alertmanager báo lại đợt đã tự gỡ thì đợt trở về đang kích hoạt; nếu sự cố đã đóng
+  thì đợt chuyển sang sự cố mới. Portal **không** tự đóng hay mở lại sự cố. Tắt bằng `PORTAL_ALERT_RECONCILE=false`.
 
 ### 4.1b Vòng đời xử lý và SLA
 

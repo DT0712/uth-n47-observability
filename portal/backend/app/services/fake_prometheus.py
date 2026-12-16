@@ -15,6 +15,7 @@ import math
 import re
 import time
 from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import Any
 
 SEL = re.compile(r"(?P<name>[a-zA-Z_:][\w:]*)?\{(?P<body>[^}]*)\}|(?P<bare>[a-zA-Z_:][\w:]*)")
@@ -180,6 +181,12 @@ class SyntheticPrometheus:
 
     def ready(self) -> bool:
         return True
+
+    def alert_rules(self) -> list:
+        return []  # xem thử: không có luật thật nên BR-16 không gỡ gì
+
+    def started_at(self) -> datetime:
+        return datetime.now(timezone.utc)
 
     def rule_last_evaluation(self, rule: str) -> float | None:
         return time.time()
