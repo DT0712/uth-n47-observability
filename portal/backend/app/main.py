@@ -17,6 +17,7 @@ from sqlalchemy import text
 from app.api import audit, auth, faults, incidents, inventory, monitoring, runbooks, system, users
 from app.core.clock import Clock
 from app.core.config import Settings, get_settings
+from app.core import redact
 from app.core.errors import install_error_handlers
 from app.db.base import Database
 from app.services import runbooks as runbook_loader
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
                prometheus: PrometheusAPI | None = None, fault_ssh: FaultSSH | None = None,
                lab_checks: LabChecksAPI | None = None) -> FastAPI:
     settings = settings or get_settings()
+    redact.install(settings)  # trước mọi thao tác có thể ghi log
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):

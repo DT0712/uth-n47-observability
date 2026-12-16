@@ -44,9 +44,12 @@ if ((restart)); then systemctl restart "postgresql@${pgver}-main"; else systemct
 for _ in {1..20}; do pg_isready -q && break; sleep 1; done
 
 log "Role, CSDL, bảng của demo app"
-# Truyền qua biến psql (:'x') để không phải tự escape; mật khẩu không xuất hiện trên dòng lệnh.
-sudo -u postgres psql -v ON_ERROR_STOP=1 -q \
-  -v db="$LAB_DB_NAME" -v usr="$LAB_DB_USER" -v pwd="$LAB_DB_PASSWORD" <<'SQL'
+# Truyền qua biến psql (:'x') để không phải tự escape. Mật khẩu đi qua biến môi trường (\getenv), không đặt trên dòng lệnh.
+# Dùng runuser chứ không dùng sudo: sudo ghi cả dòng lệnh lẫn biến của --preserve-env vào journald và /var/log/auth.log.
+export LAB_DB_PASSWORD POSTGRES_EXPORTER_PASSWORD
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -q \
+  -v db="$LAB_DB_NAME" -v usr="$LAB_DB_USER" <<'SQL'
+\getenv pwd LAB_DB_PASSWORD
 SELECT format('CREATE ROLE %I LOGIN', :'usr')
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'usr') \gexec
 SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', :'usr', :'pwd') \gexec
@@ -65,7 +68,8 @@ SELECT format('ALTER SEQUENCE work_items_id_seq OWNER TO %I', :'usr') \gexec
 SQL
 
 log "Role chỉ-đọc cho postgres-exporter"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -q -v pwd="$POSTGRES_EXPORTER_PASSWORD" <<'SQL'
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -q <<'SQL'
+\getenv pwd POSTGRES_EXPORTER_PASSWORD
 SELECT 'CREATE ROLE postgres_exporter LOGIN'
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres_exporter') \gexec
 SELECT format('ALTER ROLE postgres_exporter WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', :'pwd') \gexec

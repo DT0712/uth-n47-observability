@@ -14,14 +14,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore", case_sensitive=False)
 
+    # repr=False: in cả Settings ra log cũng không lộ secret (xem thêm core/redact.py)
     # CSDL: PostgreSQL trong Compose (postgresql+psycopg://...) hoặc SQLite khi phát triển/test
-    database_url: str = Field("sqlite:///./portal-dev.db", alias="DATABASE_URL")
+    database_url: str = Field("sqlite:///./portal-dev.db", alias="DATABASE_URL", repr=False)
 
-    jwt_secret: str = Field("change-me-generate-a-random-string", alias="PORTAL_JWT_SECRET")
+    jwt_secret: str = Field("change-me-generate-a-random-string", alias="PORTAL_JWT_SECRET", repr=False)
     jwt_expire_minutes: int = Field(60, alias="PORTAL_JWT_EXPIRE_MINUTES", ge=1, le=24 * 60)
     bootstrap_admin_user: str = Field("admin", alias="PORTAL_BOOTSTRAP_ADMIN_USER")
-    bootstrap_admin_password: str = Field("change-me-lab-only", alias="PORTAL_BOOTSTRAP_ADMIN_PASSWORD")
-    webhook_token: str = Field("change-me-lab-only", alias="PORTAL_WEBHOOK_TOKEN")
+    bootstrap_admin_password: str = Field("change-me-lab-only", alias="PORTAL_BOOTSTRAP_ADMIN_PASSWORD", repr=False)
+    webhook_token: str = Field("change-me-lab-only", alias="PORTAL_WEBHOOK_TOKEN", repr=False)
 
     prometheus_url: str = Field("http://prometheus:9090", alias="PORTAL_PROMETHEUS_URL")
     # CHỈ để xem thử giao diện trên Windows: thay Prometheus bằng bộ sinh số giả (không kết nối mạng)

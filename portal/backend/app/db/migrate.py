@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import sys
+import traceback
 from pathlib import Path
 
 from alembic import command
@@ -35,10 +37,22 @@ def downgrade(engine: Engine, revision: str = "base") -> None:
         command.downgrade(cfg, revision)
 
 
-if __name__ == "__main__":
+def main() -> int:
+    """Chạy lúc khởi động container: mọi thứ in ra đây đều nằm trong log container nên phải che mật khẩu."""
+    from app.core import redact
     from app.core.config import Settings
     from app.db.base import make_engine
 
-    url = Settings().database_url
-    upgrade(make_engine(url))
-    print(f"Đã nâng CSDL lên phiên bản mới nhất: {url}")
+    settings = Settings()
+    redact.register(settings)
+    try:
+        upgrade(make_engine(settings.database_url))
+    except Exception:
+        print(redact.redact(traceback.format_exc()), file=sys.stderr)
+        return 1
+    print(redact.redact(f"Đã nâng CSDL lên phiên bản mới nhất: {settings.database_url}"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

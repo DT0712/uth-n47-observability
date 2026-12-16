@@ -80,6 +80,7 @@ Frontend (`portal/frontend/src/`): `api/` (client fetch có token), `pages/` the
 | Điều kiện đo | Trước khi gây lỗi, backend kiểm tra như `fault.py`: không có lần chạy khác trên VM, không có cảnh báo đang firing của VM, độ trễ đánh giá luật ≤ 1 s (SC-04), đồng hồ VM ổn định. Lần chạy vẫn được phép khi không đạt nhưng bị đánh dấu `valid=false` kèm lý do | Kết quả đáng tin như CLI |
 | Runbook | Nạp `runbooks/*.md` lúc khởi động và khi admin bấm "nạp lại"; khóa theo `alertname` trong front matter. Sửa trên UI (FR-P18, C) để sau | FR-P11 |
 | Audit | Ghi `audit_log` cho mọi thao tác thay đổi dữ liệu, đăng nhập (thành công/thất bại) và chạy/dừng kịch bản | FR-P17, ADR-0007 |
+| Secret trong log | `core/redact.py` bọc formatter của mọi handler: che mật khẩu trong chuỗi kết nối (`postgresql://portal:***@…`), `Bearer`, JWT, băm bcrypt và đúng giá trị các secret trong cấu hình, kể cả trong traceback. Chỗ tự in ra ngoài logging (`app.db.migrate`) gọi `redact()` trực tiếp. Script provision không đưa mật khẩu qua `sudo` (dòng lệnh hay `--preserve-env`), vì `sudo` ghi cả hai vào nhật ký hệ thống | NFR-02 |
 | Lỗi API | JSON thống nhất `{"error": {"code", "message", "details"}}`; danh sách phân trang `{"items", "total", "page", "page_size"}` | [Thiết kế API](api/README.md) |
 | Giao diện | Tiếng Việt, màn hình ≥ 1366 px; giờ hiển thị theo múi giờ trình duyệt, API luôn trả UTC ISO-8601 | NFR-14 |
 
