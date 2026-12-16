@@ -222,6 +222,24 @@ def test_bao_lai_khi_su_co_da_dong_thi_tao_su_co_moi(app, client, admin_h, clock
     assert new["status"] == "open" and new["firing"] is True and [e["id"] for e in new["episodes"]] == [stuck.id]
 
 
+def test_tin_nhac_lai_binh_thuong_van_bi_bo_qua(app, client, admin_h, clock, stuck):
+    """Đợt còn firing, portal chưa từng tự gỡ: payload y hệt bị bỏ qua hoàn toàn, không thêm gì vào lịch sử."""
+    def rows():
+        with app.state.db.SessionLocal() as db:
+            ep = db.scalars(select(m.AlertEpisode)).one()
+            return (ep.status, ep.last_received_at, len(db.scalars(select(m.IncidentEvent)).all()),
+                    len(db.scalars(select(m.Incident)).all()), len(db.scalars(select(m.WebhookReceipt)).all()))
+    before, detail = rows(), _inc(client, admin_h)
+    for _ in range(3):  # Alertmanager nhắc lại mỗi giờ (phiên đăng nhập giả chỉ 1 giờ nên dùng 10 phút)
+        clock.advance(600)
+        assert _same_again(client) == {"receipt_id": None, "duplicate": True, "episodes_created": 0, "episodes_updated": 0,
+                                       "incidents_created": 0, "errors": 0}
+    assert rows() == before and _inc(client, admin_h)["events"] == detail["events"]
+    # Nhắc lại với nội dung khác (nhóm có thêm cảnh báo): vẫn không thêm dòng lịch sử nào
+    send(client, {**payload(alert()), "groupKey": "khac"})
+    assert _inc(client, admin_h)["events"] == detail["events"] and _inc(client, admin_h)["firing"]
+
+
 def test_dot_het_theo_tin_that_thi_giu_nguyen(app, client, admin_h, stuck):
     send(client, payload(alert("resolved")))
     assert _same_again(client)["episodes_updated"] == 0  # tin firing cũ tới muộn
