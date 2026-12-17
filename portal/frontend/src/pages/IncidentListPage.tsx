@@ -5,6 +5,7 @@ import * as ep from "../api/endpoints";
 import { useFlashClass } from "../display";
 import { IncidentStatusBadge, SeverityBadge, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { CustomSelect } from "../components/CustomSelect";
 import { SkeletonTable } from "../components/Skeleton";
 import { Pagination } from "../components/Pagination";
 import { ago, time } from "../format";
@@ -51,31 +52,58 @@ export function IncidentListPage() {
       <div className="toolbar">
         <div className="breadcrumb"><strong>Sự cố</strong></div>
         <div className="spacer" />
-        <select className="range-select" aria-label="Sắp xếp" value={get("sort") ?? "-opened_at"}
-                onChange={(e) => update({ sort: e.target.value })}>
-          <option value="-opened_at">Mới nhất trước</option>
-          <option value="opened_at">Cũ nhất trước</option>
-          <option value="severity">Mức độ cao trước</option>
-        </select>
+        <CustomSelect
+          className="range-select"
+          aria-label="Sắp xếp"
+          value={get("sort") ?? "-opened_at"}
+          onChange={(v) => update({ sort: v })}
+          options={[
+            { value: "-opened_at", label: "Mới nhất trước" },
+            { value: "opened_at", label: "Cũ nhất trước" },
+            { value: "severity", label: "Mức độ cao trước" },
+          ]}
+        />
       </div>
       <div className="chips" aria-label="Bộ lọc">
-        <select className="filter-select" aria-label="Trạng thái xử lý" value={status} onChange={(e) => update({ status: e.target.value })}>
-          {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <select className="filter-select" aria-label="Mức độ" value={get("severity") ?? ""} onChange={(e) => update({ severity: e.target.value })}>
-          <option value="">Mọi mức độ</option>
-          <option value="critical">Nghiêm trọng</option>
-          <option value="warning">Cao</option>
-          <option value="info">Thấp</option>
-        </select>
-        <select className="filter-select" aria-label="Máy" value={get("host") ?? ""} onChange={(e) => update({ host: e.target.value })}>
-          <option value="">Mọi máy</option>
-          {(hosts.data ?? []).map((h) => <option key={h.id} value={h.name}>{h.name}</option>)}
-        </select>
-        <select className="filter-select" aria-label="Cảnh báo" value={get("alertname") ?? ""} onChange={(e) => update({ alertname: e.target.value })}>
-          <option value="">Mọi cảnh báo</option>
-          {(runbooks.data ?? []).map((r) => <option key={r.alertname} value={r.alertname}>{r.alertname}</option>)}
-        </select>
+        <CustomSelect
+          className="filter-select"
+          aria-label="Trạng thái xử lý"
+          value={status}
+          onChange={(v) => update({ status: v })}
+          options={STATUS_OPTIONS}
+        />
+        <CustomSelect
+          className="filter-select"
+          aria-label="Mức độ"
+          value={get("severity") ?? ""}
+          onChange={(v) => update({ severity: v })}
+          options={[
+            { value: "", label: "Mọi mức độ" },
+            { value: "critical", label: "Nghiêm trọng" },
+            { value: "warning", label: "Cao" },
+            { value: "info", label: "Thấp" },
+          ]}
+        />
+        <CustomSelect
+          className="filter-select"
+          aria-label="Máy"
+          value={get("host") ?? ""}
+          onChange={(v) => update({ host: v })}
+          options={[
+            { value: "", label: "Mọi máy" },
+            ...(hosts.data ?? []).map((h) => ({ value: h.name, label: h.name })),
+          ]}
+        />
+        <CustomSelect
+          className="filter-select"
+          aria-label="Cảnh báo"
+          value={get("alertname") ?? ""}
+          onChange={(v) => update({ alertname: v })}
+          options={[
+            { value: "", label: "Mọi cảnh báo" },
+            ...(runbooks.data ?? []).map((r) => ({ value: r.alertname, label: r.alertname })),
+          ]}
+        />
         <label className="check">
           <input type="checkbox" checked={get("firing") === "true"} onChange={(e) => update({ firing: e.target.checked ? "true" : undefined })} />
           Đang firing

@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { chartFont, chartMotion, usePresent } from "../display";
 import { seconds } from "../format";
+import { useTheme } from "../hooks/useTheme";
 import type { MetricSeries } from "../types";
 import { EChart, token, type EChartsOption } from "./EChart";
 
@@ -49,9 +50,14 @@ function axisValue(unit: string, v: number): string {
  */
 export function LineChartCard({ series, unit, label }: { series: MetricSeries[]; unit: string; label: string }) {
   const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
+  const { theme } = useTheme();
   const option = useMemo<EChartsOption>(() => {
-    const muted = token("--text-muted", "#6b7280");
-    const grid = token("--chart-grid", "#eef0f3");
+    const isDark = theme === "dark";
+    const muted = token("--text-muted", isDark ? "#707070" : "#6b7280");
+    const grid = token("--chart-grid", isDark ? "rgba(255,255,255,0.06)" : "#eef0f3");
+    const textColor = token("--text", isDark ? "#ededed" : "#1f2933");
+    const bgSurface = token("--bg-surface", isDark ? "#0a0a0a" : "#ffffff");
+    const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.08)" : "#e4e7eb");
     const threshold = series.find((s) => s.threshold !== null)?.threshold ?? null;
     const maxValue = Math.max(0, ...series.flatMap((s) => s.points.map(([, v]) => v ?? 0)));
     // Chỉ vẽ đường ngưỡng khi nó nằm gần vùng dữ liệu, để không ép trục Y lên tận ngưỡng (vd 85 % khi CPU chỉ 3 %)
@@ -61,11 +67,12 @@ export function LineChartCard({ series, unit, label }: { series: MetricSeries[];
       grid: { left: 8, right: 12, top: 34, bottom: 8, containLabel: true },
       legend: {
         top: 0, right: 0, icon: "roundRect", itemWidth: 12, itemHeight: 3, itemGap: 12,
-        textStyle: { color: muted, fontSize: chartFont(11) }, inactiveColor: "#c9ced6",
+        textStyle: { color: muted, fontSize: chartFont(11) }, inactiveColor: isDark ? "#404040" : "#c9ced6",
       },
       tooltip: {
         trigger: "axis", axisPointer: { type: "line", lineStyle: { color: "#9aa3ae", width: 1 } },
-        backgroundColor: "rgba(255,255,255,0.96)", borderColor: grid, textStyle: { color: token("--text", "#1f2933"), fontSize: chartFont(12) },
+        backgroundColor: bgSurface, borderColor: lineBorder, borderWidth: 1,
+        textStyle: { color: textColor, fontSize: chartFont(12) },
         valueFormatter: (v: number) => fmtValue(unit, v),
       },
       xAxis: {
@@ -90,13 +97,14 @@ export function LineChartCard({ series, unit, label }: { series: MetricSeries[];
         } : { data: [] },  // rỗng thay vì undefined: khi gộp option (Trình chiếu) đường ngưỡng cũ không bị giữ lại
       })),
     };
-  }, [series, unit, present]);
+  }, [series, unit, present, theme]);
   return <EChart className="chart" option={option} smooth={present} label={label} />;
 }
 
 /** Đồng hồ bán nguyệt: xanh < 50 % ngưỡng, cam < 100 %, đỏ ≥ ngưỡng (giao-dien.md mục 4). */
 export function GaugeCard({ name, value, threshold }: { name: string; value: number | null; threshold: number | null }) {
   const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
+  const { theme } = useTheme();
   const option = useMemo<EChartsOption>(() => {
     const max = threshold ? threshold * 1.25 : Math.max(1, (value ?? 0) * 2);
     const ok = token("--status-up", "#2e9e52");
@@ -117,25 +125,39 @@ export function GaugeCard({ name, value, threshold }: { name: string; value: num
         data: [{ value: value ?? 0, name }],
       }],
     };
-  }, [name, value, threshold, present]);
+  }, [name, value, threshold, present, theme]);
   return <EChart className="gauge" option={option} smooth={present} label={`${name}: ${seconds(value)}`} />;
 }
 
 export function DonutCard({ data, total }: { data: { name: string; value: number; color: string }[]; total: number }) {
   const present = usePresent();  // đổi chế độ Trình chiếu thì vẽ lại với màu, cỡ chữ mới
-  const option = useMemo<EChartsOption>(() => ({
-    ...chartMotion(present),
-    tooltip: { trigger: "item" },
-    title: undefined,
-    series: [{
-      id: "donut", type: "pie", radius: ["62%", "86%"], avoidLabelOverlap: false, label: {
-        show: true, position: "center", formatter: () => `{n|${total}}\n{l|sự cố}`,
-        rich: { n: { fontSize: chartFont(24), fontWeight: 700, color: token("--text", "#1f2933") }, l: { fontSize: chartFont(11), color: token("--text-muted", "#6b7280") } },
+  const { theme } = useTheme();
+  const option = useMemo<EChartsOption>(() => {
+    const isDark = theme === "dark";
+    const textColor = token("--text", isDark ? "#ededed" : "#1f2933");
+    const muted = token("--text-muted", isDark ? "#707070" : "#6b7280");
+    const bgSurface = token("--bg-surface", isDark ? "#0a0a0a" : "#ffffff");
+    const lineBorder = token("--line", isDark ? "rgba(255,255,255,0.08)" : "#e4e7eb");
+    return {
+      ...chartMotion(present),
+      tooltip: {
+        trigger: "item",
+        backgroundColor: bgSurface,
+        borderColor: lineBorder,
+        borderWidth: 1,
+        textStyle: { color: textColor, fontSize: chartFont(12) },
       },
-      labelLine: { show: false },
-      data: total ? data.map((d) => ({ name: d.name, value: d.value, itemStyle: { color: d.color } }))
-        : [{ name: "Không có", value: 1, itemStyle: { color: token("--line", "#e4e7eb") } }],
-    }],
-  }), [data, total, present]);
+      title: undefined,
+      series: [{
+        id: "donut", type: "pie", radius: ["62%", "86%"], avoidLabelOverlap: false, label: {
+          show: true, position: "center", formatter: () => `{n|${total}}\n{l|sự cố}`,
+          rich: { n: { fontSize: chartFont(24), fontWeight: 700, color: textColor }, l: { fontSize: chartFont(11), color: muted } },
+        },
+        labelLine: { show: false },
+        data: total ? data.map((d) => ({ name: d.name, value: d.value, itemStyle: { color: d.color } }))
+          : [{ name: "Không có", value: 1, itemStyle: { color: lineBorder } }],
+      }],
+    };
+  }, [data, total, present, theme]);
   return <EChart className="donut" option={option} smooth={present} label={`Sự cố theo mức độ: tổng ${total}`} />;
 }

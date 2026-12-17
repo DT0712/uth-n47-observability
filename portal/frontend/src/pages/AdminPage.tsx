@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { CustomSelect } from "../components/CustomSelect";
 import { KpiTile } from "../components/KpiTile";
 import { useToast } from "../components/Toast";
 import { SkeletonTable } from "../components/Skeleton";
@@ -242,15 +243,23 @@ function ServiceModal({ svc, hostId, hosts, onClose, onSaved }: {
   return (
     <FormModal title={svc ? `Sửa dịch vụ ${svc.name}` : "Thêm dịch vụ"} submitLabel={svc ? "Lưu" : "Thêm"} onSubmit={save} onClose={onClose}>
       <Field id="s-host" label="Máy">
-        <select id="s-host" className="range-select" value={f.host_id} onChange={(e) => set("host_id", e.target.value)}>
-          {hosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-        </select>
+        <CustomSelect
+          id="s-host"
+          className="range-select"
+          value={f.host_id}
+          onChange={(v) => set("host_id", v)}
+          options={hosts.map((h) => ({ value: h.id, label: h.name }))}
+        />
       </Field>
       <Field id="s-name" label="Tên"><input id="s-name" value={f.name} onChange={(e) => set("name", e.target.value)} required /></Field>
       <Field id="s-kind" label="Loại">
-        <select id="s-kind" className="range-select" value={f.kind} onChange={(e) => set("kind", e.target.value)}>
-          <option value="web">web</option><option value="app">app</option><option value="database">database</option><option value="other">other</option>
-        </select>
+        <CustomSelect
+          id="s-kind"
+          className="range-select"
+          value={f.kind}
+          onChange={(v) => set("kind", v)}
+          options={["web", "app", "database", "other"]}
+        />
       </Field>
       <Field id="s-labels" label="Nhãn Prometheus" hint='Dạng job=nginx, service=nginx (chọn chuỗi "up" của dịch vụ)'>
         <input id="s-labels" value={f.labels} onChange={(e) => set("labels", e.target.value)} required />
@@ -371,10 +380,16 @@ function CreateUserModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
         <input id="u-pass" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
       </Field>
       <Field id="u-role" label="Vai trò">
-        <select id="u-role" className="range-select" value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="operator">Vận hành (operator)</option>
-          <option value="admin">Quản trị viên (admin)</option>
-        </select>
+        <CustomSelect
+          id="u-role"
+          className="range-select"
+          value={role}
+          onChange={setRole}
+          options={[
+            { value: "operator", label: "Vận hành (operator)" },
+            { value: "admin", label: "Quản trị viên (admin)" },
+          ]}
+        />
       </Field>
     </FormModal>
   );
@@ -429,14 +444,26 @@ function AuditTab({ users }: { users: Page<User> | null }) {
   return (
     <Card title="Nhật ký thao tác" sub="Rê chuột lên thời gian để xem giờ đầy đủ">
       <div className="chips">
-        <select className="filter-select" aria-label="Loại thao tác" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }}>
-          <option value="">Mọi thao tác</option>
-          {Object.entries(ACTION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select className="filter-select" aria-label="Người thực hiện" value={userId} onChange={(e) => { setUserId(e.target.value); setPage(1); }}>
-          <option value="">Mọi người</option>
-          {(users?.items ?? []).map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
-        </select>
+        <CustomSelect
+          className="filter-select"
+          aria-label="Loại thao tác"
+          value={action}
+          onChange={(v) => { setAction(v); setPage(1); }}
+          options={[
+            { value: "", label: "Mọi thao tác" },
+            ...Object.entries(ACTION_LABEL).map(([k, v]) => ({ value: k, label: v })),
+          ]}
+        />
+        <CustomSelect
+          className="filter-select"
+          aria-label="Người thực hiện"
+          value={userId}
+          onChange={(v) => { setUserId(v); setPage(1); }}
+          options={[
+            { value: "", label: "Mọi người" },
+            ...(users?.items ?? []).map((u) => ({ value: u.id, label: u.username })),
+          ]}
+        />
         <label className="check">Từ <input type="datetime-local" aria-label="Từ thời điểm" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} /></label>
       </div>
       {log.error && <ErrorBox>{log.error.message}</ErrorBox>}

@@ -3,7 +3,7 @@
 //   Giữa:  biểu đồ CPU, RAM, request, độ trễ theo thời gian
 //   Phải:  donut sự cố theo mức độ, sự cố hiện tại, tình trạng máy chủ, cảnh báo hiện tại
 // Dữ liệu: GET /api/overview, /api/overview/series, /api/incidents, /api/alerts — tự làm mới mỗi 15 s.
-import { Activity, AlertTriangle, Bell, FlaskConical, Server, Timer } from "lucide-react";
+import { Activity, AlertTriangle, BellRing, Cpu, Database, FlaskConical, Globe, Server, Timer } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
@@ -92,7 +92,7 @@ function KpiGrid({ o }: { o: Overview | null }) {
     <div className="kpi-grid">
       <KpiTile icon={Server} tone="blue" loading={loading} label="Máy đang giám sát" value={v(o?.hosts.length)} to="/may-dich-vu" />
       <KpiTile icon={AlertTriangle} tone="pink" loading={loading} label="Máy DOWN" value={v(down)} to="/may-dich-vu" />
-      <KpiTile icon={Bell} tone="peach" loading={loading} label="Cảnh báo đang firing" value={v(o?.open_incidents.firing)} to="/su-co?firing=true" />
+      <KpiTile icon={BellRing} tone="peach" loading={loading} label="Cảnh báo đang firing" value={v(o?.open_incidents.firing)} to="/su-co?firing=true" />
       <KpiTile icon={Activity} tone="lavender" loading={loading} label="Sự cố đang mở" value={v(o?.open_incidents.total)} to="/su-co"
                note={o?.open_incidents.test ? `${o.open_incidents.test} thử nghiệm` : undefined} />
       <KpiTile icon={FlaskConical} tone="mint" loading={loading} label="Kịch bản lỗi đang chạy" value={v(o?.faults_running)} to="/kich-ban-loi" />
@@ -100,6 +100,17 @@ function KpiGrid({ o }: { o: Overview | null }) {
                to="/kich-ban-loi" />
     </div>
   );
+}
+
+function ServiceIcon({ name }: { name: string }) {
+  const lower = name.toLowerCase();
+  if (lower.includes("postgres") || lower.includes("db") || lower.includes("mysql")) {
+    return <Database size={18} strokeWidth={1.75} aria-hidden="true" />;
+  }
+  if (lower.includes("nginx") || lower.includes("web") || lower.includes("http")) {
+    return <Globe size={18} strokeWidth={1.75} aria-hidden="true" />;
+  }
+  return <Cpu size={18} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function ServicesCard({ o, s }: { o: Overview | null; s: OverviewSeries | null }) {
@@ -112,7 +123,7 @@ function ServicesCard({ o, s }: { o: Overview | null; s: OverviewSeries | null }
       {o && services.length === 0 && <Empty>Chưa có dịch vụ nào trong danh mục.</Empty>}
       {services.map((svc) => (
         <div className="svc-row" key={svc.id}>
-          <div className="svc-icon" aria-hidden="true">{svc.name.slice(0, 1).toUpperCase()}</div>
+          <div className="svc-icon" aria-hidden="true"><ServiceIcon name={svc.name} /></div>
           <div>
             <div className="name">{svc.name}</div>
             <div className="meta"><StatusDot up={svc.up} /> · máy {svc.host}</div>

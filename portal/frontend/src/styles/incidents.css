@@ -10,7 +10,7 @@
 .btn svg { flex: none; }
 .btn:hover:not(:disabled) { background: var(--btn-hover-bg); border-color: var(--brand-200); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: var(--brand-700); border-color: var(--brand-700); color: #fff; font-weight: 600; }
+.btn-primary { background: var(--btn-primary-bg, var(--brand-700)); border-color: var(--btn-primary-bg, var(--brand-700)); color: var(--btn-primary-fg, #fff); font-weight: 600; }
 .btn-primary:hover:not(:disabled) { background: var(--brand-800); border-color: var(--brand-800); }
 .btn-danger { color: var(--danger); border-color: var(--danger-border); }
 .btn-danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger); }
@@ -78,4 +78,4 @@
 .runbook-list { list-style: none; margin: 0; padding: 0; }
 .runbook-list a { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; text-decoration: none; font-size: var(--fs-small); }
 .runbook-list a:hover { background: var(--bg-surface); }
-.runbook-list a.active { background: var(--nav-active); color: #fff; }
+.runbook-list a.active { background: var(--btn-primary-bg, var(--nav-active)); color: var(--btn-primary-fg, #fff); }

@@ -1,5 +1,5 @@
 /* Kiểu cho trang Máy & dịch vụ, Ngưỡng, Kịch bản lỗi, Quản trị (GĐ6 phần 3–5). Màu lấy từ tokens.css. */
-.host-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--gap); }
+.host-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--gap); }
 .host-card h2 a { text-decoration: none; }
 .svc-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .svc-list li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-small); }
@@ -9,6 +9,85 @@
 .kpi-row .kpi { min-height: 84px; }
 @media (max-width: 1365px) { .kpi-row { grid-template-columns: repeat(3, 1fr); } }
 code { font-size: 0.7812rem; }
+
+.hosts-kpis {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap); margin-bottom: 12px;
+}
+.hosts-kpis .kpi { min-height: 74px; padding: 12px 14px; }
+@media (max-width: 1100px) { .hosts-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .hosts-kpis { grid-template-columns: 1fr; } }
+
+.chip-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 12px; border-radius: var(--radius-pill);
+  border: 1px solid var(--line); background: var(--bg-surface);
+  color: var(--text-secondary); font-size: var(--fs-small); font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.chip-btn:hover { background: var(--bg-inset); color: var(--text); border-color: var(--line-strong); }
+.chip-btn.is-active {
+  background: var(--brand-50); color: var(--brand-800);
+  border-color: var(--brand-200); font-weight: 600;
+}
+
+.hosts-search-wrap {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px;
+  padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--bg-surface); color: var(--text-muted); margin-left: auto;
+  min-width: 220px;
+}
+.hosts-search {
+  border: none; background: transparent; width: 100%;
+  font-size: var(--fs-small); color: var(--text);
+}
+.hosts-search-wrap:focus-within { border-color: var(--brand-600); }
+.hosts-search::placeholder { color: var(--text-muted); }
+
+.host-bars { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.res-bar-row { display: flex; flex-direction: column; gap: 4px; }
+.res-bar-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: var(--fs-small); color: var(--text-secondary);
+}
+.res-bar-head b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.res-bar-track {
+  height: 6px; border-radius: var(--radius-pill); background: var(--bg-inset);
+  overflow: hidden; border: 1px solid var(--line);
+}
+.res-bar-fill { height: 100%; border-radius: var(--radius-pill); transition: width 0.25s var(--ease); }
+.res-bar-fill.is-ok { background: var(--status-up); }
+.res-bar-fill.is-warn { background: var(--sev-warning); }
+.res-bar-fill.is-bad { background: var(--sev-critical); }
+
+.host-meta-kv { margin-bottom: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.svc-list-right { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+
+.svc-catalog-section { margin-top: var(--gap); }
+.svc-catalog-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;
+}
+.svc-catalog-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+.svc-catalog-head { display: flex; align-items: center; gap: 10px; }
+.svc-catalog-icon {
+  width: 34px; height: 34px; border-radius: 9px; flex: none;
+  display: inline-grid; place-items: center;
+  background: var(--kpi-blue-bg); color: var(--kpi-blue-fg); border: 1px solid var(--line);
+}
+.svc-catalog-title { flex: 1; min-width: 0; }
+.svc-catalog-title > a { font-weight: 600; text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svc-catalog-title > a:hover { text-decoration: underline; }
+.kv-copy { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.copy-inline-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--bg-surface); color: var(--text-muted);
+}
+.copy-inline-btn:hover { background: var(--bg-inset); color: var(--text); border-color: var(--line-strong); }
 
 /* ---------------------------------------------------------- kịch bản lỗi */
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
