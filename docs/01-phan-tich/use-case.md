@@ -41,7 +41,7 @@ flowchart LR
     UC14(["UC14 Quản lý người dùng & vai trò"])
     UC15(["UC15 Quản lý runbook"])
     UC16(["UC16 Chạy kịch bản lỗi"])
-    UC17(["UC17 Xem kết quả & thời gian phát hiện"]
+    UC17(["UC17 Xem kết quả & thời gian phát hiện"])
     UC18(["UC18 Xuất báo cáo thử nghiệm"])
   end
 
