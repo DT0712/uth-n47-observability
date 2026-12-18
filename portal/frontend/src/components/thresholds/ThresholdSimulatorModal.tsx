@@ -4,19 +4,26 @@ import { THRESHOLD_META } from "./constants";
 interface ThresholdSimulatorModalProps {
   open: boolean;
   thresholds: Record<string, number>;
+  initialDraft?: Record<string, number> | null;
   onClose: () => void;
 }
 
-export function ThresholdSimulatorModal({ open, thresholds, onClose }: ThresholdSimulatorModalProps) {
+export function ThresholdSimulatorModal({
+  open,
+  thresholds,
+  initialDraft,
+  onClose,
+}: ThresholdSimulatorModalProps) {
   const [draft, setDraft] = useState<Record<string, number>>({});
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setDraft({ ...thresholds });
+      setDraft(initialDraft ? { ...thresholds, ...initialDraft } : { ...thresholds });
       setCopied(false);
     }
-  }, [open, thresholds]);
+  }, [open, thresholds, initialDraft]);
+
 
   if (!open) return null;
 
@@ -47,12 +54,16 @@ export function ThresholdSimulatorModal({ open, thresholds, onClose }: Threshold
     URL.revokeObjectURL(url);
   };
 
-  const getRiskBadge = (key: string, val: number) => {
+  const getRiskStyle = (key: string, val: number) => {
     const meta = THRESHOLD_META[key];
-    if (!meta) return { text: "Tùy chỉnh", bg: "#f1f5f9", color: "#475569" };
-    if (val < meta.safeMin) return { text: "Nhạy (dễ báo giả)", bg: "#fef3c7", color: "#b45309" };
-    if (val > meta.safeMax) return { text: "Lỏng (rủi ro trễ)", bg: "#fee2e2", color: "#b91c1c" };
-    return { text: "Chuẩn khuyến nghị", bg: "#dcfce7", color: "#15803d" };
+    if (!meta) return { text: "Tùy chỉnh", bg: "#f1f5f9", color: "#475569", accent: "#0f766e" };
+    if (val < meta.safeMin) {
+      return { text: "Nhạy (dễ báo giả)", bg: "#fef3c7", color: "#b45309", accent: "#d97706" };
+    }
+    if (val > meta.safeMax) {
+      return { text: "Lỏng (rủi ro trễ)", bg: "#fee2e2", color: "#b91c1c", accent: "#dc2626" };
+    }
+    return { text: "Chuẩn khuyến nghị", bg: "#dcfce7", color: "#15803d", accent: "#0f766e" };
   };
 
   return (
@@ -69,6 +80,36 @@ export function ThresholdSimulatorModal({ open, thresholds, onClose }: Threshold
         padding: 16,
       }}
     >
+      <style>{`
+        .sim-range {
+          -webkit-appearance: none;
+          appearance: none;
+          height: 6px;
+          border-radius: 999px;
+          outline: none;
+          cursor: pointer;
+        }
+        .sim-range::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          appearance: none;
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          background: var(--thumb-color, #0f766e);
+          border: 2px solid #ffffff;
+          box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+          cursor: pointer;
+        }
+        .sim-range::-moz-range-thumb {
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          background: var(--thumb-color, #0f766e);
+          border: 2px solid #ffffff;
+          box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+          cursor: pointer;
+        }
+      `}</style>
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -115,14 +156,17 @@ export function ThresholdSimulatorModal({ open, thresholds, onClose }: Threshold
               const orig = thresholds[key];
               const val = draft[key] ?? orig;
               const isChanged = val !== orig;
-              const badge = getRiskBadge(key, val);
+              const risk = getRiskStyle(key, val);
+              const pct = meta
+                ? Math.min(100, Math.max(0, ((val - meta.min) / (meta.max - meta.min)) * 100))
+                : 50;
 
               return (
                 <div
                   key={key}
                   style={{
-                    border: isChanged ? "1px solid #0f766e" : "1px solid #e2e8f0",
-                    background: isChanged ? "#f0fdfa" : "#ffffff",
+                    border: isChanged ? `1.5px solid ${risk.accent}` : "1px solid #e2e8f0",
+                    background: isChanged ? "#fafafa" : "#ffffff",
                     borderRadius: 10,
                     padding: "10px 14px",
                   }}
@@ -130,11 +174,11 @@ export function ThresholdSimulatorModal({ open, thresholds, onClose }: Threshold
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                     <div>
                       <strong style={{ fontSize: 13, color: "#0f172a" }}>{meta?.label ?? key}</strong>
-                      <span style={{ marginLeft: 8, background: badge.bg, color: badge.color, padding: "2px 7px", borderRadius: 999, fontSize: 10.5, fontWeight: 600 }}>
-                        {badge.text}
+                      <span style={{ marginLeft: 8, background: risk.bg, color: risk.color, padding: "2px 7px", borderRadius: 999, fontSize: 10.5, fontWeight: 600 }}>
+                        {risk.text}
                       </span>
                     </div>
-                    <div className="mono" style={{ fontSize: 13, fontWeight: 700, color: "#0f766e" }}>
+                    <div className="mono" style={{ fontSize: 13, fontWeight: 700, color: risk.accent }}>
                       {val} {meta?.unit ?? ""}
                       {isChanged && <span style={{ fontSize: 11, color: "#64748b", fontWeight: 400 }}> (gốc: {orig})</span>}
                     </div>
@@ -145,12 +189,17 @@ export function ThresholdSimulatorModal({ open, thresholds, onClose }: Threshold
                       <span className="mono muted" style={{ fontSize: 11 }}>{meta.min}</span>
                       <input
                         type="range"
+                        className="sim-range"
                         min={meta.min}
                         max={meta.max}
                         step={meta.step}
                         value={val}
                         onChange={(e) => setDraft((prev) => ({ ...prev, [key]: Number(e.target.value) }))}
-                        style={{ flex: 1, accentColor: "#0f766e", cursor: "pointer" }}
+                        style={{
+                          flex: 1,
+                          background: `linear-gradient(to right, ${risk.accent} 0%, ${risk.accent} ${pct}%, #e2e8f0 ${pct}%, #e2e8f0 100%)`,
+                          ["--thumb-color" as string]: risk.accent,
+                        }}
                       />
                       <span className="mono muted" style={{ fontSize: 11 }}>{meta.max}</span>
                     </div>

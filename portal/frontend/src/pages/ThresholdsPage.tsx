@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import * as ep from "../api/endpoints";
-import { Card, ErrorBox } from "../components/Card";
+import { Card, Empty, ErrorBox } from "../components/Card";
 import { SkeletonText } from "../components/Skeleton";
 import {
   ALERT_TO_METRIC,
@@ -8,9 +8,9 @@ import {
   THRESHOLD_META,
 } from "../components/thresholds/constants";
 import { ThresholdAdvisor } from "../components/thresholds/ThresholdAdvisor";
-import { ThresholdSimulatorModal } from "../components/thresholds/ThresholdSimulatorModal";
 import { ThresholdDetailDrawer } from "../components/thresholds/ThresholdDetailDrawer";
 import { ThresholdListCard } from "../components/thresholds/ThresholdListCard";
+import { ThresholdSimulatorModal } from "../components/thresholds/ThresholdSimulatorModal";
 import { useTitle } from "../hooks/useTitle";
 
 interface FalsePositiveRow {
@@ -21,7 +21,7 @@ interface FalsePositiveRow {
 }
 
 export function ThresholdsPage() {
-  useTitle("Ngưỡng & báo giả");
+  useTitle("Ngưỡng");
   const [thresholds, setThresholds] = useState<Record<string, number>>({});
   const [fpRows, setFpRows] = useState<FalsePositiveRow[]>([]);
   const [fpDays, setFpDays] = useState<string>("30");
@@ -29,10 +29,11 @@ export function ThresholdsPage() {
   const [onlyNoisy, setOnlyNoisy] = useState<boolean>(false);
   const [selectedMetric, setSelectedMetric] = useState<string | null>(null);
   const [simOpen, setSimOpen] = useState(false);
+  const [simDraftInit, setSimDraftInit] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
-    const load = async () => {
+  const load = async () => {
     setLoading(true);
     setErr(null);
     try {
@@ -121,74 +122,84 @@ export function ThresholdsPage() {
   const overallFpRate = totalAlertsCount > 0 ? Math.round((totalFpCount / totalAlertsCount) * 100) : 0;
 
   return (
-    <div className="page">
+    <div className="page" style={{ minHeight: "105vh", paddingBottom: 48 }}>
+      {/* Tiêu đề tối giản giống trang Máy & dịch vụ */}
       <div
         style={{
-          background: "linear-gradient(135deg, #e6f4f1 0%, #f0f9f8 100%)",
-          border: "1px solid #cce7e1",
-          borderRadius: 14,
-          padding: "16px 20px",
-          marginBottom: 16,
           display: "flex",
           flexWrap: "wrap",
           justifyContent: "space-between",
           alignItems: "center",
           gap: 12,
+          marginBottom: 16,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 11, background: "#0f766e", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 18 }}>
-            ⚙
-          </div>
-          <div>
-            <div style={{ fontSize: 11.5, color: "#0f766e", fontWeight: 500 }}>Cấu hình giám sát › Ngưỡng & báo giả</div>
-            <h2 style={{ margin: "2px 0", fontSize: 19, color: "#0f172a" }}>Ngưỡng & báo giả</h2>
-            <div style={{ fontSize: 12, color: "#475569" }}>
-              Đồng bộ từ Prometheus; sửa <code className="mono">alerts/thresholds.yml</code> rồi chạy <code className="mono">alerts/scripts/reload.py</code>.
-            </div>
-          </div>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 15, paddingLeft: -3, marginTop: -5, marginBottom: 8, fontWeight: 600, color: "#0f172a" }}>
+            Ngưỡng
+          </h2>
         </div>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <select
             value={fpDays}
             onChange={(e) => setFpDays(e.target.value)}
-            style={{ background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: 8, padding: "7px 12px", fontSize: 12.5, color: "#0f172a", cursor: "pointer" }}
+            style={{
+              height: 34,
+              background: "#ffffff",
+              border: "1px solid #e2e8f0",
+              borderRadius: 8,
+              padding: "0 10px",
+              fontSize: 12.5,
+              color: "#334155",
+              cursor: "pointer",
+            }}
           >
             {REPORT_RANGES.map((r) => (
-              <option key={r.value} value={r.value}>Báo cáo: {r.label}</option>
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
             ))}
           </select>
-          <button
-              type="button"
-              onClick={() => setSimOpen(true)}
-              style={{ background: "#ffffff", color: "#0f766e", border: "1px solid #0f766e", borderRadius: 8, padding: "7px 14px", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
-          >
-          Mô phỏng & Xuất YAML
-          </button>
-        </div>
-      </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 16 }}>
-        <div style={{ background: "#f0fdfa", border: "1px solid #ccfbf1", borderLeft: "4px solid #0f766e", borderRadius: 12, padding: "14px 16px" }}>
-          <div style={{ fontSize: 12, color: "#475569" }}>Ngưỡng đang kích hoạt</div>
-          <div style={{ fontSize: 24, fontWeight: 700, color: "#0f172a", margin: "4px 0 2px" }}>{totalThresholds}</div>
-          <div style={{ fontSize: 11.5, color: "#0f766e" }}>Chỉ số giám sát đồng bộ</div>
-        </div>
-        <div style={{ background: "#f0f9ff", border: "1px solid #e0f2fe", borderLeft: "4px solid #0284c7", borderRadius: 12, padding: "14px 16px" }}>
-          <div style={{ fontSize: 12, color: "#475569" }}>Quy tắc theo dõi</div>
-          <div style={{ fontSize: 24, fontWeight: 700, color: "#0f172a", margin: "4px 0 2px" }}>{Object.keys(ALERT_TO_METRIC).length}</div>
-          <div style={{ fontSize: 11.5, color: "#0284c7" }}>Liên kết cảnh báo tự động</div>
-        </div>
-        <div style={{ background: "#fff7ed", border: "1px solid #ffedd5", borderLeft: "4px solid #ea580c", borderRadius: 12, padding: "14px 16px" }}>
-          <div style={{ fontSize: 12, color: "#475569" }}>Cảnh báo nhiễu cao</div>
-          <div style={{ fontSize: 24, fontWeight: 700, color: "#0f172a", margin: "4px 0 2px" }}>{noisyCount}</div>
-          <div style={{ fontSize: 11.5, color: "#c2410c" }}>Tỉ lệ báo giả ≥ 25%</div>
-        </div>
-        <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderLeft: "4px solid #64748b", borderRadius: 12, padding: "14px 16px" }}>
-          <div style={{ fontSize: 12, color: "#475569" }}>Tỉ lệ báo giả chung</div>
-          <div style={{ fontSize: 24, fontWeight: 700, color: "#0f172a", margin: "4px 0 2px" }}>{overallFpRate}%</div>
-          <div style={{ fontSize: 11.5, color: "#64748b" }}>{totalFpCount}/{totalAlertsCount} sự cố trong kỳ</div>
+          <button
+            type="button"
+            onClick={load}
+            title="Làm mới dữ liệu"
+            style={{
+              width: 34,
+              height: 34,
+              background: "#ffffff",
+              color: "#334155",
+              border: "1px solid #e2e8f0",
+              borderRadius: 8,
+              fontSize: 15,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            ↻
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSimOpen(true)}
+            style={{
+              height: 34,
+              background: "#0f766e",
+              color: "#ffffff",
+              border: "none",
+              borderRadius: 8,
+              padding: "0 13px",
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Mô phỏng & Xuất YAML
+          </button>
         </div>
       </div>
 
@@ -200,12 +211,76 @@ export function ThresholdsPage() {
         </Card>
       ) : (
         <>
-          <ThresholdAdvisor
-            rows={fpRows}
-            thresholds={thresholds}
-            onSelectMetric={(metric) => setSelectedMetric(metric)}
-          />
+          {/* Hàng trên: 4 ô KPI xếp 2x2 bên trái + Khối đề xuất tinh chỉnh bên phải */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(430px, 1fr))",
+              gap: 16,
+              alignItems: "stretch",
+              marginBottom: 16,
+            }}
+          >
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 14,
+              }}
+            >
+              <div style={{ background: "#e4f0fb", borderRadius: 12, padding: "14px 16px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 10 }}>
+                <div style={{ width: 32, height: 32, borderRadius: 8, background: "#ffffff", color: "#0284c7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700 }}>
+                  ≡
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: "#475569" }}>Ngưỡng đang kích hoạt</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, color: "#0f172a", marginTop: 2 }}>{totalThresholds}</div>
+                </div>
+              </div>
 
+              <div style={{ background: "#e3f5ec", borderRadius: 12, padding: "14px 16px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 10 }}>
+                <div style={{ width: 32, height: 32, borderRadius: 8, background: "#ffffff", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700 }}>
+                  ⇄
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: "#475569" }}>Quy tắc theo dõi</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, color: "#0f172a", marginTop: 2 }}>{Object.keys(ALERT_TO_METRIC).length}</div>
+                </div>
+              </div>
+
+              <div style={{ background: "#fce7ec", borderRadius: 12, padding: "14px 16px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 10 }}>
+                <div style={{ width: 32, height: 32, borderRadius: 8, background: "#ffffff", color: "#e11d48", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700 }}>
+                  △
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: "#475569" }}>Cảnh báo nhiễu cao</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, color: "#0f172a", marginTop: 2 }}>{noisyCount}</div>
+                </div>
+              </div>
+
+              <div style={{ background: "#fdede2", borderRadius: 12, padding: "14px 16px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 10 }}>
+                <div style={{ width: 32, height: 32, borderRadius: 8, background: "#ffffff", color: "#ea580c", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700 }}>
+                  %
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: "#475569" }}>Tỉ lệ báo giả chung</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, color: "#0f172a", marginTop: 2 }}>{overallFpRate}%</div>
+                </div>
+              </div>
+            </div>
+
+            <ThresholdAdvisor
+              rows={fpRows}
+              thresholds={thresholds}
+              onSelectMetric={(metric) => setSelectedMetric(metric)}
+              onApplyToSimulator={(suggestedMap) => {
+                setSimDraftInit(suggestedMap);
+                setSimOpen(true);
+              }}
+            />
+          </div>
+
+          {/* Hàng dưới: 2 bảng chi tiết */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(430px, 1fr))", gap: 16 }}>
             <ThresholdListCard
               entries={entries}
@@ -216,49 +291,13 @@ export function ThresholdsPage() {
               onToggleNoisy={setOnlyNoisy}
               onSelectMetric={setSelectedMetric}
             />
+
             <Card
               title="Tỉ lệ báo giả theo quy tắc"
               sub="Dữ liệu tổng hợp từ phản hồi xử lý sự cố của vận hành viên"
             >
               {fpRows.length === 0 ? (
-                <div>
-                  <div style={{ background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: 10, padding: "14px 16px", textAlign: "center", marginBottom: 14 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>
-                      Chưa ghi nhận cảnh báo báo giả trong {fpDays === "all" ? "toàn bộ thời gian" : `${fpDays} ngày qua`}
-                    </div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
-                      Hệ thống đang vận hành ổn định. Danh sách các quy tắc cảnh báo đang được giám sát:
-                    </div>
-                  </div>
-
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Quy tắc cảnh báo</th>
-                        <th>Ngưỡng liên kết</th>
-                        <th>Trạng thái</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {Object.entries(ALERT_TO_METRIC).map(([alertName, metricKey]) => (
-                        <tr key={alertName} onClick={() => setSelectedMetric(metricKey)} style={{ cursor: "pointer" }}>
-                          <td>
-                            <div className="mono" style={{ fontWeight: 600, fontSize: 12.5, color: "#0f172a" }}>{alertName}</div>
-                            <div className="muted" style={{ fontSize: 11.5 }}>{THRESHOLD_META[metricKey]?.label ?? metricKey}</div>
-                          </td>
-                          <td className="mono" style={{ fontSize: 12, color: "#0f766e", fontWeight: 600 }}>
-                            {thresholds[metricKey] !== undefined ? `${thresholds[metricKey]} ${THRESHOLD_META[metricKey]?.unit ?? ""}` : "—"}
-                          </td>
-                          <td>
-                            <span style={{ background: "#dcfce7", color: "#15803d", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600 }}>
-                              Ổn định (0%)
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Empty>Chưa ghi nhận dữ liệu báo giả trong khoảng thời gian đã chọn.</Empty>
               ) : (
                 <table className="table">
                   <thead>
@@ -273,7 +312,11 @@ export function ThresholdsPage() {
                       const metricKey = ALERT_TO_METRIC[r.alertname];
                       const isHigh = r.fp_rate >= 25;
                       return (
-                        <tr key={r.alertname} onClick={() => metricKey && setSelectedMetric(metricKey)} style={{ cursor: metricKey ? "pointer" : "default" }}>
+                        <tr
+                          key={r.alertname}
+                          onClick={() => metricKey && setSelectedMetric(metricKey)}
+                          style={{ cursor: metricKey ? "pointer" : "default" }}
+                        >
                           <td>
                             <div className="mono" style={{ fontWeight: 600, fontSize: 13, color: "#0f172a" }}>{r.alertname}</div>
                             {metricKey && THRESHOLD_META[metricKey] && (
@@ -308,11 +351,17 @@ export function ThresholdsPage() {
         fpRows={fpRows}
         onClose={() => setSelectedMetric(null)}
       />
+
       <ThresholdSimulatorModal
         open={simOpen}
         thresholds={thresholds}
-        onClose={() => setSimOpen(false)}
+        initialDraft={simDraftInit}
+        onClose={() => {
+          setSimOpen(false);
+          setSimDraftInit(null);
+        }}
       />
     </div>
   );
 }
+
