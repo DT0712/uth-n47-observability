@@ -7,33 +7,38 @@ create_app() nhận Settings/Clock để test dựng app riêng với CSDL trong
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, generate_latest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
-from app.api import audit, auth, faults, incidents, inventory, monitoring, runbooks, system, users
+from app.api import audit, auth, faults, incidents, inventory, maintenance, monitoring, runbooks, system, users
 from app.core.clock import Clock
 from app.core.config import Settings, get_settings
 from app.core import redact
 from app.core.errors import install_error_handlers
+from app.db import models as m
 from app.db.base import Database
 from app.services import runbooks as runbook_loader
+from app.services.alert_reconcile import AlertReconciler
+from app.services.alertmanager import AlertmanagerAPI, AlertmanagerClient, SimulatedAlertmanager
 from app.services.inventory import seed_inventory
 from app.services.fault_runner import FaultRunner
 from app.services.fault_templates import seed_templates
 from app.services.fault_ssh import FaultSSH, OpenSSHFaultClient
 from app.services.login_guard import LoginGuard
 from app.services.lab_checks import LabChecks, LabChecksAPI
+from app.services.maintenance import MaintenanceService
 from app.services.prometheus import PrometheusAPI, PrometheusClient
 from app.services.users import ensure_bootstrap_admin
 
 
 def create_app(settings: Settings | None = None, clock: Clock | None = None,
                prometheus: PrometheusAPI | None = None, fault_ssh: FaultSSH | None = None,
-               lab_checks: LabChecksAPI | None = None) -> FastAPI:
+               lab_checks: LabChecksAPI | None = None, alertmanager: AlertmanagerAPI | None = None) -> FastAPI:
     settings = settings or get_settings()
     redact.install(settings)  # trước mọi thao tác có thể ghi log
 
@@ -67,7 +72,13 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
             pass
         if application.state.settings.fault_background:
             runner.start_background()
+        if application.state.settings.alert_reconcile:
+            application.state.alert_reconciler.start()
+        # logger của uvicorn: mức INFO của app không hiện trong log container
+        logging.getLogger("uvicorn.error").info("Tự đối chiếu cảnh báo (PORTAL_ALERT_RECONCILE): %s",
+                                                "BẬT" if application.state.settings.alert_reconcile else "TẮT")
         yield
+        application.state.alert_reconciler.stop()
         runner.stop_background()
 
     app = FastAPI(title="Obslab Portal API", version=settings.version, lifespan=lifespan,
@@ -103,6 +114,16 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
     # Hàm gọi khi có đợt cảnh báo firing mới: khớp với lần chạy kịch bản lỗi đang hoạt động
     app.state.alert_hooks = [app.state.fault_runner.on_firing]
 
+    if alertmanager is None and settings.fake_prometheus:
+        def firing() -> set[str]:
+            with app.state.db.SessionLocal() as db:
+                return set(db.scalars(select(m.AlertEpisode.fingerprint).where(m.AlertEpisode.status == "firing")))
+
+        alertmanager = SimulatedAlertmanager(app.state.clock.now, firing)
+    alertmanager = alertmanager or AlertmanagerClient(settings.alertmanager_url)
+    app.state.maintenance = MaintenanceService(alertmanager, app.state.prometheus, app.state.clock)
+    app.state.alert_reconciler = AlertReconciler(alertmanager, app.state.prometheus, app.state.clock, app.state.db.SessionLocal)
+
     # Metric riêng của portal (NFR-13); registry riêng để nhiều app trong test không đụng nhau
     registry = CollectorRegistry()
     requests_total = Counter("portal_http_requests_total", "Số request HTTP", ["method", "status"], registry=registry)
@@ -120,8 +141,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
 
     install_error_handlers(app)
     for router in (system.router, auth.router, users.router, audit.router, inventory.hosts, inventory.services,
-                   incidents.webhooks, incidents.incidents, incidents.alerts, incidents.report, runbooks.router,
-                   monitoring.router, faults.faults, faults.report):
+                   incidents.webhooks, incidents.incidents, incidents.alerts, incidents.report, incidents.sla_router,
+                   runbooks.router,
+                   monitoring.router, maintenance.router, faults.faults, faults.report):
         app.include_router(router)
 
     # Kiểm kết nối CSDL ngay khi tạo app để lỗi cấu hình lộ sớm

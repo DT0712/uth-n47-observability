@@ -45,6 +45,22 @@
 | FR-P17 | Nhật ký thao tác (audit log) cho các hành động thay đổi dữ liệu và chạy kịch bản | — | S |
 | FR-P18 | Sửa runbook trên giao diện | UC15 | C |
 
+### 1.3 Nâng cấp xử lý sự cố (sau GĐ7)
+
+| Mã | Yêu cầu | UC | Ưu tiên |
+|---|---|---|---|
+| FR-P19 | Người phụ trách sự cố: nút "Nhận xử lý", giao cho người khác, bỏ giao; lọc "Sự cố của tôi" và "Chưa có người phụ trách"; ghi dòng thời gian và audit (BR-10) | UC19 | S |
+| FR-P20 | Trạng thái "Đang xử lý" giữa Đã xác nhận và Đã đóng (BR-11) | UC20 | S |
+| FR-P21 | TTA, TTR từng sự cố; hạn xác nhận và hạn khắc phục theo chính sách SLA của mức độ; badge "Sắp quá hạn"/"Quá SLA" ở danh sách, chi tiết và chế độ Trình chiếu; lọc theo trạng thái SLA (BR-12) | UC21 | S |
+| FR-P22 | Admin xem và sửa chính sách SLA theo mức độ (thời hạn xác nhận, khắc phục, % sắp quá hạn) | UC27 | C |
+| FR-P23 | Sự cố liên quan cùng máy ±10 phút trong chi tiết sự cố, chỉ hiển thị (BR-13) | UC22 | S |
+| FR-P24 | Biểu đồ nhỏ chỉ số liên quan tới cảnh báo quanh thời điểm sự cố (15 phút trước lúc mở tới 15 phút sau khi hết), có vạch lúc mở, lúc hết cảnh báo và đường ngưỡng | UC22 | S |
+| FR-P25 | Xác nhận, giao, đánh dấu báo giả và đóng nhiều sự cố một lần, kết quả từng sự cố (BR-14) | UC23 | S |
+| FR-P26 | Xuất danh sách sự cố theo bộ lọc hiện tại ra CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt) | UC24 | S |
+| FR-P27 | Lịch bảo trì: admin tạo/xem/hủy silence của Alertmanager theo máy hoặc dịch vụ, có thời hạn, lý do, người tạo; audit; đối soát khi hết hạn; kiểm điều kiện đo của kịch bản lỗi (BR-15) | UC25 | S |
+| FR-P28 | Trang thống kê sự cố: MTTA/MTTR trung bình theo tuần, theo máy, theo loại cảnh báo; top cảnh báo nhiều nhất; tỉ lệ báo giả; tỉ lệ đạt SLA; không tính sự cố thử nghiệm; xuất CSV | UC26 | S |
+| FR-P29 | Tự đối chiếu đợt cảnh báo đang kích hoạt với Alertmanager và Prometheus, để sự cố không kẹt khi lab tắt trước lúc gửi tin hết (BR-16) | UC05 | S |
+
 ## 2. Yêu cầu phi chức năng
 
 | Mã | Nhóm | Yêu cầu | Cách kiểm chứng |

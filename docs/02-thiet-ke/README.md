@@ -8,14 +8,18 @@ Bộ thiết kế web portal gửi giảng viên/mentor duyệt (tiêu chí hoà
 | # | Tài liệu | Nội dung |
 |---|---|---|
 | 1 | [kien-truc-portal.md](kien-truc-portal.md) | Bối cảnh, 3 container (`portal-web`, `portal-api`, `portal-db`), mô-đun backend, các quyết định chính, luồng dữ liệu, danh sách màn hình, cấu hình, cách phát triển và kiểm thử trên Windows, bảo mật và hạn chế |
-| 2 | [erd.md](erd.md) | 11 bảng, ràng buộc theo quy tắc nghiệp vụ, máy trạng thái sự cố và lần chạy kịch bản lỗi |
+| 2 | [erd.md](erd.md) | 13 bảng, ràng buộc theo quy tắc nghiệp vụ, máy trạng thái sự cố và lần chạy kịch bản lỗi, người phụ trách và SLA, lịch bảo trì |
 | 3 | [api/README.md](api/README.md), [api/openapi.yaml](api/openapi.yaml) | OpenAPI 3.1: 35 đường dẫn, 42 thao tác; quy ước, mã lỗi, ma trận quyền, truy vết yêu cầu |
-| 4 | [so-do-tuan-tu.md](so-do-tuan-tu.md) | 6 sơ đồ tuần tự: đăng nhập và phân quyền, nhận webhook, xử lý sự cố, trang tổng quan, chạy kịch bản lỗi, khôi phục khi backend khởi động lại |
+| 4 | [so-do-tuan-tu.md](so-do-tuan-tu.md) | 8 sơ đồ tuần tự: đăng nhập và phân quyền, nhận webhook, xử lý sự cố, trang tổng quan, chạy kịch bản lỗi, khôi phục khi backend khởi động lại, giao việc và xử lý hàng loạt, tạo/hủy lịch bảo trì |
 | 5 | [giao-dien.md](giao-dien.md) | Định hướng giao diện: phong cách, bộ màu và chữ, khung trang, bố cục màn hình tổng quan và các màn hình khác |
 | 6 | [adr/](adr/README.md) | 9 quyết định kiến trúc; liên quan trực tiếp portal: 0005 (CSDL riêng), 0006 (alert-recorder song song), 0007 (SSH giới hạn), 0008 (nhúng Grafana), 0009 (bỏ wireframe) |
 
-Đầu vào: [nghiệp vụ](../01-phan-tich/nghiep-vu.md) (quy tắc BR-01…BR-08), [use case](../01-phan-tich/use-case.md) (UC01–UC18),
-[yêu cầu](../01-phan-tich/yeu-cau.md) (FR-P01–FR-P18, NFR-01–NFR-15).
+Đầu vào: [nghiệp vụ](../01-phan-tich/nghiep-vu.md) (quy tắc BR-01…BR-16), [use case](../01-phan-tich/use-case.md) (UC01–UC27),
+[yêu cầu](../01-phan-tich/yeu-cau.md) (FR-P01–FR-P29, NFR-01–NFR-15).
+
+**Nâng cấp xử lý sự cố (sau GĐ7, chờ duyệt):** người phụ trách, trạng thái *đang xử lý*, SLA và MTTA/MTTR, sự cố liên
+quan, biểu đồ quanh sự cố, thao tác hàng loạt, xuất CSV (nhóm 1); lịch bảo trì bằng silence Alertmanager, trang thống kê
+sự cố (nhóm 2). Quy tắc BR-10…BR-15, FR-P19…FR-P28, sơ đồ tuần tự 7–8.
 
 ## Tóm tắt thiết kế
 

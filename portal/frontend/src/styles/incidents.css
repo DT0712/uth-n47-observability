@@ -122,3 +122,157 @@ a.btn { text-decoration: none; }
   .runbook-search { width: 100%; min-width: 0; }
   .runbook-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------------------------------------------------------- người phụ trách, SLA (BR-10, BR-12) */
+.badge-sm.sla-at_risk { background: var(--st-ack-bg); color: var(--st-ack-fg); }
+.badge-sm.sla-breached { background: var(--sla-over-bg); color: var(--sla-over-fg); }
+.badge-sm.sla-severe { background: var(--st-firing-bg); color: var(--st-firing-fg); }
+.badge-sm.sla-met { background: var(--st-closed-bg); color: var(--st-closed-fg); }
+.timeline li.ev-assigned::before { background: var(--kpi-blue-fg); }
+.timeline li.ev-in_progress::before { background: var(--st-progress-fg); }
+.timeline .tag { margin-left: 6px; }
+
+.assignee { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.assignee .avatar-dot { width: 22px; height: 22px; font-size: 0.625rem; }
+.assignee.locked .name { text-decoration: line-through; color: var(--text-muted); }
+
+/* Cột Hạn: dòng chính (còn / quá bao lâu) + dòng phụ (loại SLA), mọi dòng cùng bố cục */
+.due { display: inline-flex; flex-direction: column; white-space: nowrap; line-height: 1.35; }
+.due-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.due-at_risk .due-time { color: var(--st-ack-fg); }
+.due-breached .due-time { color: var(--sla-over-fg); }
+.due-severe .due-time { color: var(--st-firing-fg); }
+.due-met .due-time { color: var(--st-closed-fg); }
+.due .due-kind { font-size: 0.75rem; color: var(--text-secondary); }
+
+.quick-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.quick-tabs button { border: 1px solid var(--line); background: var(--bg-card); border-radius: 999px; padding: 5px 12px;
+  font: inherit; font-size: var(--fs-small); color: var(--text); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.quick-tabs button:hover { background: var(--brand-50); }
+.quick-tabs button.active { background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+.quick-tabs .count { font-variant-numeric: tabular-nums; opacity: 0.85; }
+
+.owner-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px;
+  border-radius: 10px; background: var(--bg-surface); font-size: var(--fs-small); }
+.owner-strip .label { color: var(--text-muted); }
+.owner-strip .spacer { flex: 1; }
+
+.sla-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.sla-tile { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg-card); }
+.sla-tile-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-small); color: var(--text-muted); }
+.sla-tile-value { font-size: 1.375rem; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.sla-tile-at_risk .sla-tile-value { color: var(--st-ack-fg); }
+.sla-tile-breached .sla-tile-value { color: var(--sla-over-fg); }
+.sla-tile-severe .sla-tile-value { color: var(--st-firing-fg); }
+.sla-tile-note { font-size: 0.75rem; }
+.sla-bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+.sla-bar span { display: block; height: 100%; background: var(--status-up); transition: width 0.8s linear; }
+.sla-tile-at_risk .sla-bar span { background: var(--sev-warning); }
+.sla-tile-breached .sla-bar span { background: var(--sla-over-fg); }
+.sla-tile-severe .sla-bar span { background: var(--sev-critical); }
+
+.user-pick { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.user-pick label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.user-pick label:hover { background: var(--brand-50); }
+
+/* ---------------------------------------------------------- chỉ số quanh sự cố, sự cố liên quan (UC22, BR-13) */
+.incident-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.incident-charts .chart { height: 200px; }
+.mini-title { font-size: var(--fs-small); color: var(--text-muted); font-weight: 600; margin-bottom: 2px; }
+.related-list { list-style: none; margin: 0; padding: 0; }
+.related-list li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-small); flex-wrap: wrap; }
+.related-list li:last-child { border-bottom: 0; }
+.related-list .offset { min-width: 64px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.related-list .spacer { flex: 1; }
+
+/* ---------------------------------------------------------- thao tác hàng loạt (BR-14) */
+.table th.pick, .table td.pick { width: 34px; text-align: center; cursor: default; }
+.table .pick input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--btn-primary-bg); }
+.table .pick input:disabled { cursor: not-allowed; opacity: 0.4; }
+.bulk-bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 10px; width: fit-content;
+  margin: 12px auto 0; padding: 10px 16px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18); font-size: var(--fs-small); }
+.bulk-failures { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+.bulk-failures ul { margin: 0; padding-left: 18px; }
+
+/* Lịch bảo trì (BR-15) */
+.badge-sm.st-off { background: var(--chip-off-bg); color: var(--chip-off-fg); }
+.maintenance-badge svg { vertical-align: -1px; margin-right: 4px; }
+.silence-warn { display: flex; gap: 4px; align-items: center; margin-top: 4px; color: var(--st-ack-fg); max-width: 240px; white-space: normal; }
+.silence-warn svg { flex: none; }
+.field .field-label { font-size: var(--fs-small); font-weight: 500; }
+.field .chips { margin-bottom: 0; }
+
+/* Thống kê sự cố (FR-P28) */
+.stats-block { margin-bottom: var(--gap); }
+.stats-block .table-pro th.num { text-align: right; }
+.stats-note { display: flex; gap: 6px; align-items: center; margin: 0 0 var(--gap); }
+.stats-date { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font: inherit; background: var(--bg-surface); color: var(--text); }
+
+/* ---------------------------------------------------------- bảng sự cố */
+/* Bảng rộng hơn thẻ thì cuộn ngang trong thẻ, không làm cả trang cuộn ngang */
+.table-scroll { overflow: auto; max-height: calc(100vh - 120px); }
+/* Nghiêm trọng và đang kích hoạt: vạch đỏ ở mép trái dòng */
+.table tr.row-urgent > td:first-child, .incident-card.row-urgent { box-shadow: inset 4px 0 0 var(--sev-critical); }
+/* Tóm tắt một dòng, ăn phần chỗ còn lại của bảng; rê chuột xem đủ */
+.table td.summary-cell { max-width: 0; width: 28%; min-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Hàng KPI đầu trang: gọn hơn ô ở Tổng quan (icon nằm cạnh số), vừa 7 ô trên một hàng */
+.incident-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.incident-kpis .kpi { min-height: 0; padding: 10px 12px; }
+.incident-kpis .kpi .label { margin-top: 6px; }
+.incident-kpis .kpi .value { font-size: 1.375rem; }
+.incident-kpis .kpi .value .note { font-size: 0.7188rem; }
+.incident-kpis .kpi .value.text { font-size: 1.125rem; }
+.incident-kpis .kpi-icon { width: 28px; height: 28px; border-radius: 8px; }
+.kpi.active { border-color: var(--brand-600); box-shadow: 0 0 0 1px var(--brand-600); }
+.hidden-note { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-small); color: var(--text-secondary); }
+
+/* Thao tác trên dòng: nút nhanh nổi đè lên cuối dòng khi rê chuột / Tab tới, nút "⋯" luôn hiện */
+.table .actions-col { width: 40px; padding-left: 0; padding-right: 4px; cursor: default; }
+.row-actions-wrap { position: relative; display: flex; justify-content: flex-end; }
+.row-more { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-secondary); cursor: pointer; }
+.row-more:hover, .row-more[aria-expanded="true"] { background: var(--bg-surface); border-color: var(--line-strong); color: var(--text); }
+.row-quick { position: absolute; right: 34px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+  background: var(--bg-surface); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease); }
+.row-quick:empty { display: none; }
+tr:focus-visible > td .row-quick, tr:has(:focus-visible) > td .row-quick { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { tr:hover > td .row-quick { opacity: 1; pointer-events: auto; } }
+@media (hover: none) { .row-quick { display: none; } }
+.action-menu { position: fixed; left: auto; min-width: 190px; }
+.action-item { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Ghim tiêu đề (cuộn dọc), cột chọn + Mức độ + Cảnh báo (cuộn ngang) và cột thao tác ở mép phải */
+.incident-table { border-collapse: separate; border-spacing: 0; }
+.incident-table th, .incident-table td { padding-left: 6px; padding-right: 6px; }
+.incident-table th { position: sticky; top: 0; z-index: 3; background: var(--bg-card); }
+.incident-table .pick, .incident-table .stick-sev, .incident-table .stick-name, .incident-table .actions-col { position: sticky; background: var(--bg-card); }
+.incident-table td.pick, .incident-table td.stick-sev, .incident-table td.stick-name, .incident-table td.actions-col { z-index: 2; }
+.incident-table th.pick, .incident-table th.stick-sev, .incident-table th.stick-name, .incident-table th.actions-col { z-index: 4; }
+.incident-table .pick { left: 0; min-width: 38px; width: 38px; box-sizing: border-box; }
+.incident-table .stick-sev { left: 38px; min-width: 7rem; width: 7rem; box-sizing: border-box; }
+.incident-table .stick-name { left: calc(38px + 7rem); box-shadow: 1px 0 0 var(--line); }
+.incident-table .actions-col { right: 0; }
+.incident-table tr.link:hover td, [data-theme="dark"] .incident-table tr.link:hover td { background: var(--row-hover-solid); }
+
+.column-menu { position: relative; }
+.column-menu .custom-select-menu { left: auto; right: 0; }
+.column-item { justify-content: flex-start; gap: 8px; cursor: pointer; }
+
+.incident-cards ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.incident-card { background: var(--bg-surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.incident-card-head { display: flex; align-items: center; gap: 8px; }
+.incident-card-head input { width: 18px; height: 18px; accent-color: var(--btn-primary-bg); }
+.incident-card-head .spacer { flex: 1; }
+.incident-card .row-quick { display: none; }
+.incident-card .row-more { width: 36px; height: 36px; }
+.incident-card-title { display: block; width: 100%; margin-top: 6px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.incident-card-summary { margin: 2px 0 0; font-size: var(--fs-small); color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.incident-card-body { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 12px; align-items: center; margin-top: 10px; font-size: var(--fs-small); }
+
+@media (max-width: 767px) {
+  .bulk-bar { width: auto; flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+  /* KPI thành một dải vuốt ngang để danh sách không bị đẩy xuống quá sâu */
+  .incident-kpis { display: flex; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+  .incident-kpis .kpi { flex: 0 0 132px; scroll-snap-align: start; }
+}

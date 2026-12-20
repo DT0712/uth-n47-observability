@@ -1,6 +1,7 @@
 # Thiết kế API portal (GĐ4, phần 2)
 
-Hợp đồng đầy đủ: [openapi.yaml](openapi.yaml) (OpenAPI 3.1, 35 đường dẫn, 42 thao tác). Backend GĐ5 hiện thực đúng file này
+Hợp đồng đầy đủ: [openapi.yaml](openapi.yaml) (OpenAPI 3.1, 46 đường dẫn, 55 thao tác; bản `0.2.0-su-co` thêm
+nâng cấp xử lý sự cố, lịch bảo trì, thống kê). Backend GĐ5 hiện thực đúng file này
 và FastAPI tự sinh tài liệu tương tác tại `/docs`; khi cần đổi API thì sửa file này trước. Kiểm tra cú pháp:
 
 ```powershell
@@ -34,6 +35,13 @@ Xem dạng giao diện: extension *OpenAPI (Swagger) Editor* của VS Code, ho�
 | 409 | `incident_not_open` | Xác nhận khi không ở trạng thái open |
 | 409 | `incident_closed` | Ghi chú, báo giả, đóng khi đã đóng |
 | 409 | `incident_still_firing` | Đóng khi còn đợt firing và chưa báo giả (BR-01) |
+| 409 | `incident_already_in_progress` | Bắt đầu xử lý khi đã ở *đang xử lý* (BR-11) |
+| 422 | `assignee_invalid` | Giao cho tài khoản không tồn tại hoặc đã bị khóa (BR-10) |
+| 422 | `export_too_large` | Xuất CSV quá 10 000 dòng; thu hẹp bộ lọc |
+| 409 | `maintenance_host_busy` | Tạo lịch bảo trì trên máy đang chạy kịch bản lỗi (BR-15, BR-06) |
+| 409 | `maintenance_not_active` | Hủy lịch đã hết hạn hoặc đã hủy |
+| 409 | `maintenance_exists` | Xóa máy / dịch vụ đang có lịch bảo trì chưa kết thúc (lịch cũ xóa theo) |
+| 503 | `alertmanager_unavailable` | Alertmanager không trả lời (timeout 5 s) khi tạo/hủy lịch bảo trì; không lưu gì |
 | 409 | `fault_host_busy` | VM đang có lần chạy khác (BR-06) |
 | 409 | `fault_vm_refused` | VM từ chối lệnh (vd. dịch vụ đang không chạy nên không dừng được) |
 | 409 | `fault_preflight_failed` | `require_clean=true` mà điều kiện đo không đạt |
@@ -51,10 +59,12 @@ trong openapi.yaml), giao diện chỉ ẩn nút.
 | Nhóm | operator | admin | Không cần đăng nhập |
 |---|---|---|---|
 | auth | `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/password` | | `POST /api/auth/login` |
-| users | | `GET/POST /api/users`, `PATCH /api/users/{id}` | |
+| users | `GET /api/users/assignable` | `GET/POST /api/users`, `PATCH /api/users/{id}` | |
 | inventory | `GET /api/hosts`, `GET /api/hosts/{id}`, `GET /api/services/{id}` | `POST/PATCH/DELETE` host và service | |
 | monitoring | `GET /api/overview`, `GET /api/overview/series`, `GET /api/hosts/{id}/metrics`, `GET /api/services/{id}/metrics`, `GET /api/thresholds` | | |
-| incidents | `GET /api/incidents`, `GET /api/incidents/{id}`, `POST .../acknowledge`, `.../notes`, `.../false-positive`, `.../close`, `GET /api/alerts` | | |
+| incidents | `GET /api/incidents`, `GET /api/incidents/export`, `GET /api/incidents/{id}`, `GET .../metrics`, `POST .../acknowledge`, `.../assign`, `.../start`, `.../notes`, `.../false-positive`, `.../close`, `POST /api/incidents/bulk`, `GET /api/alerts`, `GET /api/reports/false-positives`, `GET /api/reports/incident-stats` | | |
+| sla | `GET /api/sla-policies` | `PUT /api/sla-policies/{severity}` | |
+| maintenance | | `GET/POST /api/maintenance`, `GET/DELETE /api/maintenance/{id}` | |
 | runbooks | `GET /api/runbooks`, `GET /api/runbooks/{alertname}` | `POST /api/runbooks/reload` | |
 | faults | `GET /api/faults/scenarios`, `GET /api/faults/runs`, `GET /api/faults/runs/{id}` | `GET /api/faults/preflight`, `POST /api/faults/runs`, `POST .../stop`, `GET /api/reports/fault-runs` | |
 | system | | `GET /api/audit` | `GET /api/health`, `GET /metrics` (chỉ trong mạng Compose) |
@@ -79,6 +89,16 @@ trong openapi.yaml), giao diện chỉ ẩn nút.
 | FR-P16 | `/api/users` |
 | FR-P17 | `GET /api/audit` (ghi tự động ở mọi thao tác thay đổi) |
 | FR-P18 (C) | Chưa thiết kế; để sau |
+| FR-P19 | `POST /api/incidents/{id}/assign`; `GET /api/users/assignable`; `assignee` trong IncidentSummary; lọc `?assignee=me\|none\|<id>`; `Overview.open_incidents.mine` |
+| FR-P20 | `POST /api/incidents/{id}/start`; trạng thái `in_progress` |
+| FR-P21 | `tta_s`, `ttr_s`, `sla.ack`, `sla.resolve` trong IncidentSummary; lọc `?sla=`; `sort=due`; `Overview.open_incidents.sla_*` |
+| FR-P22 | `GET/PUT /api/sla-policies` |
+| FR-P23 | `related` trong IncidentDetail |
+| FR-P24 | `GET /api/incidents/{id}/metrics` |
+| FR-P25 | `POST /api/incidents/bulk` |
+| FR-P26 | `GET /api/incidents/export` |
+| FR-P27 | `/api/maintenance*`; `Overview.hosts[].in_maintenance`; lý do trong `GET /api/faults/preflight` |
+| FR-P28 | `GET /api/reports/incident-stats?format=json\|csv` |
 | NFR-05, NFR-06 | Token webhook; idempotent theo `(fingerprint, startsAt)` và hash payload |
 | NFR-13 | `GET /metrics` |
 

@@ -1,4 +1,4 @@
-"""/api/users — quản lý người dùng, chỉ admin (UC14, FR-P16)."""
+"""/api/users — quản lý người dùng, chỉ admin (UC14, FR-P16); riêng /assignable cho operator (BR-10)."""
 
 from __future__ import annotations
 
@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_admin
+from app.api.deps import get_db, require_admin, require_operator
 from app.core.errors import ApiError, not_found
 from app.core.security import hash_password
 from app.db import models as m
 from app.schemas.common import Page, PageParams
+from app.schemas.incidents import UserRef
 from app.schemas.users import User, UserCreate, UserUpdate
 from app.services import audit
 from app.services.users import check_update_allowed
@@ -22,6 +23,12 @@ router = APIRouter(prefix="/api/users", tags=["users"])
 def list_users(p: PageParams = Depends(), _: m.User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
     items, total = p.apply(db, select(m.User).order_by(m.User.username))
     return {"items": items, "total": total, "page": p.page, "page_size": p.page_size}
+
+
+@router.get("/assignable", response_model=list[UserRef])
+def assignable_users(_: m.User = Depends(require_operator), db: Session = Depends(get_db)) -> list[m.User]:
+    """Người có thể nhận sự cố (BR-10): tài khoản đang hoạt động, chỉ id và tên."""
+    return list(db.scalars(select(m.User).where(m.User.is_active).order_by(m.User.username)))
 
 
 @router.post("", response_model=User, status_code=201)

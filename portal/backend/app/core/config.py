@@ -1,14 +1,16 @@
 """Cấu hình đọc từ biến môi trường (cùng tên với .env.example ở gốc repo).
 
-Khi phát triển trên Windows chỉ cần DATABASE_URL trỏ tới SQLite (mặc định), không cần lab.
+Không có CSDL mặc định: phải đặt DATABASE_URL, hoặc PORTAL_USE_DEV_DB=1 để dùng portal-dev.db (app/db/guard.py).
 """
 
 from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.db import guard
 
 
 class Settings(BaseSettings):
@@ -16,7 +18,7 @@ class Settings(BaseSettings):
 
     # repr=False: in cả Settings ra log cũng không lộ secret (xem thêm core/redact.py)
     # CSDL: PostgreSQL trong Compose (postgresql+psycopg://...) hoặc SQLite khi phát triển/test
-    database_url: str = Field("sqlite:///./portal-dev.db", alias="DATABASE_URL", repr=False)
+    database_url: str = Field("", alias="DATABASE_URL", repr=False)
 
     jwt_secret: str = Field("change-me-generate-a-random-string", alias="PORTAL_JWT_SECRET", repr=False)
     jwt_expire_minutes: int = Field(60, alias="PORTAL_JWT_EXPIRE_MINUTES", ge=1, le=24 * 60)
@@ -25,6 +27,7 @@ class Settings(BaseSettings):
     webhook_token: str = Field("change-me-lab-only", alias="PORTAL_WEBHOOK_TOKEN", repr=False)
 
     prometheus_url: str = Field("http://prometheus:9090", alias="PORTAL_PROMETHEUS_URL")
+    alertmanager_url: str = Field("http://alertmanager:9093", alias="PORTAL_ALERTMANAGER_URL")  # lịch bảo trì (BR-15)
     # CHỈ để xem thử giao diện trên Windows: thay Prometheus bằng bộ sinh số giả (không kết nối mạng)
     fake_prometheus: bool = Field(False, alias="PORTAL_FAKE_PROMETHEUS")
     grafana_public_url: str = Field("http://localhost:3000", alias="PORTAL_GRAFANA_PUBLIC_URL")
@@ -35,6 +38,7 @@ class Settings(BaseSettings):
     vm_web_ip: str = Field("192.168.56.11", alias="VM_WEB_IP")
     vm_db_ip: str = Field("192.168.56.12", alias="VM_DB_IP")
     fault_background: bool = Field(True, alias="PORTAL_FAULT_BACKGROUND")  # luồng nền theo dõi lần chạy (test tắt)
+    alert_reconcile: bool = Field(True, alias="PORTAL_ALERT_RECONCILE")  # BR-16, luồng nền đối chiếu cảnh báo (test tắt)
     fault_resolve_wait_s: float = Field(180, alias="PORTAL_FAULT_RESOLVE_WAIT_S", ge=0)
     # Cơ chế an toàn (GĐ4 nâng cấp, services/fault_runner.py)
     fault_prom_lost_s: float = Field(60, alias="PORTAL_FAULT_PROM_LOST_S", ge=5)  # mất Prometheus quá lâu: tự hủy
@@ -55,6 +59,12 @@ class Settings(BaseSettings):
     login_lockout_s: int = Field(300, alias="PORTAL_LOGIN_LOCKOUT_S", ge=10, le=3600)  # tối đa 1 giờ: luôn tự mở
 
     version: str = "0.1.0"
+
+    @model_validator(mode="after")
+    def _dev_database(self) -> Settings:
+        if not self.database_url and guard.dev_allowed():
+            self.database_url = guard.REAL_URL
+        return self
 
 
 @lru_cache

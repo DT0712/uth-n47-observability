@@ -9,7 +9,7 @@
   --bg-inset: #f4f6f8;
   --text: #1f2933;
   --text-secondary: #4b5563;
-  --text-muted: #616875;  /* 5,1 : 1 trên nền thẻ #f1f3f5 */
+  --text-muted: #616875;  /* 5,0 : 1 trên nền thẻ #f1f3f5, 5,6 : 1 trên #ffffff */
   --line: #e4e7eb;
   --line-strong: #d1d5db;
   --map-edge: #64748b;  /* đường nối sơ đồ lab: đậm hơn --line để thấy rõ trên nền thẻ */
@@ -40,6 +40,7 @@
   --table-row-alt: #fafcfc;
   --table-row-hover: #eef8f6;
   --table-bg: #ffffff;
+  --row-hover-solid: #f9fafb;  /* ô ghim phải có nền đặc */
 
   /* Chip / badge phụ */
   --chip-mono-bg: #eef2f4;    --chip-mono-fg: #34434f;
@@ -71,12 +72,27 @@
   --status-down: #d93636;
   --status-unknown: #9aa3ae;
 
+  /* Nhãn nền đặc (mức độ, UP/DOWN): cặp nền / chữ riêng, tương phản ≥ 4,5 : 1 (test tuong-phan). --sev-*, --status-* ở trên chỉ
+     dùng cho chấm, vạch, biểu đồ; không đặt chữ trắng lên chúng. */
+  --badge-critical-bg: #d93636; --badge-critical-fg: #ffffff;
+  --badge-warning-bg: #e8892b;  --badge-warning-fg: #2b1500;
+  --badge-info-bg: #0b7a73;     --badge-info-fg: #ffffff;
+  --badge-up-bg: #237a40;       --badge-up-fg: #ffffff;
+  --badge-down-bg: #d93636;     --badge-down-fg: #ffffff;
+  --badge-unknown-bg: #636c78;  --badge-unknown-fg: #ffffff;
+  /* Chữ trên nền pastel của ô KPI (chip loại dịch vụ, vai trò): đậm hơn màu icon */
+  --on-peach: #a3440a; --on-lavender: #5d40bd; --on-blue: #1f5fbf;
+
   /* Trạng thái xử lý sự cố (badge nhỏ nền nhạt) */
-  --st-open-bg: #fde4e4;  --st-open-fg: #b42828;
+  --st-open-bg: #e3e8ed;  --st-open-fg: #46535f;  /* trung tính: đỏ chỉ dành cho mức Nghiêm trọng và đang kích hoạt */
   --st-ack-bg: #fff0d9;   --st-ack-fg: #9a5a0c;
+  --st-progress-bg: #e1ecfc; --st-progress-fg: #1f5fbf;
   --st-closed-bg: #e2f3e8; --st-closed-fg: #1f7a44;
-  --st-firing-bg: #f1e3fb; --st-firing-fg: #7a3cb0;
-  --st-test-bg: #e3edfb;   --st-test-fg: #2457a8;  /* sự cố thử nghiệm (BR-09): trung tính, không phải lỗi */
+  --st-firing-bg: #fde4e4; --st-firing-fg: #b42828;
+  --st-fp-bg: #f1e3fb;     --st-fp-fg: #7a3cb0;  /* báo giả */
+  --sla-over-fg: #a8480a;  /* quá SLA; --st-firing-fg khi quá nghiêm trọng */
+  --sla-over-bg: #fde8d4;
+  --st-test-bg: #eceff2;   --st-test-fg: #56616c;  /* sự cố thử nghiệm (BR-09): trung tính, không phải lỗi */
 
   /* Màu cố định theo đối tượng, giống nhau trên mọi biểu đồ */
   --series-monitor: #0f9f8f;   /* xanh ngọc */
@@ -140,6 +156,7 @@
   --table-head-fg: var(--text-muted);
   --table-row-alt: transparent;
   --table-row-hover: #141414;
+  --row-hover-solid: #141414;
   --table-bg: var(--bg-surface);
   --chip-mono-bg: #171717;                   --chip-mono-fg: #d4d4d4;
   --chip-off-bg: #171717;                    --chip-off-fg: #a3a3a3;
@@ -160,11 +177,21 @@
   --status-up: #4ade80;
   --status-down: #f87171;
   --status-unknown: #a3a3a3;
-  --st-open-bg: rgba(239, 68, 68, 0.12);     --st-open-fg: #f87171;
+  --badge-critical-bg: #f87171; --badge-critical-fg: #2a0606;
+  --badge-warning-bg: #fbbf24;  --badge-warning-fg: #2b1c00;
+  --badge-info-bg: #38bdf8;     --badge-info-fg: #04202e;
+  --badge-up-bg: #4ade80;       --badge-up-fg: #052e14;
+  --badge-down-bg: #f87171;     --badge-down-fg: #2a0606;
+  --badge-unknown-bg: #a3a3a3;  --badge-unknown-fg: #171717;
+  --on-peach: var(--kpi-peach-fg); --on-lavender: var(--kpi-lavender-fg); --on-blue: var(--kpi-blue-fg);
+  --st-open-bg: rgba(255, 255, 255, 0.11);   --st-open-fg: #c9ced4;
   --st-ack-bg: rgba(245, 158, 11, 0.12);     --st-ack-fg: #fbbf24;
+  --st-progress-bg: rgba(96, 165, 250, 0.14); --st-progress-fg: #93c5fd;
   --st-closed-bg: rgba(16, 185, 129, 0.12);  --st-closed-fg: #34d399;
-  --st-firing-bg: rgba(192, 132, 252, 0.12); --st-firing-fg: #c084fc;
-  --st-test-bg: rgba(56, 189, 248, 0.12);    --st-test-fg: #38bdf8;
+  --st-firing-bg: rgba(239, 68, 68, 0.14);   --st-firing-fg: #f87171;
+  --st-fp-bg: rgba(192, 132, 252, 0.12);     --st-fp-fg: #c084fc;
+  --sla-over-bg: rgba(251, 146, 60, 0.14);   --sla-over-fg: #fb923c;
+  --st-test-bg: rgba(255, 255, 255, 0.08);   --st-test-fg: #b4b9bf;
   --chart-grid: rgba(255, 255, 255, 0.06);
   --chart-threshold: #f87171;
   --heat-lo: #12302c;  --heat-hi: #0f766e;
@@ -219,6 +246,7 @@ html[data-present]:not([data-theme="dark"]) {
   --noc-bad-bg: #dc2626;  --noc-bad-fg: #ffffff;
   --noc-lost-bg: #6b7480; --noc-lost-fg: #ffffff;
   --noc-live: #22c55e;
+  --noc-head-critical: #b42828; --noc-head-warning: #a8480a; --noc-head-info: #0b7a73;  /* chữ đầu thông báo, nền trắng */
   --noc-glow: 220, 38, 38;   /* r, g, b — dùng trong rgba() */
   --noc-flash-bg: #fde2e2;
   --noc-alert-bg: rgba(255, 255, 255, 0.97);

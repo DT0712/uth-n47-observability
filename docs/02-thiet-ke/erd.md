@@ -22,6 +22,11 @@ erDiagram
   fault_runs ||--o{ fault_host_locks : "giữ khóa máy"
   users |o--o{ fault_templates : "tạo"
   users |o--o| lab_lock : "khóa lab"
+  users |o--o{ incidents : "phụ trách"
+  sla_policies ||--o{ incidents : "hạn tính theo severity"
+  users ||--o{ maintenance_windows : "tạo / hủy"
+  hosts ||--o{ maintenance_windows : "phạm vi"
+  services |o--o{ maintenance_windows : "phạm vi (tùy chọn)"
 
   users {
     int id PK
@@ -86,7 +91,7 @@ erDiagram
     string host
     string service
     string severity "cao nhất trong các đợt"
-    string status "open | acknowledged | closed"
+    string status "open | acknowledged | in_progress | closed"
     bool firing "còn đợt nào firing (dẫn xuất, lưu để lọc nhanh)"
     bool is_false_positive
     string false_positive_reason
@@ -94,8 +99,15 @@ erDiagram
     timestamptz opened_at
     timestamptz acknowledged_at
     int acknowledged_by FK
+    timestamptz in_progress_at "MỚI (BR-11)"
+    int in_progress_by FK "MỚI"
     timestamptz closed_at
     int closed_by FK
+    int assignee_id FK "MỚI: người phụ trách (BR-10)"
+    timestamptz assigned_at "MỚI: lần giao gần nhất"
+    timestamptz ack_due_at "MỚI: hạn xác nhận (BR-12)"
+    timestamptz resolve_due_at "MỚI: hạn khắc phục (BR-12)"
+    timestamptz resolved_at "MỚI: lúc đợt cuối hết firing (để vạch biểu đồ)"
     int fault_run_id FK "khác rỗng: sự cố thử nghiệm (BR-09)"
   }
   incident_events {
@@ -103,9 +115,32 @@ erDiagram
     int incident_id FK
     timestamptz at
     int user_id FK "rỗng nếu do hệ thống"
-    string type "opened | episode_firing | episode_resolved | acknowledged | note | false_positive | closed | fault_run"
+    string type "opened | episode_firing | episode_resolved | acknowledged | assigned | in_progress | note | false_positive | closed | fault_run"
     string content
-    json data
+    json data "assigned: {from_user, to_user}; closed/acknowledged hàng loạt: {bulk: true}"
+  }
+  sla_policies {
+    string severity PK "critical | warning | info"
+    int ack_minutes "hạn xác nhận"
+    int resolve_minutes "hạn khắc phục (đóng)"
+    int warn_percent "sắp quá hạn khi đã dùng >= % (mặc định 80)"
+    timestamptz updated_at
+    int updated_by FK
+  }
+  maintenance_windows {
+    int id PK
+    int host_id FK
+    int service_id FK "rỗng = cả máy"
+    string matchers "JSON matcher gửi Alertmanager, vd. host=web, service=nginx"
+    timestamptz starts_at
+    timestamptz ends_at
+    string reason
+    string silence_id "id silence trong Alertmanager"
+    int created_by FK
+    timestamptz created_at
+    int cancelled_by FK
+    timestamptz cancelled_at
+    timestamptz reconciled_at "đã đối soát cảnh báo sau khi kết thúc (BR-15)"
   }
   runbooks {
     int id PK
@@ -240,6 +275,14 @@ erDiagram
 | `webhook_receipts` | `UNIQUE (payload_sha256)`: Alertmanager gửi lại y hệt thì bỏ qua | NFR-06 |
 | `services` | `UNIQUE (host_id, name)` | UC13 |
 | Chỉ mục | `incidents (status, opened_at)`, `alert_episodes (host, first_received_at)`, `audit_log (at)` | lọc, phân trang, khớp kịch bản |
+| `incidents` | `CHECK (status IN ('open','acknowledged','in_progress','closed'))` | BR-11 |
+| `incidents` | `CHECK (status NOT IN ('acknowledged', 'in_progress') OR acknowledged_at IS NOT NULL)`: đã xác nhận / đang xử lý thì phải có mốc xác nhận (sự cố *đóng thẳng từ mở* hợp lệ, không có mốc) | BR-11, BR-12 |
+| `incidents` | `CHECK (status <> 'in_progress' OR in_progress_at IS NOT NULL)` | BR-11 |
+| `incidents` | `assignee_id` FK `users`, chỉ mục `(assignee_id, status)`: lọc "Sự cố của tôi" | BR-10 |
+| `incidents` | Chỉ mục `(host, opened_at)`: tìm sự cố liên quan cùng máy ±10 phút | BR-13 |
+| `sla_policies` | `CHECK (ack_minutes BETWEEN 1 AND 10080 AND resolve_minutes BETWEEN ack_minutes AND 43200 AND warn_percent BETWEEN 50 AND 95)`; 3 dòng mặc định: critical 5/30, warning 15/120, info 60/480 phút, 80 % | BR-12 |
+| `maintenance_windows` | `CHECK (ends_at > starts_at)`; thời hạn 5 phút–7 ngày kiểm ở service; `UNIQUE (silence_id)` | BR-15 |
+| `maintenance_windows` | Chỉ mục `(host_id, ends_at)`: máy có đang bảo trì không (preflight kịch bản lỗi, badge) | BR-15 |
 
 Các kiểm tra trên **cũng** nằm ở tầng service để trả lỗi rõ (409/422); ràng buộc CSDL là lớp chặn cuối khi có tranh chấp
 (hai webhook tới cùng lúc, hai admin cùng bấm chạy).
@@ -248,19 +291,50 @@ Các kiểm tra trên **cũng** nằm ở tầng service để trả lỗi rõ (
 
 ```mermaid
 stateDiagram-v2
-  [*] --> open: đợt firing đầu tiên của (alertname, instance)
-  open --> acknowledged: operator xác nhận (UC06)
+  [*] --> open: đợt firing đầu tiên của (alertname, instance)<br/>tính ack_due_at, resolve_due_at
+  open --> acknowledged: xác nhận (UC06) hoặc nhận xử lý (UC19)
+  open --> in_progress: bắt đầu xử lý (UC20)<br/>ghi luôn acknowledged_at
+  acknowledged --> in_progress: bắt đầu xử lý (UC20)
   open --> closed: đóng (UC09)<br/>khi mọi đợt resolved, hoặc báo giả
-  acknowledged --> closed: đóng (UC09)<br/>khi mọi đợt resolved, hoặc báo giả
+  acknowledged --> closed: đóng (UC09)
+  in_progress --> closed: đóng (UC09)
   closed --> [*]
   note right of open
-    Đợt firing mới cùng khóa: gắn vào sự cố, giữ trạng thái (BR-08)
-    Ghi chú (UC07), báo giả + lý do (UC08) được ở mọi trạng thái chưa đóng
+    Đợt firing mới cùng khóa: gắn vào sự cố, giữ trạng thái (BR-08);
+    severity tăng thì tính lại hai hạn SLA (BR-12)
+    Ghi chú, báo giả, giao người phụ trách được ở mọi trạng thái chưa đóng
   end note
 ```
 
 Trạng thái xử lý (`status`) và trạng thái Alertmanager (`firing`) độc lập (BR-01). Sự cố đã đóng không mở lại; đợt firing
-sau đó tạo sự cố mới.
+sau đó tạo sự cố mới. Không có chuyển trạng thái lùi (BR-11).
+
+## Người phụ trách và SLA (BR-10, BR-12)
+
+- `assignee_id` đổi bằng *nhận xử lý*, *giao*, *bỏ giao*; mỗi lần đổi thêm một dòng `incident_events` loại `assigned`
+  (`data`: `from_user`, `to_user`; `to_user` rỗng = bỏ giao) và một dòng `audit_log` `incident_assign`. Xác nhận hoặc bắt
+  đầu xử lý khi `assignee_id` rỗng thì gán người bấm và cũng ghi dòng `assigned`.
+- `ack_due_at = opened_at + ack_minutes`, `resolve_due_at = opened_at + resolve_minutes` theo `sla_policies` của `severity`
+  lúc mở; đợt mới làm `severity` tăng thì tính lại cả hai. Lưu sẵn để lọc "Quá SLA" bằng SQL và để đổi chính sách không
+  làm thay đổi sự cố cũ.
+- Trạng thái SLA **không lưu**, tính khi đọc với đồng hồ hiện tại (`app.state.clock`), cho từng hạn:
+  `met` (xong ≤ hạn), `breached` (xong > hạn, hoặc chưa xong mà quá hạn), `at_risk` (chưa xong, đã dùng ≥ `warn_percent`),
+  `ok` (còn lại). "Xong" của hạn xác nhận là `acknowledged_at`, của hạn khắc phục là `closed_at`.
+- `resolved_at` = `resolved_received_at` của đợt làm `firing` chuyển sang false (đợt firing mới thì xóa về rỗng); dùng để
+  vẽ vạch "hết cảnh báo" và làm mốc cửa sổ biểu đồ, không dùng cho TTR.
+## Lịch bảo trì (BR-15)
+
+- Alertmanager là nơi **thực thi**; `maintenance_windows` là bản ghi của portal để biết ai tạo, vì sao, cho máy/dịch vụ
+  nào (silence của Alertmanager chỉ có `createdBy` và `comment` dạng chữ). Comment gửi đi có dạng
+  `[obslab-portal #id] lý do`, `createdBy` = tên đăng nhập.
+- Matcher: `host="<tên máy>"`, thêm `service="<tên dịch vụ>"` nếu chọn dịch vụ (nhãn có sẵn trên mọi cảnh báo, cùng nhãn
+  luật inhibit đang dùng). Không cho nhập matcher tùy ý.
+- Trạng thái lịch tính khi đọc: `scheduled` (chưa tới `starts_at`), `active`, `expired`, `cancelled`; kèm trạng thái
+  silence đọc từ Alertmanager (`active`/`pending`/`expired`/`missing`) để phát hiện lệch (vd. ai đó xóa silence trên giao
+  diện Alertmanager).
+- Đối soát: khi lịch kết thúc hoặc bị hủy mà `reconciled_at` rỗng, backend đọc `GET /api/v2/alerts` của Alertmanager; đợt
+  `firing` trong portal thuộc phạm vi đó mà Alertmanager không còn cảnh báo cùng fingerprint thì đánh dấu `resolved`
+  (`ends_at` = lúc đối soát, dòng thời gian ghi "hết trong lúc bảo trì"), rồi ghi `reconciled_at`.
 
 ## Vòng đời lần chạy kịch bản lỗi
 
@@ -290,6 +364,9 @@ Khi webhook mang một đợt firing mới và đợt đó khớp một lần ch
 - **Không** đổi `status` hay `is_false_positive`: đây là phát hiện đúng, operator vẫn xử lý và đóng như sự cố thường.
 - Báo cáo tỉ lệ báo giả loại sự cố thử nghiệm khỏi cả tử số và mẫu số.
 
+Sự cố `LabTestAlert` (cảnh báo thử của `tools/check_lab.py`) cũng là thử nghiệm dù `fault_run_id` rỗng. `Incident.is_test` suy ra từ
+`fault_run_id` và `alertname`, không lưu thành cột; mọi bộ lọc, KPI và thống kê dùng thuộc tính này.
+
 Nhãn chỉ được gắn khi đợt cảnh báo tới (không quét lại sự cố cũ). Đợt tới trước T0 − 2 s không khớp nên sự cố thật có sẵn
 từ trước khi chạy kịch bản không bị gắn nhầm.
 
@@ -299,4 +376,6 @@ gỡ (`stop`), đã tự gỡ thì đánh dấu `cancelled` và `valid=false` (N
 ## Không lưu trong CSDL
 
 - Metric, ngưỡng (`lab:threshold:*`): đọc trực tiếp từ Prometheus khi cần.
+- Trạng thái SLA, TTA/TTR, sự cố liên quan, thống kê MTTA/MTTR: tính khi đọc từ các cột thời gian.
+- Silence: Alertmanager giữ (volume `alertmanager-data`); portal chỉ giữ bản ghi `maintenance_windows` trỏ tới `silence_id`.
 - Payload JSONL của alert-recorder: nguồn đối chứng riêng (ADR-0006).

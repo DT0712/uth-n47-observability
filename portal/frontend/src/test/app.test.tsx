@@ -151,7 +151,7 @@ describe("tổng quan", () => {
     const incidents = screen.getByRole("region", { name: "Sự cố hiện tại" });
     expect(within(incidents).getByText("Nghiêm trọng")).toBeInTheDocument();
     expect(within(incidents).getByText("Mở")).toHaveClass("badge-sm", "st-open");
-    expect(within(incidents).getByText("firing")).toHaveClass("badge-sm", "st-firing");
+    expect(within(incidents).getByText("Đang kích hoạt")).toHaveClass("firing-state", "on");
     expect(await screen.findByLabelText("demo-app p95: 47 ms")).toBeInTheDocument();
     expect(screen.getByLabelText("Sự cố theo mức độ: tổng 1")).toBeInTheDocument();
   });
@@ -167,8 +167,8 @@ describe("tổng quan", () => {
     expect(await screen.findByLabelText("Sự cố đang mở: 4 (1 thử nghiệm)")).toBeInTheDocument();
     const incidents = screen.getByRole("region", { name: "Sự cố hiện tại" });
     const row = within(incidents).getByText("HostHighCpu").closest("tr")!;
-    expect(within(row).getByText("thử nghiệm")).toHaveClass("badge-sm", "st-test");
-    expect(within(within(incidents).getByText("NginxDown").closest("tr")!).queryByText("thử nghiệm")).toBeNull();
+    expect(within(row).getByText("Thử nghiệm")).toHaveClass("badge-sm", "st-test");
+    expect(within(within(incidents).getByText("NginxDown").closest("tr")!).queryByText("Thử nghiệm")).toBeNull();
   });
 
   it("không có Prometheus: báo rõ, máy hiện 'Không rõ' chứ không phải DOWN, sự cố vẫn hiện", async () => {
@@ -190,7 +190,7 @@ describe("tổng quan", () => {
     openAt("/tong-quan?host=web&service=nginx");
     expect(await screen.findByLabelText("Sự cố theo mức độ: tổng 1")).toBeInTheDocument();
     const call = calls.find((c) => c.url.pathname === "/api/incidents")!;
-    expect(Object.fromEntries(call.url.searchParams)).toEqual({ status: "open,acknowledged", host: "web", service: "nginx",
+    expect(Object.fromEntries(call.url.searchParams)).toEqual({ status: "open,acknowledged,in_progress", host: "web", service: "nginx",
                                                                 page_size: "200" });
     expect(screen.getByText("Tất cả sự cố đang mở")).toBeInTheDocument();
   });

@@ -20,7 +20,7 @@ export function HostDetailPage() {
   const live = usePolling(() => (name ? ep.getOverview({ host: name }) : Promise.resolve(null)), [name]);
   const metrics = usePolling(() => ep.getHostMetrics(id, range), [id, range]);
   const incidents = usePolling(
-    () => (name ? ep.listIncidents({ host: name, status: "open,acknowledged", page_size: 20 }) : Promise.resolve(null)),
+    () => (name ? ep.listIncidents({ host: name, status: "open,acknowledged,in_progress", page_size: 20 }) : Promise.resolve(null)),
     [name]
   );
 
@@ -37,7 +37,7 @@ export function HostDetailPage() {
         <div className="breadcrumb"><Link to="/may-dich-vu">Máy & dịch vụ</Link> › <strong>{h?.name ?? "…"}</strong></div>
         <div className="spacer" />
         {h && (
-          <Link className="btn" to={`/su-co?host=${encodeURIComponent(h.name)}`}>
+          <Link className="btn" to={`/su-co?host=${encodeURIComponent(h.name)}&test=all`}>
             <AlertTriangle size={14} strokeWidth={1.65} aria-hidden="true" /> Sự cố máy này
           </Link>
         )}

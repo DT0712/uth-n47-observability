@@ -11,6 +11,8 @@ theo [openapi.yaml](api/openapi.yaml); bảng và ràng buộc theo [erd.md](erd
 | 4 | [Trang tổng quan](#4-trang-tổng-quan) | UC02, UC11, FR-P03 |
 | 5 | [Admin chạy kịch bản lỗi và tính thời gian phát hiện](#5-admin-chạy-kịch-bản-lỗi-và-tính-thời-gian-phát-hiện) | UC16–UC17, BR-05–07, NFR-07–08 |
 | 6 | [Backend khởi động lại khi đang chạy kịch bản](#6-backend-khởi-động-lại-khi-đang-chạy-kịch-bản) | NFR-07 |
+| 7 | [Nhận xử lý, giao việc và thao tác hàng loạt](#7-nhận-xử-lý-giao-việc-và-thao-tác-hàng-loạt) | UC19, UC20, UC23, BR-10, BR-11, BR-14 |
+| 8 | [Tạo và hủy lịch bảo trì (silence)](#8-tạo-và-hủy-lịch-bảo-trì-silence) | UC25, BR-15 |
 
 ## 1. Đăng nhập và gọi API có phân quyền
 
@@ -76,6 +78,7 @@ sequenceDiagram
   API->>DB: BEGIN, INSERT webhook_receipts (payload_sha256 unique)
   alt Payload trùng hoàn toàn
     API->>DB: ROLLBACK
+    API->>DB: Đợt portal đã tự đối chiếu là hết (BR-16)? Chuyển lại firing
     API-->>AM: 200 duplicate=true
   end
   loop Mỗi alert trong payload
@@ -94,7 +97,7 @@ sequenceDiagram
         DET->>DB: INSERT fault_run_alerts (role root/expected/extra, delay_s = T1 - T0)
       end
     else status firing, đợt đã có (Alertmanager gửi lại)
-      API->>DB: Chỉ cập nhật last_received_at
+      API->>DB: Chỉ cập nhật last_received_at (đợt đã tự gỡ theo BR-16 thì chuyển lại firing)
     else status resolved
       API->>DB: Đợt resolved, ends_at, resolved_received_at = T1
       API->>DB: Sự cố còn đợt firing nào? Cập nhật incidents.firing, incident_events episode_resolved
@@ -287,3 +290,126 @@ sequenceDiagram
     end
   end
 ```
+
+## 7. Nhận xử lý, giao việc và thao tác hàng loạt
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor A as Operator A
+  actor B as Operator B
+  participant FE as Trình duyệt
+  participant API as portal-api
+  participant DB as portal-db
+
+  A->>FE: Danh sách sự cố, lọc "Sự cố của tôi" / "Chưa có người phụ trách"
+  FE->>API: GET /api/incidents?assignee=none&status=open,acknowledged,in_progress&sort=due
+  API->>DB: Lọc, kèm ack_due_at / resolve_due_at
+  API->>API: Tính sla.ack, sla.resolve, tta_s, ttr_s theo đồng hồ hiện tại (BR-12)
+  API-->>FE: IncidentPage (badge "Sắp quá hạn" / "Quá SLA")
+
+  A->>FE: Nhận xử lý sự cố #12
+  FE->>API: POST /api/incidents/12/assign {user_id: A}
+  API->>DB: SELECT ... FOR UPDATE sự cố #12
+  alt Đã đóng
+    API-->>FE: 409 incident_closed
+  else Chưa đóng
+    opt status = open (BR-11)
+      API->>DB: status=acknowledged, acknowledged_at/by = A, incident_events acknowledged
+    end
+    API->>DB: assignee_id = A, assigned_at, incident_events assigned {from: null, to: A}, audit incident_assign
+    API-->>FE: 200 IncidentDetail
+  end
+
+  A->>FE: Giao cho B kèm lời nhắn
+  FE->>API: POST /api/incidents/12/assign {user_id: B, note}
+  API->>DB: Kiểm B tồn tại và is_active (422 assignee_invalid nếu không)
+  API->>DB: assignee_id = B, incident_events assigned {from: A, to: B}, audit
+  API-->>FE: 200
+
+  B->>FE: Lọc "Sự cố của tôi" thấy #12, bấm Bắt đầu xử lý
+  FE->>API: POST /api/incidents/12/start
+  alt status = in_progress
+    API-->>FE: 409 incident_already_in_progress
+  else open hoặc acknowledged
+    API->>DB: status=in_progress, in_progress_at/by = B (+ acknowledged_at nếu còn open; + assignee = B nếu rỗng), events, audit
+    API-->>FE: 200
+  end
+
+  A->>FE: Chọn #12, #13, #14 → Đóng hàng loạt + kết luận chung
+  FE->>API: POST /api/incidents/bulk {action: close, ids: [12,13,14], conclusion}
+  loop Mỗi id, transaction riêng (BR-14)
+    API->>DB: SELECT ... FOR UPDATE, kiểm BR-01 như /close
+    alt Thỏa
+      API->>DB: status=closed, closed_at/by, events {bulk: true}, audit → COMMIT
+    else Còn firing / không tồn tại
+      API->>DB: ROLLBACK chỉ sự cố này
+    end
+  end
+  API-->>FE: 200 {succeeded: 2, failed: 1, results: [..., {id: 14, outcome: failed, code: incident_still_firing}]}
+  FE->>A: Toast "Đã đóng 2/3", tô đỏ dòng #14 kèm lý do
+```
+
+- Hai người bấm "Nhận xử lý" cùng lúc: khóa dòng làm hai thao tác lần lượt; người sau thắng, dòng thời gian ghi đủ cả hai
+  lần giao, nên không mất dấu vết. Giao diện tải lại chi tiết sau thao tác nên người trước thấy ngay đã bị giao lại.
+- Hạn SLA không cần tác vụ nền: `ack_due_at`, `resolve_due_at` lưu sẵn lúc mở (luồng 2), trạng thái tính khi đọc. Luồng 2
+  thêm một bước: tạo sự cố hoặc đợt mới làm `severity` tăng thì tính `ack_due_at`, `resolve_due_at` từ `sla_policies`.
+
+## 8. Tạo và hủy lịch bảo trì (silence)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor AD as Admin
+  participant FE as Trình duyệt
+  participant API as portal-api
+  participant DB as portal-db
+  participant AM as Alertmanager
+
+  AD->>FE: Quản trị → Lịch bảo trì → Tạo: máy web, dịch vụ nginx, 60 phút, lý do
+  FE->>API: POST /api/maintenance {host_id, service_id, duration_minutes: 60, reason}
+  API->>API: Kiểm thời hạn 5 phút–7 ngày, dịch vụ thuộc máy (422)
+  API->>DB: Máy web có fault_runs đang hoạt động? (BR-06)
+  alt Có
+    API-->>FE: 409 maintenance_host_busy
+  end
+  API->>AM: POST /api/v2/silences {matchers: host="web", service="nginx", startsAt, endsAt, createdBy: admin, comment: "[obslab-portal] lý do"}
+  alt Timeout 5 s / lỗi
+    API-->>FE: 503 alertmanager_unavailable (không lưu gì)
+  else
+    AM-->>API: silenceID
+    API->>DB: INSERT maintenance_windows (silence_id, người tạo), audit maintenance_create
+    alt Lưu CSDL lỗi
+      API->>AM: DELETE /api/v2/silence/{silenceID} (bù trừ)
+      API-->>FE: 500
+    else
+      API-->>FE: 201 Maintenance (state=active)
+    end
+  end
+
+  Note over AM: Trong lịch: cảnh báo host=web, service=nginx vẫn được Prometheus đánh giá nhưng Alertmanager không gửi webhook → không tạo sự cố mới
+
+  opt Admin hủy sớm
+    AD->>FE: Hủy lịch #3
+    FE->>API: DELETE /api/maintenance/3
+    alt Đã hết hạn hoặc đã hủy
+      API-->>FE: 409 maintenance_not_active
+    end
+    API->>AM: DELETE /api/v2/silence/{silence_id} (404 = đã mất, bỏ qua)
+    API->>DB: cancelled_at/by, audit maintenance_cancel
+  end
+
+  Note over API,AM: Đối soát khi lịch hủy, hoặc lần đọc đầu tiên sau ends_at (reconciled_at rỗng)
+  API->>AM: GET /api/v2/alerts?filter=host="web"
+  API->>API: Đọc ALERTS{alertstate="firing"} từ Prometheus
+  API->>DB: Đợt firing trong phạm vi mà cả Alertmanager lẫn Prometheus đều không còn báo
+  API->>DB: Đánh dấu resolved (ends_at = lúc đối soát), cập nhật incidents.firing, events {reconciled: true}, reconciled_at
+  API-->>FE: 200 Maintenance (state=cancelled / expired)
+```
+
+- Đối soát cần cả hai nguồn: Alertmanager vừa khởi động lại có danh sách cảnh báo trống trong khoảng một phút, chỉ tin nó
+  thì sẽ đánh dấu hết nhầm. Một nguồn không trả lời thì để `reconciled_at` rỗng và thử lại sau 60 s.
+- Silence lưu trong volume `alertmanager-data`, nên khởi động lại Alertmanager không mất lịch. Ai đó xóa silence trên giao
+  diện Alertmanager thì danh sách hiện `silence_state = missing` để admin biết.
+- Preflight kịch bản lỗi (luồng 5) thêm một điều kiện: máy đang có lịch bảo trì hiệu lực → `clean = false` với lý do
+  "đang bảo trì, cảnh báo bị chặn".

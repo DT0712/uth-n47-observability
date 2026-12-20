@@ -1,8 +1,8 @@
-// Quản trị (chỉ admin; UC13, UC14, FR-P07, FR-P16, FR-P17): tab Máy & dịch vụ, Người dùng, Nhật ký thao tác.
+// Quản trị (chỉ admin; UC13, UC14, UC21, FR-P07, FR-P16, FR-P17, FR-P21): tab Máy & dịch vụ, Người dùng, SLA, Lịch bảo trì, Nhật ký.
 // Tab nằm trên URL (?tab=nguoi-dung). Quy tắc (tự khóa, admin cuối, trùng tên…) do backend kiểm; giao diện hiện nguyên lỗi.
 import {
-  Activity, Boxes, Check, Copy, KeyRound, Lock, LockOpen, Pencil, Plus,
-  Power, RotateCcw, ScrollText, Search, Server, Settings2, Shield, ShieldCheck, Trash2, Users
+  Activity, Boxes, Check, Copy, Hourglass, KeyRound, Lock, LockOpen, Pencil, Plus,
+  Power, RotateCcw, ScrollText, Search, Server, Settings2, Shield, ShieldCheck, Trash2, Users, Wrench
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -18,14 +18,20 @@ import { Field, FormModal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { dateTime } from "../format";
 import { usePolling, type Polled } from "../hooks/usePolling";
-import type { HostDetail, Page, ServiceDetail, User } from "../types";
+import { SeverityBadge } from "../components/Badges";
+import type { HostDetail, Page, ServiceDetail, SlaPolicy, User } from "../types";
 import { useTitle } from "../hooks/useTitle";
+import { MaintenanceTab } from "./MaintenanceTab";
 
 const TABS = [
   { id: "may", label: "Máy & dịch vụ", icon: Server,
     desc: "Danh mục máy và dịch vụ hiển thị trên portal, kèm nhãn Prometheus tương ứng." },
   { id: "nguoi-dung", label: "Người dùng", icon: Users,
     desc: "Tài khoản, vai trò Quản trị viên / Vận hành, khóa và đặt lại mật khẩu." },
+  { id: "sla", label: "SLA", icon: Hourglass,
+    desc: "Hạn xác nhận và khắc phục sự cố theo mức độ; chỉ áp dụng cho sự cố mở sau khi lưu." },
+  { id: "bao-tri", label: "Lịch bảo trì", icon: Wrench,
+    desc: "Tạm chặn cảnh báo của một máy hoặc một dịch vụ trong lúc bảo trì, có thời hạn và lý do." },
   { id: "nhat-ky", label: "Nhật ký thao tác", icon: ScrollText,
     desc: "Mọi thao tác thay đổi dữ liệu, đăng nhập, chạy và dừng kịch bản lỗi." },
 ];
@@ -60,6 +66,8 @@ export function AdminPage() {
       </div>
       {tab === "may" && <InventoryTab hosts={hosts} />}
       {tab === "nguoi-dung" && <UsersTab users={users} />}
+      {tab === "sla" && <SlaTab />}
+      {tab === "bao-tri" && <MaintenanceTab hosts={hosts.data} />}
       {tab === "nhat-ky" && <AuditTab users={users.data} />}
     </div>
   );
@@ -619,6 +627,70 @@ function ResetPasswordModal({ user, onClose }: { user: User; onClose: () => void
   );
 }
 
+// ------------------------------------------------------------------ SLA (BR-12)
+function SlaTab() {
+  const pols = usePolling(() => ep.listSlaPolicies(), [], 60000);
+  const [editing, setEditing] = useState<SlaPolicy | null>(null);
+  return (
+    <>
+      <Card title="Chính sách SLA" sub="Chỉ áp dụng cho sự cố mở sau khi lưu; sự cố đang mở giữ hạn đã chốt lúc mở">
+        {pols.error && <ErrorBox>Không tải được: {pols.error.message}</ErrorBox>}
+        {!pols.data ? <SkeletonTable rows={3} cols={5} label="Đang tải chính sách SLA" /> : (
+          <div className="table-pro-wrap">
+            <table className="table-pro">
+              <thead>
+                <tr><th>Mức độ</th><th className="num">Hạn xác nhận</th><th className="num">Hạn khắc phục</th>
+                  <th className="num">Sắp quá hạn từ</th><th>Sửa gần nhất</th><th className="center">Thao tác</th></tr>
+              </thead>
+              <tbody>
+                {pols.data.map((p) => (
+                  <tr key={p.severity}>
+                    <td><SeverityBadge severity={p.severity} /></td>
+                    <td className="num">{p.ack_minutes} phút</td>
+                    <td className="num">{p.resolve_minutes} phút</td>
+                    <td className="num">{p.warn_percent} %</td>
+                    <td className="muted">{p.updated_at ? `${p.updated_by ?? "—"}, ${ago(p.updated_at)}` : "Mặc định"}</td>
+                    <td><div className="row-actions center">
+                      <button className="btn btn-sm" onClick={() => setEditing(p)}><Pencil size={14} aria-hidden="true" />Sửa</button>
+                    </div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      {editing && <SlaModal policy={editing} onClose={() => setEditing(null)} onSaved={pols.refresh} />}
+    </>
+  );
+}
+
+function SlaModal({ policy, onClose, onSaved }: { policy: SlaPolicy; onClose: () => void; onSaved: () => void }) {
+  const [ack, setAck] = useState(String(policy.ack_minutes));
+  const [resolve, setResolve] = useState(String(policy.resolve_minutes));
+  const [warn, setWarn] = useState(String(policy.warn_percent));
+  const toast = useToast();
+  return (
+    <FormModal title={`Sửa SLA mức ${policy.severity}`} submitLabel="Lưu" onClose={onClose}
+               onSubmit={async () => {
+                 await ep.updateSlaPolicy(policy.severity, { ack_minutes: Number(ack), resolve_minutes: Number(resolve), warn_percent: Number(warn) });
+                 toast.success(`Đã lưu SLA mức ${policy.severity}`);
+                 onSaved();
+               }}>
+      <Field id="sla-ack" label="Hạn xác nhận (phút)" hint="1 – 10080 (7 ngày)">
+        <input id="sla-ack" type="number" min={1} max={10080} value={ack} onChange={(e) => setAck(e.target.value)} required />
+      </Field>
+      <Field id="sla-resolve" label="Hạn khắc phục (phút)" hint="Không nhỏ hơn hạn xác nhận; tối đa 43200 (30 ngày)">
+        <input id="sla-resolve" type="number" min={1} max={43200} value={resolve} onChange={(e) => setResolve(e.target.value)} required />
+      </Field>
+      <Field id="sla-warn" label="Báo sắp quá hạn khi đã dùng (%)" hint="50 – 95">
+        <input id="sla-warn" type="number" min={50} max={95} value={warn} onChange={(e) => setWarn(e.target.value)} required />
+      </Field>
+      <p className="notice info">Chỉ áp dụng cho sự cố mở sau khi lưu.</p>
+    </FormModal>
+  );
+}
+
 // ------------------------------------------------------------------ nhật ký thao tác
 const ACTION_LABEL: Record<string, string> = {
   login: "Đăng nhập", login_failed: "Đăng nhập sai", login_locked: "Tạm khóa đăng nhập", logout: "Đăng xuất",
@@ -628,6 +700,8 @@ const ACTION_LABEL: Record<string, string> = {
   runbooks_reload: "Nạp lại runbook", template_create: "Tạo mẫu kịch bản", template_update: "Sửa mẫu kịch bản",
   template_delete: "Xóa mẫu kịch bản", fault_unlock: "Nhả khóa máy bằng tay",
   fault_emergency_stop: "Dừng khẩn cấp tất cả", fault_auto_abort: "Tự hủy kịch bản lỗi", lab_lock: "Khóa lab", lab_unlock: "Mở khóa lab",
+  incident_assign: "Giao sự cố", incident_start: "Bắt đầu xử lý",
+  sla_policy_update: "Sửa SLA", maintenance_create: "Tạo lịch bảo trì", maintenance_cancel: "Hủy lịch bảo trì",
 };
 const PAGE_SIZE = 50;
 
@@ -636,8 +710,8 @@ function actionTone(a: string): string {
   if (a === "login_failed" || a === "login_locked" || a === "delete") return "act-danger";
   if (a === "login" || a === "logout" || a === "password_change") return "act-auth";
   if (a === "create") return "act-create";
-  if (a === "update" || a === "runbooks_reload") return "act-update";
-  if (["acknowledged", "incident_note", "false_positive", "closed"].includes(a)) return "act-incident";
+  if (a === "update" || a === "runbooks_reload" || a === "sla_policy_update" || a.startsWith("maintenance_")) return "act-update";
+  if (["acknowledged", "incident_note", "false_positive", "closed", "incident_assign", "incident_start"].includes(a)) return "act-incident";
   if (a.startsWith("fault_") || a.startsWith("template_") || a.startsWith("lab_")) return "act-fault";
   return "act-other";
 }

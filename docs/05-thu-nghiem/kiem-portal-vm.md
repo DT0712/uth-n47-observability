@@ -108,8 +108,12 @@ Grafana; kết quả portal khớp với CLI trong sai số đã nêu"):
 
 ## Chạy lại test với PostgreSQL
 
+Sao lưu CSDL `portal` trước. Từ 2026-12-16 chốt chặn chỉ nhận CSDL tên đúng `portal_test` (trước đó là `*_test`); dòng đầu của
+pytest in ra chuỗi kết nối, đã che mật khẩu.
+
 ```powershell
 vagrant ssh monitor -c 'PW=$(sudo grep ^PORTAL_DB_PASSWORD= /opt/obslab/monitor.env | cut -d= -f2-); sudo docker run --rm --network obslab_default -v /vagrant:/repo:ro -w /repo/portal/backend -e PORTAL_TEST_DATABASE_URL="postgresql+psycopg://portal:${PW}@portal-db:5432/portal_test" --entrypoint sh obslab/portal-api:local -c "pip install -q pytest==8.3.4 && python -m pytest -q -p no:cacheprovider"'
 ```
 
 Lần đầu tạo CSDL: `vagrant ssh monitor -c "sudo docker exec obslab-portal-db psql -U portal -d postgres -c 'CREATE DATABASE portal_test OWNER portal'"`.
+Xong thì xóa: cùng lệnh với `'DROP DATABASE portal_test'`.

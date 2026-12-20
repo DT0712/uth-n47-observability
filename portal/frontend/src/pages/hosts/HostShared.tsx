@@ -18,7 +18,7 @@ export const RANGES: { value: ep.MetricRange; label: string }[] = [
   { value: "24h", label: "24 giờ" }, { value: "7d", label: "7 ngày" },
 ];
 
-const METRIC_TITLE: Record<string, [string, string]> = {
+export const METRIC_TITLE: Record<string, [string, string]> = {
   cpu: ["CPU", "%"], memory: ["RAM", "%"], disk: ["Đĩa", "%"], network_rx: ["Mạng nhận", "B/s"], network_tx: ["Mạng gửi", "B/s"],
   up: ["Trạng thái up (1 = up)", "0/1"], probe_success: ["Probe thành công (1 = ok)", "0/1"], probe_duration: ["Thời gian probe", "s"],
   request_rate: ["Request/giây", "rps"], latency_p95: ["Độ trễ p95", "s"], error_ratio: ["Tỉ lệ lỗi 5xx", "ratio"],

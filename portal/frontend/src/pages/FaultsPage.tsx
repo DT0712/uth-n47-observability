@@ -60,7 +60,7 @@ export function FaultsPage() {
         <Link className="btn" to="/kich-ban-loi/thong-ke"><BarChart3 size={15} aria-hidden="true" />Thống kê</Link>
         <Link className="btn" to="/kich-ban-loi/thu-vien"><Library size={15} aria-hidden="true" />Thư viện kịch bản</Link>
         {simulated === true && <span className="badge-sm st-closed">Chế độ xem thử: giả lập, không đụng VM</span>}
-        {simulated === false && <span className="badge-sm st-open">Lab thật: gây lỗi trên VM</span>}
+        {simulated === false && <span className="badge-sm st-bad">Lab thật: gây lỗi trên VM</span>}
         {isAdmin && <EmergencyStopButton />}
       </div>
       <div className="grid-2 even">

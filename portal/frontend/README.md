@@ -11,6 +11,7 @@ Mở **hai** cửa sổ PowerShell.
 ```powershell
 # Cửa sổ 1 — backend (cổng 8000)
 cd portal/backend
+$env:PORTAL_USE_DEV_DB = "1"                        # cho phép dùng CSDL mẫu portal-dev.db (chốt chặn: backend/README.md)
 $env:PORTAL_FAKE_PROMETHEUS = "true"               # chế độ xem thử: Prometheus, SSH, cảnh báo đều giả, không đụng lab
 Remove-Item Env:PORTAL_FAULT_BACKGROUND -ErrorAction SilentlyContinue  # cần luồng nền để lần chạy kịch bản tiến triển
 .venv\Scripts\python -m app.db.migrate
@@ -23,6 +24,9 @@ npm install                                        # lần đầu
 npm run dev
 start http://localhost:5173
 ```
+
+Cổng 8000 bị chương trình khác dùng (backend báo `WinError 10013` hoặc `10048`): chạy backend với `--port 8001`, và ở cửa sổ 2
+đặt `$env:PORTAL_API_URL = "http://127.0.0.1:8001"` trước `npm run dev`.
 
 Đăng nhập: `admin` / `change-me-lab-only` (mặc định của `.env.example`) hoặc `op1` / `op1-pass-123` (vai trò operator,
 không thấy menu Quản trị). `PORTAL_FAKE_PROMETHEUS=true` cho biểu đồ, chỉ số máy và đồng hồ độ trễ số liệu dao động giống

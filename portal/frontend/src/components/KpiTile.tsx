@@ -8,9 +8,11 @@ import { Help, type TermKey } from "./Term";
 
 export type Tone = "peach" | "lavender" | "pink" | "blue" | "mint";
 
-export function KpiTile({ icon: Icon, label, value, tone, to, note, help, loading = false }: {
+export function KpiTile({ icon: Icon, label, value, tone, to, note, help, loading = false, active }: {
   icon: LucideIcon; label: string; value: string | number; tone: Tone; to?: string; note?: string; loading?: boolean;
   help?: TermKey;  // chỉ dùng khi ô không phải là liên kết (không lồng nút trong <a>)
+  /** Ô dùng làm bộ lọc: đang được áp dụng hay không. */
+  active?: boolean;
 }) {
   const aria = loading ? `${label}: đang tải` : `${label}: ${value}${note ? ` (${note})` : ""}`;
   const isText = typeof value === "string" && !/^[\d,.\s]+(s|%)?$/.test(value);
@@ -29,7 +31,7 @@ export function KpiTile({ icon: Icon, label, value, tone, to, note, help, loadin
     </>
   );
   return to ? (
-    <Link className={`kpi ${tone}`} to={to} aria-label={aria}>
+    <Link className={`kpi ${tone}${active ? " active" : ""}`} to={to} aria-label={aria} aria-current={active ? "true" : undefined}>
       {body}
     </Link>
   ) : (

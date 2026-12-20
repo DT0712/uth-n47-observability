@@ -1,11 +1,11 @@
 // Bọc Apache ECharts thành component React. Chỉ nạp các loại biểu đồ cần dùng để gói nhỏ hơn.
-import { BoxplotChart, GaugeChart, GraphChart, HeatmapChart, LineChart, PieChart, ScatterChart } from "echarts/charts";
+import { BarChart, BoxplotChart, GaugeChart, GraphChart, HeatmapChart, LineChart, PieChart, ScatterChart } from "echarts/charts";
 import { GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent, VisualMapComponent } from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { memo, useEffect, useRef } from "react";
 
-echarts.use([BoxplotChart, HeatmapChart, ScatterChart, VisualMapComponent, LineChart, PieChart, GaugeChart, GraphChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent,
+echarts.use([BarChart, BoxplotChart, HeatmapChart, ScatterChart, VisualMapComponent, LineChart, PieChart, GaugeChart, GraphChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent,
              MarkAreaComponent, CanvasRenderer]);
 
 export type EChartsOption = echarts.EChartsCoreOption;

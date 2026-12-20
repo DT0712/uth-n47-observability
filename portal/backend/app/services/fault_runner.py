@@ -48,6 +48,7 @@ from app.core.errors import ApiError
 from app.db import models as m
 from app.services import fault_catalog as cat
 from app.services import audit, fault_impact, reports
+from app.services.maintenance import hosts_in_maintenance
 from app.services.fault_ssh import FaultSSH, FaultSSHError
 from app.services.lab_checks import EVAL_LAG_LIMIT_S, LabChecksAPI
 from app.services.prometheus import PrometheusAPI, PrometheusError
@@ -194,6 +195,11 @@ class FaultRunner:
         left = 0 if active else self.cooldown_left(db, host)
         add("cooldown", "Đã qua thời gian nghỉ", [f"VM {host} vừa gỡ lỗi, nghỉ thêm {left} s"] if left else [],
             f"cần {self.cooldown_s:.0f} s từ lần gỡ lỗi gần nhất", True)
+        # BR-15: cảnh báo của máy đang bảo trì bị silence nên không đo được; vẫn cho chạy nhưng lần đo không hợp lệ
+        in_maintenance = host in hosts_in_maintenance(db, self.clock.now())
+        add("maintenance", "Máy không trong lịch bảo trì",
+            [f"Máy {host} đang bảo trì, cảnh báo bị chặn nên không đo được (BR-15)"] if in_maintenance else [],
+            "không có lịch bảo trì đang hiệu lực")
         lag = self.checks.eval_lag()
         add("eval_lag", "Prometheus đánh giá luật kịp giờ",
             [f"Prometheus đánh giá luật trễ {'không rõ' if lag is None else f'{lag:.1f}s'} "

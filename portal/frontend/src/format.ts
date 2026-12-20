@@ -32,12 +32,72 @@ export function time(iso: string | null | undefined): string {
 }
 
 export const SEVERITY_LABEL: Record<string, string> = { critical: "Nghiêm trọng", warning: "Cao", info: "Thấp" };
-export const STATUS_LABEL: Record<string, string> = { open: "Mở", acknowledged: "Đã xác nhận", closed: "Đã đóng" };
+export const STATUS_LABEL: Record<string, string> = { open: "Mở", acknowledged: "Đã xác nhận", in_progress: "Đang xử lý",
+                                                      closed: "Đã đóng" };
+/** Sự cố chưa đóng (bộ lọc mặc định). */
+export const NOT_CLOSED = "open,acknowledged,in_progress";
+
+/** Khoảng thời gian trung bình: "45 giây", "4 phút 10 giây", "2 giờ 5 phút", "3 ngày 4 giờ". */
+export function span(v: number | null | undefined): string {
+  if (v === null || v === undefined) return "—";
+  const s = Math.round(v);
+  if (s < 60) return `${s} giây`;
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} phút ${s % 60} giây` : `${s / 60} phút`;
+  return duration(s);
+}
+
+/** Ngày thứ Hai đầu tuần "2026-11-23" -> "23/11". */
+export const weekLabel = (key: string) => key.split("-").slice(1).reverse().join("/");
+
+/** Thời gian còn lại tới một mốc: "45 phút", "2 giờ 5 phút"; dưới một phút thì "dưới 1 phút". */
+export function until(iso: string, now = Date.now()): string {
+  const s = (new Date(iso).getTime() - now) / 1000;
+  return s < 60 ? "dưới 1 phút" : duration(s);
+}
+
+/** Đếm ngược tới hạn SLA: "4:35", "1 giờ 20", "quá 3:10", "quá 14 ngày 23 giờ". */
+export function countdown(seconds: number): string {
+  const s = Math.abs(Math.round(seconds));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const text = h >= 48 ? `${Math.floor(h / 24)} ngày ${h % 24} giờ` : h ? `${h} giờ ${String(m).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+  return seconds < 0 ? `quá ${text}` : text;
+}
+
+// ------------------------------------------------------------------ hạn SLA
+/** Quá hạn lâu hơn chừng này VÀ ở mức độ dưới đây thì coi là quá SLA nghiêm trọng (màu đỏ); còn lại màu cam. */
+export const SLA_SEVERE_OVERDUE_S = 24 * 3600;
+export const SLA_SEVERE_SEVERITIES: readonly string[] = ["critical", "warning"];
+
+export function slaSevere(overdueS: number, severity: string): boolean {
+  return overdueS > SLA_SEVERE_OVERDUE_S && SLA_SEVERE_SEVERITIES.includes(severity);
+}
+
+/** Khoảng thời gian gọn, không nhầm với giờ đồng hồ: "15 ngày 1 g", "12 g 39 ph", "8 ph", "dưới 1 ph". */
+export function spanShort(seconds: number): string {
+  const min = Math.floor(Math.abs(seconds) / 60);
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  if (d) return h ? `${d} ngày ${h} g` : `${d} ngày`;
+  if (h) return m ? `${h} g ${m} ph` : `${h} g`;
+  return m ? `${m} ph` : "dưới 1 ph";
+}
+
+/** Dòng chính của cột Hạn: "Còn 2 g 10 ph", "Quá 12 g 39 ph". */
+export const slaRemaining = (seconds: number) => `${seconds < 0 ? "Quá" : "Còn"} ${spanShort(seconds)}`;
+
+/** Thời điểm chính xác cho tooltip: "15/12/2026 09:05". */
+export function exactTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const t = new Date(iso), p = (n: number) => String(n).padStart(2, "0");
+  return `${p(t.getDate())}/${p(t.getMonth() + 1)}/${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}`;
+}
+
+/** Tình trạng của cảnh báo (firing / resolved); mọi chỗ hiển thị dùng chung các chữ này. */
+export const FIRING_TEXT = { on: "Đang kích hoạt", off: "Đã hết", last: "Lần cuối", since: "Kích hoạt từ" } as const;
 
 export const EVENT_LABEL: Record<string, string> = {
-  opened: "Mở sự cố", episode_firing: "Cảnh báo bắn", episode_resolved: "Cảnh báo hết (resolved)",
+  opened: "Mở sự cố", episode_firing: "Cảnh báo kích hoạt", episode_resolved: "Cảnh báo hết",
   acknowledged: "Xác nhận", note: "Ghi chú", false_positive: "Đánh dấu báo giả", closed: "Đóng sự cố",
-  fault_run: "Kịch bản lỗi",
+  fault_run: "Kịch bản lỗi", assigned: "Giao việc", in_progress: "Bắt đầu xử lý",
 };
 
 export function dateTime(iso: string | null | undefined): string {

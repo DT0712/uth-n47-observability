@@ -128,6 +128,8 @@ services:
       PORTAL_BOOTSTRAP_ADMIN_USER: ${PORTAL_BOOTSTRAP_ADMIN_USER}
       PORTAL_BOOTSTRAP_ADMIN_PASSWORD: ${PORTAL_BOOTSTRAP_ADMIN_PASSWORD}
       PORTAL_PROMETHEUS_URL: http://prometheus:9090
+      PORTAL_ALERTMANAGER_URL: http://alertmanager:9093   # lịch bảo trì = silence (BR-15)
+      PORTAL_ALERT_RECONCILE: ${PORTAL_ALERT_RECONCILE:-true}   # tự gỡ đợt cảnh báo bị kẹt (BR-16)
       PORTAL_GRAFANA_PUBLIC_URL: http://localhost:${HOST_PORT_GRAFANA}
       PORTAL_RUNBOOKS_DIR: /runbooks
       PORTAL_LAB_KEYS_DIR: /lab-keys        # docker-entrypoint.sh chép từ /lab-keys-src với quyền 600

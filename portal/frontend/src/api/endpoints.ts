@@ -1,8 +1,9 @@
 // Các hàm gọi API theo chủ đề. Tên đường dẫn theo openapi.yaml.
 import { api, download, qs } from "./client";
 import type {
-  AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
-  RunbookSummary, TokenResponse, User, FaultRunMode, FaultStepInput, FaultTemplate, HostLock, EmergencyStopResult, LabLockState, StepsPreview, FaultImpact, FaultRunReport, FaultStats, FaultTimeline,
+  AlertEpisode, AuditEntry, FalsePositiveReport, FaultRun, FaultRunDetail, FaultScenario, HostDetail, Preflight, HostItem, IncidentDetail, MetricSeriesSet, ServiceDetail, Threshold, IncidentEvent, IncidentOverview, IncidentSummary, Overview, OverviewSeries, Page, Runbook,
+  RunbookSummary, BulkResult, IncidentMetrics, IncidentStats, Maintenance, SlaPolicy, TokenResponse, User, UserRef,
+  FaultRunMode, FaultStepInput, FaultTemplate, HostLock, EmergencyStopResult, LabLockState, StepsPreview, FaultImpact, FaultRunReport, FaultStats, FaultTimeline,
 } from "../types";
 
 export const login = (username: string, password: string) =>
@@ -32,14 +33,29 @@ export interface IncidentQuery {
   firing?: string;
   false_positive?: string;
   test?: string;
+  assignee?: string;
+  sla?: string;
   sort?: string;
   page?: number;
   page_size?: number;
 }
 
 export const listIncidents = (q: IncidentQuery) => api<Page<IncidentSummary>>(`/api/incidents${qs({ ...q })}`);
+export const getIncidentSummary = () => api<IncidentOverview>("/api/incidents/summary");
+export const bulkIncidents = (action: "acknowledge" | "close" | "assign" | "false_positive", ids: number[],
+                              extra: { conclusion?: string; user_id?: number | null; reason?: string } = {}) =>
+  api<BulkResult>("/api/incidents/bulk", { method: "POST", body: JSON.stringify({ action, ids, ...extra }) });
+export const exportIncidents = ({ page: _p, page_size: _s, ...q }: IncidentQuery) => download(`/api/incidents/export${qs(q)}`);
 export const getIncident = (id: number) => api<IncidentDetail>(`/api/incidents/${id}`);
 export const acknowledge = (id: number) => api<IncidentDetail>(`/api/incidents/${id}/acknowledge`, { method: "POST" });
+export const assignIncident = (id: number, user_id: number | null, note?: string) =>
+  api<IncidentDetail>(`/api/incidents/${id}/assign`, { method: "POST", body: JSON.stringify({ user_id, note: note || undefined }) });
+export const getIncidentMetrics = (id: number) => api<IncidentMetrics>(`/api/incidents/${id}/metrics`);
+export const startIncident = (id: number) => api<IncidentDetail>(`/api/incidents/${id}/start`, { method: "POST" });
+export const listAssignable = () => api<UserRef[]>("/api/users/assignable");
+export const listSlaPolicies = () => api<SlaPolicy[]>("/api/sla-policies");
+export const updateSlaPolicy = (severity: string, b: { ack_minutes: number; resolve_minutes: number; warn_percent: number }) =>
+  api<SlaPolicy>(`/api/sla-policies/${severity}`, { method: "PUT", body: JSON.stringify(b) });
 export const addNote = (id: number, content: string) =>
   api<IncidentEvent>(`/api/incidents/${id}/notes`, { method: "POST", body: JSON.stringify({ content }) });
 export const markFalsePositive = (id: number, reason: string) =>
@@ -135,6 +151,20 @@ export const deleteHost = (id: number) => api<void>(`/api/hosts/${id}`, { method
 export const createService = (b: ServiceInput) => api<ServiceDetail>("/api/services", json("POST", b));
 export const updateService = (id: number, b: Partial<ServiceInput>) => api<ServiceDetail>(`/api/services/${id}`, json("PATCH", b));
 export const deleteService = (id: number) => api<void>(`/api/services/${id}`, { method: "DELETE" });
+
+// Thống kê sự cố (FR-P28)
+export interface IncidentStatsQuery { from?: string; to?: string; host?: string; severity?: string; tz?: string }
+export const getIncidentStats = (q: IncidentStatsQuery) => api<IncidentStats>(`/api/reports/incident-stats${qs({ ...q })}`);
+export const exportIncidentStats = (q: IncidentStatsQuery) => download(`/api/reports/incident-stats${qs({ ...q, format: "csv" })}`);
+
+// Lịch bảo trì (BR-15, chỉ admin)
+export interface MaintenanceCreate {
+  host_id: number; service_id: number | null; starts_at: string | null; reason: string; ends_at?: string; duration_minutes?: number;
+}
+export const listMaintenance = (q: { state?: string; page?: number; page_size?: number }) =>
+  api<Page<Maintenance>>(`/api/maintenance${qs(q)}`);
+export const createMaintenance = (b: MaintenanceCreate) => api<Maintenance>("/api/maintenance", json("POST", b));
+export const cancelMaintenance = (id: number) => api<Maintenance>(`/api/maintenance/${id}`, { method: "DELETE" });
 
 export const listUsers = (page = 1) => api<Page<User>>(`/api/users${qs({ page, page_size: 100 })}`);
 export const createUser = (b: { username: string; password: string; role: string }) => api<User>("/api/users", json("POST", b));

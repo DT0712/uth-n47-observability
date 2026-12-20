@@ -16,6 +16,7 @@ from app.db import models as m
 from app.schemas.inventory import Host, HostInput, HostUpdate, Service, ServiceInput, ServiceUpdate
 from app.services import audit
 from app.services.inventory import grafana_url
+from app.services.maintenance import release_scope
 
 hosts = APIRouter(prefix="/api/hosts", tags=["inventory"])
 services = APIRouter(prefix="/api/services", tags=["inventory"])
@@ -101,6 +102,7 @@ def update_host(host_id: int, body: HostUpdate, request: Request, actor: m.User 
 def delete_host(host_id: int, request: Request, actor: m.User = Depends(require_admin),
                 db: Session = Depends(get_db)) -> Response:
     host = _get_host(db, host_id)
+    release_scope(db, request.app.state.clock.now(), host_id=host.id)  # BR-15
     audit.record(db, request, "delete", actor, "host", host.id,
                  {"name": host.name, "services": [s.name for s in host.services]})
     db.delete(host)  # xóa kèm service (cascade); sự cố cũ giữ nguyên vì chỉ lưu tên host
@@ -157,6 +159,7 @@ def update_service(service_id: int, body: ServiceUpdate, request: Request, actor
 def delete_service(service_id: int, request: Request, actor: m.User = Depends(require_admin),
                    db: Session = Depends(get_db)) -> Response:
     service = _get_service(db, service_id)
+    release_scope(db, request.app.state.clock.now(), service_id=service.id)  # BR-15
     audit.record(db, request, "delete", actor, "service", service.id, {"name": service.name, "host_id": service.host_id})
     db.delete(service)
     db.commit()

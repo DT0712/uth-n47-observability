@@ -1,6 +1,6 @@
 // Bảng đường dẫn -> màn hình. RequireAuth chặn người chưa đăng nhập; RequireRole ẩn trang admin với operator
 // (chỉ để ẩn giao diện — quyền thật luôn được kiểm ở backend).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -23,12 +23,14 @@ import { TemplateEditorPage } from "../pages/faults/TemplateEditorPage";
 import { HostDetailPage, HostListPage, ServiceDetailPage } from "../pages/HostsPage";
 import { IncidentDetailPage } from "../pages/IncidentDetailPage";
 import { IncidentListPage } from "../pages/IncidentListPage";
+import { IncidentStatsPage } from "../pages/IncidentStatsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { OverviewPage } from "../pages/OverviewPage";
 import { RunbookPage } from "../pages/RunbookPage";
 import { ThresholdsPage } from "../pages/ThresholdsPage";
 import { usePresent } from "../display";
+import { PHONE, useMediaQuery } from "../hooks/useMediaQuery";
 import type { Role } from "../types";
 
 function RequireAuth() {
@@ -41,7 +43,13 @@ function RequireAuth() {
     return localStorage.getItem("obslab_sidebar_collapsed") === "true";
   });
 
+  // Điện thoại: menu luôn thu gọn, mở ra thì nằm đè lên trang và tự đóng khi chuyển trang; không đổi lựa chọn đã nhớ ở máy tính
+  const phone = useMediaQuery(PHONE);
+  const [phoneMenu, setPhoneMenu] = useState(false);
+  useEffect(() => setPhoneMenu(false), [location.pathname]);
+
   const toggleSidebar = () => {
+    if (phone) return setPhoneMenu((v) => !v);
     setCollapsed((prev) => {
       const next = !prev;
       localStorage.setItem("obslab_sidebar_collapsed", String(next));
@@ -62,7 +70,7 @@ function RequireAuth() {
     <div className="app-layout">
       <div className="header-shell">
         <AppSidebar
-          collapsed={collapsed}
+          collapsed={phone ? !phoneMenu : collapsed}
           onToggle={toggleSidebar}
           theme={theme}
           onToggleTheme={toggleTheme}
@@ -98,6 +106,7 @@ export function AppRoutes() {
         <Route path="/may-dich-vu/dich-vu/:id" element={<ServiceDetailPage />} />
         <Route path="/su-co" element={<IncidentListPage />} />
         <Route path="/su-co/:id" element={<IncidentDetailPage />} />
+        <Route path="/thong-ke-su-co" element={<IncidentStatsPage />} />
         <Route path="/runbook" element={<RunbookPage />} />
         <Route path="/kich-ban-loi" element={<FaultsPage />} />
         <Route path="/kich-ban-loi/:id" element={<FaultRunPage />} />

@@ -361,7 +361,7 @@ def test_preflight_dang_danh_sach(client, admin_h, checks):
     def rows():
         return {c["key"]: c for c in client.get("/api/faults/preflight?host=web", headers=admin_h).json()["checks"]}
     ok = rows()
-    assert list(ok) == ["lab_lock", "host_free", "cooldown", "eval_lag", "clock", "alerts"]
+    assert list(ok) == ["lab_lock", "host_free", "cooldown", "maintenance", "eval_lag", "clock", "alerts"]
     assert all(c["ok"] for c in ok.values()) and [k for k, c in ok.items() if c["blocking"]] == ["lab_lock", "host_free", "cooldown"]
     checks.lag, checks.problem, checks.alerts = None, "đồng hồ web lệch", ["HostHighCpu(db, firing)"]
     start(client, admin_h)

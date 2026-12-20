@@ -10,6 +10,7 @@ Sự cố của **môi trường lab** (Vagrant, VirtualBox, SSH, Windows) và c
 | [SC-03](#sc-03-windows-ngủ-làm-đứng-vm) | Biểu đồ có khoảng trống; `fault.py` báo đồng hồ VM lệch hoặc thiếu dữ liệu |
 | [SC-04](#sc-04-prometheus-đánh-giá-luật-trễ-sau-khi-đồng-hồ-nhảy) | `fault.py` báo `Prometheus đánh giá luật trễ`; cảnh báo tới muộn, inhibit không chặn |
 | [SC-05](#sc-05-migrate-portal-báo-bảng-_alembic_tmp_-đã-tồn-tại) | `python -m app.db.migrate` báo `table _alembic_tmp_incidents already exists` |
+| [SC-06](#sc-06-sự-cố-trên-portal-kẹt-ở-đang-kích-hoạt) | Cảnh báo đã hết nhưng sự cố trên portal vẫn "Đang kích hoạt", không đóng được |
 
 ## SC-01: `vagrant ssh` hỏi mật khẩu
 
@@ -150,6 +151,7 @@ cd portal/backend
 
   ```powershell
   Remove-Item portal-dev.db
+  $env:PORTAL_USE_DEV_DB = "1"
   .venv\Scripts\python -m app.db.migrate
   .venv\Scripts\python -m app.dev_seed
   ```
@@ -161,9 +163,51 @@ cd portal/backend
   ```powershell
   Copy-Item portal-dev.db portal-dev.db.bak
   .venv\Scripts\python -c "import sqlite3; c = sqlite3.connect('portal-dev.db'); c.execute('drop table _alembic_tmp_incidents'); c.commit()"
+  $env:PORTAL_USE_DEV_DB = "1"
   .venv\Scripts\python -m app.db.migrate
   ```
 
 **Phòng tránh:** viết migration mới thì chạy thử `upgrade`/`downgrade` trên một bản sao CSDL trước (test của backend đã
 chạy migration trên SQLite trống). Tên ràng buộc trong `batch_alter_table` phải bọc bằng `batch_op.f(...)` vì đã có quy
 ước đặt tên, không thì tên bị lặp (`ck_incident_events_ck_incident_events_type`).
+
+## SC-06: sự cố trên portal kẹt ở "Đang kích hoạt"
+
+**Triệu chứng:** cảnh báo đã hết trên Prometheus và Alertmanager nhưng sự cố trên portal vẫn "Đang kích hoạt", nút Đóng bị khóa.
+
+**Nguyên nhân:** lab tắt (hoặc portal mất kết nối) trước khi Alertmanager gửi tin hết. Lần bật sau Alertmanager không còn nhớ
+cảnh báo đó nên không bao giờ gửi nữa.
+
+**Khắc phục:** portal tự gỡ ([BR-16](../01-phan-tich/nghiep-vu.md)), không cần làm gì. Sớm nhất là khoảng 5 phút sau khi portal,
+Prometheus và Alertmanager đều chạy. Portal không tự đóng sự cố; gỡ xong thì người phụ trách đóng như bình thường. Xem portal đã
+gỡ đợt nào, hoặc vì sao chưa gỡ:
+
+```powershell
+vagrant ssh monitor -c "sudo docker logs obslab-portal-api 2>&1 | grep 'đối chiếu'"
+```
+
+| Dòng trong log | Ý nghĩa |
+|---|---|
+| `Tự đối chiếu cảnh báo (PORTAL_ALERT_RECONCILE): BẬT` / `TẮT` | Trạng thái công tắc lúc portal khởi động |
+| `đánh dấu hết đợt #… của sự cố #…` | Đã gỡ; kèm máy, giờ bắt đầu, lần cuối còn thấy, lý do |
+| `chưa gỡ đợt nào, …` | Chưa đủ điều kiện, kèm lý do; chỉ ghi khi lý do thay đổi |
+| `Alertmanager báo lại đợt #…` | Đợt đã gỡ nhầm, vừa trở lại "Đang kích hoạt" |
+
+**Cần biết**
+
+- **Gỡ nhầm có thể mất tới khoảng 1 giờ mới phục hồi.** Portal chỉ biết khi Alertmanager nhắc lại, theo `repeat_interval: 1h`
+  trong `monitor/alertmanager/alertmanager.yml`.
+- **Một luật lỗi là portal ngừng gỡ mọi đợt**, cho tới khi luật đó được sửa, vì danh sách cảnh báo trống lúc ấy không đáng tin.
+  Tên luật lỗi có trong log portal và ở trang *Status → Rules* của Prometheus.
+- **Xóa hẳn (hoặc đổi tên) một luật đang có đợt kẹt thì đợt đó không được tự gỡ**, vì không còn luật để xác nhận cảnh báo đã hết.
+  Nên đợi các đợt của luật hết rồi mới xóa; lỡ xóa thì nạp lại luật cũ, chờ portal gỡ xong rồi xóa.
+
+**Bật/tắt tính năng:** biến `PORTAL_ALERT_RECONCILE`, mặc định `true`.
+
+1. Sửa trong `.env` ở thư mục gốc repo (chưa có thì chép từ `.env.example`): `PORTAL_ALERT_RECONCILE=false` để tắt, `true` để bật.
+2. Áp dụng: `vagrant provision monitor`. Lệnh này cũng build lại portal từ code đang có trong repo và chạy migration mới nếu có,
+   nên kiểm tra đúng nhánh và sao lưu CSDL portal trước.
+3. Kiểm tra dòng BẬT/TẮT trong log bằng lệnh ở trên.
+
+Tắt rồi thì các đợt bị kẹt nằm nguyên cho tới khi bật lại. Đợt đã tự gỡ trước đó không bị ảnh hưởng, và vẫn trở lại
+"Đang kích hoạt" nếu Alertmanager báo lại.

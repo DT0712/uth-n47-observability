@@ -166,7 +166,7 @@ def test_resolved_khi_chua_thay_firing(client, operator_h):
     send(client, payload(alert(status="resolved")))
     inc = only_incident(client, operator_h)
     assert inc["firing"] is False and inc["episodes"][0]["status"] == "resolved"
-    assert "chưa ghi nhận firing" in inc["events"][-1]["content"]
+    assert "chưa ghi nhận lúc kích hoạt" in inc["events"][-1]["content"]
 
 
 def test_mot_alert_loi_khong_lam_hong_ca_payload(client, operator_h):
@@ -203,8 +203,10 @@ def test_quy_trinh_day_du(client, clock, operator_h):
     r = client.post(f"/api/incidents/{inc_id}/close", headers=operator_h, json={"conclusion": "Nginx bị dừng, đã bật lại"})
     body = r.json()
     assert r.status_code == 200 and body["status"] == "closed" and body["closed_by"] == "op1" and body["can_close"] is False
-    assert [e["type"] for e in body["events"]] == ["opened", "episode_firing", "acknowledged", "note",
+    # BR-10: xác nhận khi chưa có người phụ trách thì người xác nhận nhận luôn (dòng "assigned")
+    assert [e["type"] for e in body["events"]] == ["opened", "episode_firing", "acknowledged", "assigned", "note",
                                                    "episode_resolved", "closed"]
+    assert body["assignee"]["username"] == "op1"
     for path, js in (("notes", {"content": "x"}), ("false-positive", {"reason": "muộn rồi"}), ("close", {"conclusion": "lần 2"})):
         assert _err(client.post(f"/api/incidents/{inc_id}/{path}", headers=operator_h, json=js)) == "incident_closed"
 

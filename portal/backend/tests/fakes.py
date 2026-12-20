@@ -8,9 +8,11 @@ portal không gửi biểu thức lạ. Đặt `fail = True` để giả lập P
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from app.services.prometheus import PrometheusError
+from app.services.alertmanager import AlertmanagerError, SimulatedAlertmanager
+from app.services.prometheus import AlertRule, PrometheusError
 
 SEL = re.compile(r"(?P<name>[a-zA-Z_:][\w:]*)?\{(?P<body>[^}]*)\}|(?P<bare>[a-zA-Z_:][\w:]*)")
 MATCHER = re.compile(r'(\w+)\s*(=~|=)\s*"((?:[^"\\]|\\.)*)"')
@@ -61,6 +63,10 @@ class FakePrometheus:
         self.calls: list[tuple[str, str]] = []
         self.is_ready = True
         self.gaps: list[tuple[float, float, str]] = []  # (từ, đến, tên metric hoặc ""): không có mẫu nào trong khoảng [từ, đến)
+        self.clock = None  # conftest gắn đồng hồ giả: luật luôn vừa được đánh giá
+        self.rules: list[AlertRule] | None = None  # None: hai luật khỏe, `for` dài nhất 2 phút
+        self.started: datetime | None = None  # None: Prometheus đã chạy từ lâu
+        self.alert_samples: list[float] = []  # giờ các mẫu ALERTS trong lịch sử, cho timestamp(ALERTS{...})
 
     def set(self, name: str, labels: dict[str, str], value: float) -> None:
         self.data = [d for d in self.data if not (d[0] == name and d[1] == labels)] + [(name, labels, value)]
@@ -104,6 +110,8 @@ class FakePrometheus:
 
     def query_range(self, expr: str, start: float, end: float, step: float) -> list[dict[str, Any]]:
         self._check("range", expr)
+        if expr.startswith("timestamp(ALERTS"):
+            return [{"metric": {}, "values": [[t, str(t)] for t in self.alert_samples if start <= t <= end]}]
         n = int((end - start) // step) + 1
         if expr.startswith("timestamp("):
             inner = expr[len("timestamp("):-1]
@@ -122,6 +130,19 @@ class FakePrometheus:
                 return ts
             ts -= 15
         return None
+
+    def _now(self) -> datetime:
+        return self.clock.now() if self.clock else datetime.fromtimestamp(self.now, timezone.utc)
+
+    def alert_rules(self) -> list[AlertRule]:
+        self._check("rules", "")
+        if self.rules is not None:
+            return self.rules
+        return [AlertRule("NginxDown", 30, 15, "ok", self._now()), AlertRule("HostHighCpu", 120, 15, "ok", self._now())]
+
+    def started_at(self) -> datetime:
+        self._check("runtimeinfo", "")
+        return self.started or self._now() - timedelta(days=1)
 
     def ready(self) -> bool:
         self.calls.append(("ready", ""))
@@ -170,6 +191,40 @@ class FakeFaultSSH:
                     "params": " ".join(words[2:]), "started_ts": ts, "until_ts": ts + 300}
         self.active.pop(host, None)
         return {"ok": True, "action": "stop", "host": host, "ts": ts, "active": False}
+
+
+class FakeAlertmanager(SimulatedAlertmanager):
+    """Silence trong bộ nhớ; `alerts` là fingerprint các cảnh báo Alertmanager còn giữ; `fail` giả lập mất kết nối."""
+
+    def __init__(self, clock) -> None:
+        self.alerts: set[str] = set()
+        self.starts: dict[str, datetime] = {}  # cảnh báo còn giữ kèm lúc bắt đầu
+        self.fail = False
+        super().__init__(clock.now, lambda: set(self.alerts))
+
+    def _check(self) -> None:
+        if self.fail:
+            raise AlertmanagerError("không kết nối được (giả lập)")
+
+    def create_silence(self, *a, **kw):
+        self._check()
+        return super().create_silence(*a, **kw)
+
+    def expire_silence(self, silence_id):
+        self._check()
+        super().expire_silence(silence_id)
+
+    def silence_states(self):
+        self._check()
+        return super().silence_states()
+
+    def active_fingerprints(self, matchers):
+        self._check()
+        return super().active_fingerprints(matchers)
+
+    def active_alerts(self):
+        self._check()
+        return {**super().active_alerts(), **self.starts}
 
 
 class FakeLabChecks:

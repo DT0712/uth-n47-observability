@@ -37,7 +37,7 @@ export function ServiceDetailPage() {
   const metrics = usePolling(() => ep.getServiceMetrics(id, range), [id, range]);
   const incidents = usePolling(
     () => (svc.data && host.data
-      ? ep.listIncidents({ host: host.data.name, service: svc.data.name, status: "open,acknowledged", page_size: 20 })
+      ? ep.listIncidents({ host: host.data.name, service: svc.data.name, status: "open,acknowledged,in_progress", page_size: 20 })
       : Promise.resolve(null)),
     [svc.data?.name, host.data?.name]
   );
@@ -65,7 +65,7 @@ export function ServiceDetailPage() {
         </div>
         <div className="spacer" />
         {host.data && (
-          <Link className="btn" to={`/su-co?host=${encodeURIComponent(host.data.name)}`}>
+          <Link className="btn" to={`/su-co?host=${encodeURIComponent(host.data.name)}&test=all`}>
             <AlertTriangle size={14} strokeWidth={1.65} aria-hidden="true" /> Sự cố liên quan
           </Link>
         )}

@@ -19,6 +19,7 @@ describe("câu đọc", () => {
   it("theo mức độ, có phần thử nghiệm, hết sự cố, nhắc lại", () => {
     expect(spokenName("NginxDown")).toBe("Nginx Down");
     expect(phraseNew(base as never)).toBe("Cảnh báo nghiêm trọng. Nginx Down trên máy web.");
+    expect(phraseNew({ ...inc({}), is_test: true } as never)).toBe("Cảnh báo nghiêm trọng. Nginx Down trên máy web. Sự cố thử nghiệm.");
     expect(phraseNew(inc({ severity: "warning", alertname: "HostHighCpu", fault_run_id: 4 }) as never))
       .toBe("Cảnh báo mức cao. Host High Cpu trên máy web. Sự cố thử nghiệm, kịch bản số 4.");
     expect(phraseResolved(base as never)).toBe("Đã khắc phục. Nginx Down trên máy web.");

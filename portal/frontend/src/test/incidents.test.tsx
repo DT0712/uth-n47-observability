@@ -55,10 +55,10 @@ describe("danh sách sự cố", () => {
     expect(within(row).getByText("Nghiêm trọng")).toBeInTheDocument();
     expect(within(row).getByText("Mở")).toHaveClass("st-open");
     const first = calls.find((c) => c.url.pathname === "/api/incidents")!;
-    expect(first.url.searchParams.get("status")).toBe("open,acknowledged");
+    expect(first.url.searchParams.get("status")).toBe("open,acknowledged,in_progress");
     await userEvent.selectOptions(screen.getByLabelText("Mức độ"), "critical");
     await userEvent.selectOptions(await screen.findByLabelText("Máy"), "web");
-    await userEvent.click(screen.getByLabelText("Đang firing"));
+    await userEvent.click(screen.getByLabelText("Đang kích hoạt"));
     await waitFor(() => expect(window.location.search).toContain("firing=true"));
     expect(window.location.search).toContain("severity=critical");
     await waitFor(() => {
@@ -83,21 +83,22 @@ describe("danh sách sự cố", () => {
     openAt("/su-co");
     expect(await screen.findByText("1–25 / 60")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Sau ›" }));
-    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/incidents").at(-1)!.url.searchParams.get("page")).toBe("2"));
+    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/incidents" && c.url.searchParams.get("test") === "false").at(-1)!.url.searchParams.get("page")).toBe("2"));
   });
 
-  it("sự cố thử nghiệm có nhãn; ô 'Ẩn sự cố thử nghiệm' gửi test=false", async () => {
+  it("sự cố thử nghiệm có nhãn; mặc định ẩn (test=false), bỏ chọn thì hiện cả hai", async () => {
     const test = { ...base, id: 8, alertname: "HostHighCpu", fault_run_id: 12 };
     const calls = mockFetch({ ...common(), "/api/incidents": { items: [base, test], total: 2, page: 1, page_size: 25 } });
     openAt("/su-co");
     const row = (await screen.findByText("HostHighCpu", { selector: "td b" })).closest("tr")!;
-    expect(within(row).getByText("thử nghiệm")).toHaveAttribute("title", "Do kịch bản lỗi #12 gây ra");
+    expect(within(row).getByText("Thử nghiệm")).toHaveAttribute("title", "Do kịch bản lỗi #12 gây ra");
     const real = screen.getByText("NginxDown", { selector: "td b" }).closest("tr")!;
-    expect(within(real).queryByText("thử nghiệm")).toBeNull();
-    expect(calls.find((c) => c.url.pathname === "/api/incidents")!.url.searchParams.has("test")).toBe(false);
+    expect(within(real).queryByText("Thử nghiệm")).toBeNull();
+    expect(calls.find((c) => c.url.pathname === "/api/incidents")!.url.searchParams.get("test")).toBe("false");
+    expect(screen.getByLabelText("Ẩn sự cố thử nghiệm")).toBeChecked();
     await userEvent.click(screen.getByLabelText("Ẩn sự cố thử nghiệm"));
-    await waitFor(() => expect(window.location.search).toContain("test=false"));
-    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/incidents").at(-1)!.url.searchParams.get("test")).toBe("false"));
+    await waitFor(() => expect(window.location.search).toContain("test=all"));
+    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/incidents").at(-1)!.url.searchParams.has("test")).toBe(false));
   });
 
   it("không có sự cố", async () => {
@@ -134,13 +135,28 @@ describe("chi tiết sự cố", () => {
     }) });
     openAt("/su-co/7");
     const info = await screen.findByRole("region", { name: "Thông tin sự cố" });
-    expect(within(info).getByText("thử nghiệm")).toBeInTheDocument();
+    expect(within(info).getByText("Thử nghiệm")).toBeInTheDocument();
     expect(within(info).getByRole("link", { name: "Kịch bản lỗi #12" })).toHaveAttribute("href", "/kich-ban-loi/12");
     expect(within(info).getByRole("button", { name: "Đánh dấu báo giả" })).toBeEnabled();  // không tự đánh dấu báo giả
     const timeline = screen.getByRole("region", { name: "Dòng thời gian" });
     expect(within(timeline).getByText("Kịch bản lỗi")).toBeInTheDocument();
     expect(within(timeline).getByRole("link", { name: "kịch bản lỗi #12" })).toHaveAttribute("href", "/kich-ban-loi/12");
     expect(timeline.querySelector(".ev-fault_run .content")?.textContent).toMatch(/^Do kịch bản lỗi #12 \(dừng nginx\) gây ra lúc \S/);
+  });
+
+  it("đợt portal tự gỡ và đợt được báo lại ghi rõ đợt nào, giờ nào", async () => {
+    const at = "2026-11-26T08:00:00Z";
+    mockFetch({ ...common(), "/api/incidents/7": detail({ events: [
+      { id: 1, at, user: null, type: "episode_resolved", content: "Portal tự đối chiếu: không còn cảnh báo này.",
+        data: { reconciled: true, episode_id: 12, starts_at: "2026-11-26T06:59:55Z", ends_at: "2026-11-26T07:30:00Z" } },
+      { id: 2, at, user: null, type: "episode_firing", content: "Alertmanager báo lại.",
+        data: { reopened: true, episode_id: 12, starts_at: "2026-11-26T06:59:55Z" } }] }) });
+    openAt("/su-co/7");
+    const gone = (await screen.findByText("tự đối chiếu")).closest("li")!;
+    expect(gone).toHaveTextContent(/Đợt #12, bắt đầu .+ Lần cuối còn thấy: /);
+    const back = screen.getByText("báo lại").closest("li")!;
+    expect(back).toHaveTextContent(/Đợt #12, bắt đầu /);
+    expect(back).not.toHaveTextContent("Lần cuối còn thấy");
   });
 
   it("xác nhận gọi đúng API rồi tải lại", async () => {

@@ -11,6 +11,7 @@ cd portal/backend
 python -m venv .venv
 .venv\Scripts\pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest                     # test tự động, CSDL trong bộ nhớ
+$env:PORTAL_USE_DEV_DB = "1"                         # cho phép dùng portal-dev.db; thiếu biến này thì backend dừng
 .venv\Scripts\python -m app.db.migrate             # tạo portal-dev.db (SQLite)
 .venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 start http://127.0.0.1:8000/api/docs               # tài liệu API tương tác
@@ -20,6 +21,20 @@ Cấu hình bằng biến môi trường cùng tên với `.env.example` ở g�
 mặc định đủ để chạy thử. Không dùng mật khẩu thật. Lần khởi động đầu tự tạo admin (`PORTAL_BOOTSTRAP_ADMIN_*`) và 3 VM mẫu
 (`PORTAL_SEED_INVENTORY=false` để tắt). Xem thử giao diện không cần lab: `PORTAL_FAKE_PROMETHEUS=true` (Prometheus giả sinh
 số; kịch bản lỗi cũng giả lập, không gọi VM) và `python -m app.dev_seed` (sự cố mẫu); hướng dẫn đầy đủ trong [frontend/README.md](../frontend/README.md).
+
+## Chốt chặn CSDL
+
+`app/db/guard.py` kiểm địa chỉ CSDL trước khi mở, sai thì tiến trình dừng ngay:
+
+- Không đặt `DATABASE_URL`: dừng, không âm thầm mở `portal-dev.db` (biến gõ nhầm tên, vd. `PORTAL_DATABASE_URL`, được nhắc trong
+  thông báo). Muốn dùng đúng CSDL mẫu thì đặt `PORTAL_USE_DEV_DB=1`.
+- pytest luôn ở chế độ chỉ CSDL tạm: SQLite trong bộ nhớ hoặc trong thư mục tạm, PostgreSQL tên đúng `portal_test`. Cả
+  `sqlite3.connect()` trực tiếp vào `portal-dev.db` cũng bị chặn, `PORTAL_USE_DEV_DB` không có tác dụng.
+- Script tự viết: đặt `PORTAL_DB_GUARD=temp` để có cùng mức chặn.
+- Thử các nút đổi dữ liệu: `python -m app.dev_copy --port 8001` chạy backend trên bản sao tạm, `Ctrl+C` thì bản sao tự xóa
+  (tắt ngang tiến trình thì xóa tay thư mục `obslab-ban-sao-*` trong `%TEMP%`).
+
+Trên VM không đổi gì: Compose luôn đặt `DATABASE_URL`.
 
 ## Chạy trên VM monitor
 
@@ -37,6 +52,7 @@ uvicorn. Compose, biến môi trường và cách chạy toàn bộ test với P
 | `app/core/clock.py` | Đồng hồ (UTC, mili-giây); `FakeClock` cho test |
 | `app/db/base.py` | Engine, session, kiểu `UTCDateTime` |
 | `app/db/models.py` | 11 bảng và ràng buộc theo quy tắc nghiệp vụ |
+| `app/db/guard.py`, `app/dev_copy.py` | Chốt chặn CSDL thật; chạy thử trên bản sao |
 | `app/db/migrate.py`, `migrations/` | Alembic: tạo và nâng cấp CSDL |
 | `app/core/security.py` | bcrypt, tạo/kiểm JWT (hạn kiểm theo `Clock`) |
 | `app/api/` | Router theo nhóm API; `deps.py`: phiên CSDL, người dùng hiện tại, `require_operator` / `require_admin` |

@@ -3,11 +3,12 @@
 //   Giữa:  biểu đồ CPU, RAM, request, độ trễ theo thời gian
 //   Phải:  donut sự cố theo mức độ, sự cố hiện tại, tình trạng máy chủ, cảnh báo hiện tại
 // Dữ liệu: GET /api/overview, /api/overview/series, /api/incidents, /api/alerts — tự làm mới mỗi 15 s.
-import { Activity, AlertTriangle, BellRing, Cpu, Database, FlaskConical, Globe, Server, Timer } from "lucide-react";
+import { Activity, AlarmClockOff, AlertTriangle, BellRing, Cpu, Database, FlaskConical, Globe, Hourglass, Server, Timer,
+         UserCheck } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
-import { IncidentStatusBadge, SeverityBadge, StatusBadge, StatusDot, TestBadge } from "../components/Badges";
+import { MaintenanceBadge, IncidentStatusBadge, SeverityBadge, StatusBadge, StatusDot, TestBadge } from "../components/Badges";
 import { Card, Empty, ErrorBox } from "../components/Card";
 import { DonutCard, GaugeCard, LineChartCard } from "../components/charts";
 import { token } from "../components/EChart";
@@ -35,7 +36,7 @@ export function OverviewPage() {
   const series = usePolling(() => ep.getOverviewSeries(range, filters), [range, host, service]);
   // Donut tính MỌI sự cố chưa đóng, cùng bộ lọc với ô KPI "Sự cố đang mở" (không phụ thuộc khoảng thời gian)
   const incidents = usePolling(
-    () => ep.getIncidents({ status: "open,acknowledged", host, service, page_size: 200 }),
+    () => ep.getIncidents({ status: "open,acknowledged,in_progress", host, service, page_size: 200 }),
     [host, service],
   );
   const alerts = usePolling(() => ep.getFiringAlerts(host), [host]);
@@ -92,12 +93,18 @@ function KpiGrid({ o }: { o: Overview | null }) {
     <div className="kpi-grid">
       <KpiTile icon={Server} tone="blue" loading={loading} label="Máy đang giám sát" value={v(o?.hosts.length)} to="/may-dich-vu" />
       <KpiTile icon={AlertTriangle} tone="pink" loading={loading} label="Máy DOWN" value={v(down)} to="/may-dich-vu" />
-      <KpiTile icon={BellRing} tone="peach" loading={loading} label="Cảnh báo đang firing" value={v(o?.open_incidents.firing)} to="/su-co?firing=true" />
-      <KpiTile icon={Activity} tone="lavender" loading={loading} label="Sự cố đang mở" value={v(o?.open_incidents.total)} to="/su-co"
+      <KpiTile icon={BellRing} tone="peach" loading={loading} label="Cảnh báo đang kích hoạt" value={v(o?.open_incidents.firing)} to="/su-co?firing=true&test=all" />
+      <KpiTile icon={Activity} tone="lavender" loading={loading} label="Sự cố đang mở" value={v(o?.open_incidents.total)} to="/su-co?test=all"
                note={o?.open_incidents.test ? `${o.open_incidents.test} thử nghiệm` : undefined} />
       <KpiTile icon={FlaskConical} tone="mint" loading={loading} label="Kịch bản lỗi đang chạy" value={v(o?.faults_running)} to="/kich-ban-loi" />
       <KpiTile icon={Timer} tone="peach" loading={loading} label="Thời gian phát hiện TB" value={o?.detection_mean_s != null ? seconds(o.detection_mean_s) : "—"}
                to="/kich-ban-loi" />
+      <KpiTile icon={UserCheck} tone="blue" loading={loading} label="Sự cố của tôi" value={v(o?.open_incidents.mine)}
+               to="/su-co?assignee=me&test=all" />
+      <KpiTile icon={AlarmClockOff} tone="pink" loading={loading} label="Quá SLA" value={v(o?.open_incidents.sla_breached)}
+               to="/su-co?sla=breached&test=all" />
+      <KpiTile icon={Hourglass} tone="lavender" loading={loading} label="Sắp quá hạn" value={v(o?.open_incidents.sla_at_risk)}
+               to="/su-co?sla=at_risk&test=all" />
     </div>
   );
 }
@@ -207,7 +214,7 @@ function CurrentIncidents({ items, onOpen }: { items: IncidentSummary[] | null; 
               <tr key={i.id} className={`link${flash(i.id)}`} onClick={() => onOpen(i.id)} tabIndex={0}
                   onKeyDown={(e) => e.key === "Enter" && onOpen(i.id)}>
                 <td><SeverityBadge severity={i.severity} /></td>
-                <td>{i.alertname}<TestBadge runId={i.fault_run_id} inline /></td>
+                <td>{i.alertname}<TestBadge inc={i} inline /></td>
                 <td>{i.host ?? i.instance}</td>
                 <td><IncidentStatusBadge status={i.status} firing={i.firing} /></td>
                 <td className="nowrap">{time(i.opened_at)}</td>
@@ -230,7 +237,7 @@ function ServerTable({ o }: { o: Overview | null }) {
             {o.hosts.map((h) => (
               <tr key={h.id}>
                 <td>{h.name}</td>
-                <td><StatusBadge up={h.up} /></td>
+                <td><StatusBadge up={h.up} /> <MaintenanceBadge on={h.in_maintenance} /></td>
                 <td className="num">{pct(h.cpu_percent)}</td>
                 <td className="num">{pct(h.memory_percent)}</td>
                 <td className="num">{pct(h.disk_percent)}</td>
@@ -247,11 +254,11 @@ function ServerTable({ o }: { o: Overview | null }) {
 
 function CurrentAlerts({ items }: { items: { id: number; alertname: string; instance: string; severity: string; first_received_at: string }[] | null }) {
   return (
-    <Card title="Cảnh báo hiện tại" sub="Các đợt đang firing">
+    <Card title="Cảnh báo hiện tại" sub="Các đợt đang kích hoạt">
       {!items ? <SkeletonTable rows={2} cols={4} label="Đang tải cảnh báo" />
-        : items.length === 0 ? <Empty>Không có cảnh báo đang firing.</Empty> : (
+        : items.length === 0 ? <Empty>Không có cảnh báo đang kích hoạt.</Empty> : (
         <table className="table">
-          <thead><tr><th>Mức độ</th><th>Cảnh báo</th><th>Instance</th><th>Firing từ</th></tr></thead>
+          <thead><tr><th>Mức độ</th><th>Cảnh báo</th><th>Instance</th><th>Kích hoạt từ</th></tr></thead>
           <tbody>
             {items.map((a) => (
               <tr key={a.id}><td><SeverityBadge severity={a.severity} /></td><td>{a.alertname}</td><td>{a.instance}</td><td className="nowrap">{time(a.first_received_at)}</td></tr>
