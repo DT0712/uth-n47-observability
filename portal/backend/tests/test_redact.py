@@ -118,13 +118,15 @@ def test_migrate_thanh_cong_in_url_da_che(tmp_path):
     assert "Đã nâng CSDL lên phiên bản mới nhất: sqlite:///" in ok.stdout
 
 
-@pytest.mark.parametrize("url", [
-    "postgresql+psycopg://portal:Mk-rieng-1@127.0.0.1:1/portal",   # không nối được
-    "postgresql+psycopg:/portal:Mk-rieng-1@127.0.0.1/portal",      # sai dạng: SQLAlchemy in nguyên chuỗi trong thông báo
+@pytest.mark.parametrize("url,expect", [
+    # không nối được (cổng 1). Tên CSDL là portal_test vì pytest bật chốt chặn chỉ CSDL tạm (app/db/guard.py)
+    ("postgresql+psycopg://portal:Mk-rieng-1@127.0.0.1:1/portal_test", "Traceback"),
+    # sai dạng: SQLAlchemy in nguyên chuỗi trong thông báo; chốt chặn từ chối trước khi tới SQLAlchemy
+    ("postgresql+psycopg:/portal:Mk-rieng-1@127.0.0.1/portal_test", "[chốt chặn CSDL]"),
 ], ids=["khong-noi-duoc", "sai-dang"])
-def test_migrate_loi_khong_lo_mat_khau_va_bao_that_bai(url):
+def test_migrate_loi_khong_lo_mat_khau_va_bao_that_bai(url, expect):
     cp = run_migrate(url)
-    assert cp.returncode == 1 and "Traceback" in cp.stderr  # entrypoint dựa vào mã thoát để thử lại
+    assert cp.returncode == 1 and expect in cp.stderr  # entrypoint dựa vào mã thoát để thử lại
     assert "Mk-rieng-1" not in cp.stdout + cp.stderr
 
 
