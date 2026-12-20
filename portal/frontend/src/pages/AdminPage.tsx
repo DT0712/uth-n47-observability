@@ -649,7 +649,7 @@ function SlaTab() {
                     <td className="num">{p.ack_minutes} phút</td>
                     <td className="num">{p.resolve_minutes} phút</td>
                     <td className="num">{p.warn_percent} %</td>
-                    <td className="muted">{p.updated_at ? `${p.updated_by ?? "—"}, ${ago(p.updated_at)}` : "Mặc định"}</td>
+                    <td className="muted">{p.updated_at ? <>{p.updated_by ?? "—"}, <Ago at={p.updated_at} /></> : "Mặc định"}</td>
                     <td><div className="row-actions center">
                       <button className="btn btn-sm" onClick={() => setEditing(p)}><Pencil size={14} aria-hidden="true" />Sửa</button>
                     </div></td>
