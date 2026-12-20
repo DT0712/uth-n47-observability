@@ -1,6 +1,11 @@
+// Ngưỡng hiện hành (UC11, FR-P12): đọc lab:threshold:* từ Prometheus. Portal chỉ hiển thị; sửa ngưỡng trong
+// monitor/prometheus/rules/thresholds.yml (ADR-0004). Kèm tỉ lệ báo giả theo cảnh báo để rà soát ngưỡng; sự cố thử
+// nghiệm (do kịch bản lỗi gây ra, BR-09) không được tính.
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { Card, Empty, ErrorBox } from "../components/Card";
+import { CustomSelect } from "../components/CustomSelect";
 import { SkeletonText } from "../components/Skeleton";
 import {
   ALERT_TO_METRIC,
@@ -11,7 +16,9 @@ import { ThresholdAdvisor } from "../components/thresholds/ThresholdAdvisor";
 import { ThresholdDetailDrawer } from "../components/thresholds/ThresholdDetailDrawer";
 import { ThresholdListCard } from "../components/thresholds/ThresholdListCard";
 import { ThresholdSimulatorModal } from "../components/thresholds/ThresholdSimulatorModal";
+import { pct } from "../format";
 import { useTitle } from "../hooks/useTitle";
+import type { FalsePositiveReport, Threshold } from "../types";
 
 interface FalsePositiveRow {
   alertname: string;
@@ -23,6 +30,9 @@ interface FalsePositiveRow {
 export function ThresholdsPage() {
   useTitle("Ngưỡng");
   const [thresholds, setThresholds] = useState<Record<string, number>>({});
+  const [meta, setMeta] = useState<Record<string, Pick<Threshold, "status" | "basis">>>({});
+  const [fpReport, setFpReport] = useState<FalsePositiveReport | null>(null);
+  const [fpErr, setFpErr] = useState<string | null>(null);
   const [fpRows, setFpRows] = useState<FalsePositiveRow[]>([]);
   const [fpDays, setFpDays] = useState<string>("30");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -36,55 +46,40 @@ export function ThresholdsPage() {
   const load = async () => {
     setLoading(true);
     setErr(null);
-    try {
-      const fromIso =
-        fpDays === "all"
-          ? undefined
-          : new Date(Date.now() - Number(fpDays) * 86400_000).toISOString();
+    setFpErr(null);
+    const fromIso = fpDays === "all" ? undefined : new Date(Date.now() - Number(fpDays) * 86400_000).toISOString();
+    const [tRes, fpRes] = await Promise.allSettled([ep.getThresholds(), ep.getFalsePositiveReport(fromIso)]);
 
-      const [tRes, fpRes] = await Promise.all([
-        ep.getThresholds(),
-        ep.getFalsePositiveReport(fromIso),
-      ]);
-
+    if (tRes.status === "fulfilled") {
       const map: Record<string, number> = {};
-      if (Array.isArray(tRes)) {
-        for (const item of tRes as Array<{ key?: string; name?: string; value?: number }>) {
-          const k = item.key ?? item.name;
-          if (k && typeof item.value === "number") {
-            map[k] = item.value;
-          }
-        }
-      } else if (tRes && typeof tRes === "object") {
-        const raw = (tRes as { thresholds?: Record<string, number> }).thresholds ?? tRes;
-        for (const [k, v] of Object.entries(raw)) {
-          if (typeof v === "number") map[k] = v;
-        }
+      const st: Record<string, Pick<Threshold, "status" | "basis">> = {};
+      for (const item of tRes.value) {
+        if (typeof item.value === "number") map[item.name] = item.value;
+        st[item.name] = { status: item.status, basis: item.basis };
       }
       setThresholds(map);
+      setMeta(st);
+    } else {
+      setThresholds({});
+      setMeta({});
+      setErr("Không đọc được Prometheus nên chưa có ngưỡng để hiển thị.");
+    }
 
-      const byAlert = (fpRes as {
-        by_alertname?: Array<{
-          alertname: string;
-          total: number;
-          false_positive: number;
-          rate: number;
-        }>;
-      })?.by_alertname ?? [];
-
-      const normalizedRows: FalsePositiveRow[] = byAlert.map((item) => ({
+    if (fpRes.status === "fulfilled") {
+      setFpReport(fpRes.value);
+      setFpRows(fpRes.value.by_alertname.map((item) => ({
         alertname: item.alertname,
         total: item.total,
         false_positives: item.false_positive,
         fp_rate: Math.round((item.rate ?? 0) * 100),
-      }));
-
-      setFpRows(normalizedRows);
-    } catch (e: unknown) {
-      setErr(e instanceof Error ? e.message : "Không tải được cấu hình ngưỡng");
-    } finally {
-      setLoading(false);
+      })));
+    } else {
+      setFpReport(null);
+      setFpRows([]);
+      const reason = fpRes.reason;
+      setFpErr(`Không tải được báo cáo: ${reason instanceof Error ? reason.message : String(reason)}`);
     }
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -120,6 +115,7 @@ export function ThresholdsPage() {
   const totalAlertsCount = fpRows.reduce((sum, r) => sum + r.total, 0);
   const totalFpCount = fpRows.reduce((sum, r) => sum + r.false_positives, 0);
   const overallFpRate = totalAlertsCount > 0 ? Math.round((totalFpCount / totalAlertsCount) * 100) : 0;
+  const provisional = Object.values(meta).filter((m) => m.status === "provisional").length;
 
   return (
     <div className="page" style={{ minHeight: "105vh", paddingBottom: 48 }}>
@@ -141,26 +137,6 @@ export function ThresholdsPage() {
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          <select
-            value={fpDays}
-            onChange={(e) => setFpDays(e.target.value)}
-            style={{
-              height: 34,
-              background: "#ffffff",
-              border: "1px solid #e2e8f0",
-              borderRadius: 8,
-              padding: "0 10px",
-              fontSize: 12.5,
-              color: "#334155",
-              cursor: "pointer",
-            }}
-          >
-            {REPORT_RANGES.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </select>
 
           <button
             type="button"
@@ -204,6 +180,11 @@ export function ThresholdsPage() {
       </div>
 
       {err && <ErrorBox>{err}</ErrorBox>}
+      {!loading && provisional > 0 && (
+        <p className="notice warn">
+          {provisional}/{Object.keys(meta).length} ngưỡng còn tạm thời (provisional): chưa chốt theo baseline.
+        </p>
+      )}
 
       {loading ? (
         <Card title="Đang tải cấu hình ngưỡng">
@@ -290,15 +271,38 @@ export function ThresholdsPage() {
               onlyNoisy={onlyNoisy}
               onToggleNoisy={setOnlyNoisy}
               onSelectMetric={setSelectedMetric}
+              meta={meta}
             />
 
             <Card
-              title="Tỉ lệ báo giả theo quy tắc"
-              sub="Dữ liệu tổng hợp từ phản hồi xử lý sự cố của vận hành viên"
+              title="Tỉ lệ báo giả"
+              sub="Sự cố đánh dấu báo giả / sự cố thật, theo thời điểm mở. Cảnh báo nhiều báo giả là ứng viên chỉnh ngưỡng hoặc for."
+              actions={
+                <CustomSelect
+                  className="range-select"
+                  aria-label="Khoảng thời gian"
+                  value={fpDays}
+                  onChange={setFpDays}
+                  options={REPORT_RANGES}
+                />
+              }
             >
-              {fpRows.length === 0 ? (
-                <Empty>Chưa ghi nhận dữ liệu báo giả trong khoảng thời gian đã chọn.</Empty>
-              ) : (
+              {fpErr && <ErrorBox>{fpErr}</ErrorBox>}
+              {fpReport && (
+                <>
+                  <p style={{ margin: "4px 0 0" }}>
+                    <b className="big-number">{fpReport.rate === null ? "—" : pct(fpReport.rate * 100)}</b>{" "}
+                    <span className="muted">({fpReport.false_positive}/{fpReport.total} sự cố thật)</span>
+                  </p>
+                  <p className="muted" style={{ margin: "4px 0 10px" }}>
+                    Không tính {fpReport.test_excluded} sự cố thử nghiệm do kịch bản lỗi gây ra (phát hiện đúng).{" "}
+                    {fpReport.test_excluded > 0 && <Link to="/su-co?status=all&test=true">Xem</Link>}
+                  </p>
+                </>
+              )}
+              {!fpErr && fpRows.length === 0 ? (
+                <Empty>Chưa có sự cố thật trong khoảng này.</Empty>
+              ) : fpRows.length > 0 && (
                 <table className="table">
                   <thead>
                     <tr>
@@ -318,7 +322,8 @@ export function ThresholdsPage() {
                           style={{ cursor: metricKey ? "pointer" : "default" }}
                         >
                           <td>
-                            <div className="mono" style={{ fontWeight: 600, fontSize: 13, color: "#0f172a" }}>{r.alertname}</div>
+                            <Link className="mono" style={{ fontWeight: 600, fontSize: 13 }} onClick={(e) => e.stopPropagation()}
+                                  to={`/su-co?status=all&alertname=${encodeURIComponent(r.alertname)}&test=false`}>{r.alertname}</Link>
                             {metricKey && THRESHOLD_META[metricKey] && (
                               <div className="muted" style={{ fontSize: 11.5 }}>{THRESHOLD_META[metricKey].label}</div>
                             )}

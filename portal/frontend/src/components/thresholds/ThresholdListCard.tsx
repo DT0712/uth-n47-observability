@@ -1,3 +1,4 @@
+import type { Threshold } from "../../types";
 import { Card, Empty } from "../Card";
 import { THRESHOLD_META } from "./constants";
 
@@ -9,6 +10,8 @@ interface ThresholdListCardProps {
   onlyNoisy: boolean;
   onToggleNoisy: (val: boolean) => void;
   onSelectMetric: (key: string) => void;
+  /** Trạng thái chốt của từng ngưỡng (FR-P12): baselined = đã chốt theo baseline. */
+  meta?: Record<string, Pick<Threshold, "status" | "basis">>;
 }
 
 export function ThresholdListCard({
@@ -19,6 +22,7 @@ export function ThresholdListCard({
   onlyNoisy,
   onToggleNoisy,
   onSelectMetric,
+  meta = {},
 }: ThresholdListCardProps) {
   const getSensitivity = (key: string, val: number) => {
     const meta = THRESHOLD_META[key];
@@ -83,19 +87,21 @@ export function ThresholdListCard({
             <tr>
               <th>Chỉ số</th>
               <th>Giá trị</th>
+              <th>Trạng thái</th>
               <th>Đánh giá</th>
             </tr>
           </thead>
           <tbody>
             {entries.map(([key, value]) => {
-              const meta = THRESHOLD_META[key] ?? { label: key, unit: "" };
+              const info = THRESHOLD_META[key] ?? { label: key, unit: "" };
+              const st = meta[key];
               const fp = fpByMetric[key];
               const sens = getSensitivity(key, value);
               return (
                 <tr key={key} onClick={() => onSelectMetric(key)} style={{ cursor: "pointer" }}>
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <strong>{meta.label}</strong>
+                      <strong>{info.label}</strong>
                       {fp && fp.rate >= 25 && (
                         <span
                           style={{
@@ -114,7 +120,14 @@ export function ThresholdListCard({
                     <div className="mono muted" style={{ fontSize: 12 }}>{key}</div>
                   </td>
                   <td className="mono" style={{ color: "#0f766e", fontWeight: 700 }}>
-                    {String(value)} <span className="muted" style={{ fontWeight: 400, fontSize: 11.5 }}>{meta.unit}</span>
+                    {String(value)} <span className="muted" style={{ fontWeight: 400, fontSize: 11.5 }}>{info.unit}</span>
+                  </td>
+                  <td title={st?.basis || undefined}>
+                    {st && (
+                      <span className={`badge-sm ${st.status === "baselined" ? "st-closed" : "st-acknowledged"}`}>
+                        {st.status === "baselined" ? "Đã chốt" : "Tạm thời"}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <span style={{ background: sens.bg, color: sens.color, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600 }}>
