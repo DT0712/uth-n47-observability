@@ -1,8 +1,10 @@
 // Quản trị (chỉ admin; UC13, UC14, FR-P07, FR-P16, FR-P17): tab Máy & dịch vụ, Người dùng, Nhật ký thao tác.
 // Tab nằm trên URL (?tab=nguoi-dung). Quy tắc (tự khóa, admin cuối, trùng tên…) do backend kiểm; giao diện hiện nguyên lỗi.
-import { Activity, Boxes, KeyRound, Lock, LockOpen, Pencil, Plus, ScrollText, Server, Settings2, Shield, ShieldCheck,
-         Trash2, Users } from "lucide-react";
-import { useState } from "react";
+import {
+  Activity, Boxes, Check, Copy, KeyRound, Lock, LockOpen, Pencil, Plus,
+  Power, RotateCcw, ScrollText, Search, Server, Settings2, Shield, ShieldCheck, Trash2, Users
+} from "lucide-react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
@@ -34,7 +36,6 @@ export function AdminPage() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "may";
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
-  // Dữ liệu dùng chung cho ô thống kê và các tab (sửa xong thì ô thống kê cập nhật ngay)
   const hosts = usePolling(() => ep.listHostsFull(), [], 60000);
   const users = usePolling(() => ep.listUsers(), [], 60000);
   const recent = usePolling(() => ep.listAudit({ from: new Date(Date.now() - DAY_MS).toISOString(), page_size: 1 }), [], 30000);
@@ -82,6 +83,39 @@ function AdminStats({ hosts, users, actions24h }: {
   );
 }
 
+/** Nút sao chép nhanh kèm trạng thái phản hồi */
+function CopyChip({ text, label }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  const toast = useToast();
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      toast.success(`Đã sao chép ${label ?? text}`);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast.error("Không thể sao chép vào bộ nhớ tạm");
+    }
+  }
+
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+      <span className="chip-mono">{text}</span>
+      <button
+        type="button"
+        className="btn btn-xs"
+        title={`Sao chép ${label ?? text}`}
+        aria-label={`Sao chép ${label ?? text}`}
+        onClick={() => void handleCopy()}
+        style={{ padding: "2px 5px" }}
+      >
+        {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+      </button>
+    </span>
+  );
+}
+
 /** Máy có màu riêng trên biểu đồ (tokens --series-*); máy khác dùng màu chung. */
 const HOST_TONE = new Set(["monitor", "web", "db"]);
 const KIND_LABEL: Record<string, string> = { database: "database", app: "app", web: "web", other: "khác" };
@@ -111,7 +145,57 @@ function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
   const [hostEdit, setHostEdit] = useState<HostDetail | "new" | null>(null);
   const [svcEdit, setSvcEdit] = useState<{ svc: ServiceDetail | null; hostId: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "on" | "off">("all");
   const toast = useToast();
+
+  const filteredHosts = useMemo(() => {
+    if (!hosts.data) return [];
+    const q = query.trim().toLowerCase();
+    return hosts.data.filter((h) => {
+      if (statusFilter === "on" && !h.enabled) return false;
+      if (statusFilter === "off" && h.enabled) return false;
+      if (!q) return true;
+      const inHost =
+        h.name.toLowerCase().includes(q) ||
+        (h.address ?? "").toLowerCase().includes(q) ||
+        h.prom_instance.toLowerCase().includes(q) ||
+        (h.description ?? "").toLowerCase().includes(q);
+      const inSvc = h.services.some(
+        (s) => s.name.toLowerCase().includes(q) || s.kind.toLowerCase().includes(q)
+      );
+      return inHost || inSvc;
+    });
+  }, [hosts.data, query, statusFilter]);
+
+  async function toggleHost(h: HostDetail) {
+    setError(null);
+    setBusyId(`host-${h.id}`);
+    try {
+      await ep.updateHost(h.id, { enabled: !h.enabled });
+      toast.success(!h.enabled ? `Đã bật hiển thị máy ${h.name}` : `Đã tắt hiển thị máy ${h.name}`);
+      hosts.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không đổi được trạng thái máy");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function toggleService(s: ServiceDetail) {
+    setError(null);
+    setBusyId(`svc-${s.id}`);
+    try {
+      await ep.updateService(s.id, { enabled: !s.enabled });
+      toast.success(!s.enabled ? `Đã bật dịch vụ ${s.name}` : `Đã tắt dịch vụ ${s.name}`);
+      hosts.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không đổi được trạng thái dịch vụ");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function remove(kind: "host" | "service", id: number, name: string) {
     const msg = kind === "host" ? `Xóa máy "${name}" và mọi dịch vụ của nó khỏi portal? (Không ảnh hưởng Prometheus.)`
@@ -132,9 +216,50 @@ function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
       <Card title="Máy & dịch vụ" sub="Không sửa cấu hình Prometheus; chỉ đổi cách portal hiển thị và tra cứu"
             actions={<button className="btn btn-primary" onClick={() => setHostEdit("new")}>
               <Plus size={16} aria-hidden="true" />Thêm máy</button>}>
+        {/* Thanh tìm kiếm & bộ lọc nhanh */}
+        <div className="chips" style={{ marginBottom: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", flex: 1 }}>
+            <div style={{ position: "relative", minWidth: 240, flex: "1 1 260px", maxWidth: 380 }}>
+              <Search size={14} aria-hidden="true"
+                      style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", opacity: 0.6 }} />
+              <input
+                type="search"
+                aria-label="Tìm máy, IP, dịch vụ"
+                placeholder="Tìm tên máy, IP, nhãn instance, dịch vụ..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                style={{ width: "100%", paddingLeft: 30 }}
+              />
+            </div>
+            <CustomSelect
+              className="filter-select"
+              aria-label="Lọc trạng thái máy"
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v as "all" | "on" | "off")}
+              options={[
+                { value: "all", label: "Tất cả trạng thái" },
+                { value: "on", label: "Đang bật" },
+                { value: "off", label: "Đang tắt" },
+              ]}
+            />
+            {(query || statusFilter !== "all") && (
+              <button type="button" className="btn btn-sm" onClick={() => { setQuery(""); setStatusFilter("all"); }}>
+                <RotateCcw size={13} aria-hidden="true" />Xóa lọc
+              </button>
+            )}
+          </div>
+          {hosts.data && (
+            <span className="muted" style={{ fontSize: 13 }}>
+              Hiển thị <b>{filteredHosts.length}</b>/{hosts.data.length} máy
+            </span>
+          )}
+        </div>
+
         {error && <ErrorBox>{error}</ErrorBox>}
         {!hosts.data ? <SkeletonTable rows={3} cols={6} label="Đang tải danh mục máy" />
-          : hosts.data.length === 0 ? <Empty>Chưa có máy nào.</Empty> : (
+          : filteredHosts.length === 0 ? (
+            <Empty>{hosts.data.length === 0 ? "Chưa có máy nào." : "Không tìm thấy máy hoặc dịch vụ phù hợp bộ lọc."}</Empty>
+          ) : (
           <div className="table-pro-wrap">
             <table className="table-pro">
               <thead>
@@ -142,8 +267,8 @@ function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
                   <th className="center">Thao tác</th></tr>
               </thead>
               <tbody>
-                {hosts.data.map((h) => (
-                  <tr key={h.id}>
+                {filteredHosts.map((h) => (
+                  <tr key={h.id} style={!h.enabled ? { opacity: 0.72 } : undefined}>
                     <td>
                       <div className="who">
                         <span className={`avatar-dot ${HOST_TONE.has(h.name) ? h.name : ""}`} aria-hidden="true">
@@ -151,16 +276,25 @@ function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
                         <div><b>{h.name}</b>{h.description && <div className="desc">{h.description}</div>}</div>
                       </div>
                     </td>
-                    <td>{h.address ? <span className="chip-mono">{h.address}</span> : <span className="muted">—</span>}</td>
-                    <td><span className="chip-mono">{h.prom_instance}</span></td>
+                    <td>{h.address ? <CopyChip text={h.address} label={`IP ${h.address}`} /> : <span className="muted">—</span>}</td>
+                    <td><CopyChip text={h.prom_instance} label={`nhãn ${h.prom_instance}`} /></td>
                     <td>
                       {h.services.length > 0 && (
                         <ul className="svc-nested">
                           {h.services.map((s) => (
                             <li key={s.id}>
-                              <span className="svc-name">{s.name}</span>
+                              <span className="svc-name" style={!s.enabled ? { opacity: 0.65 } : undefined}>{s.name}</span>
                               <span className={`chip kind-${s.kind}`}>{KIND_LABEL[s.kind] ?? s.kind}</span>
-                              {!s.enabled && <span className="chip off">Tắt</span>}
+                              <button
+                                type="button"
+                                className={`chip ${s.enabled ? "on" : "off"}`}
+                                disabled={busyId === `svc-${s.id}`}
+                                title="Bấm để bật/tắt nhanh dịch vụ"
+                                onClick={() => void toggleService(s)}
+                                style={{ cursor: "pointer", border: "none" }}
+                              >
+                                {s.enabled ? "Bật" : "Tắt"}
+                              </button>
                               <span className="row-actions">
                                 <button className="btn btn-xs" onClick={() => setSvcEdit({ svc: s, hostId: h.id })}>
                                   <Pencil size={12} aria-hidden="true" />Sửa</button>
@@ -174,7 +308,19 @@ function InventoryTab({ hosts }: { hosts: Polled<HostDetail[]> }) {
                       <button className="btn btn-xs svc-add" onClick={() => setSvcEdit({ svc: null, hostId: h.id })}>
                         <Plus size={12} aria-hidden="true" />Thêm dịch vụ</button>
                     </td>
-                    <td className="center"><span className={`chip ${h.enabled ? "on" : "off"}`}>{h.enabled ? "Đang bật" : "Tắt"}</span></td>
+                    <td className="center">
+                      <button
+                        type="button"
+                        className={`chip ${h.enabled ? "on" : "off"}`}
+                        disabled={busyId === `host-${h.id}`}
+                        title="Bấm để bật/tắt nhanh hiển thị máy trên portal"
+                        onClick={() => void toggleHost(h)}
+                        style={{ cursor: "pointer", border: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
+                      >
+                        <Power size={12} aria-hidden="true" />
+                        {h.enabled ? "Đang bật" : "Đang tắt"}
+                      </button>
+                    </td>
                     <td className="center">
                       <div className="row-actions center">
                         <button className="btn btn-sm" onClick={() => setHostEdit(h)}><Pencil size={14} aria-hidden="true" />Sửa</button>
@@ -280,7 +426,22 @@ function UsersTab({ users }: { users: Polled<Page<User>> }) {
   const [creating, setCreating] = useState(false);
   const [resetFor, setResetFor] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [userQuery, setUserQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "operator">("all");
+  const [activeFilter, setActiveFilter] = useState<"all" | "active" | "locked">("all");
   const toast = useToast();
+
+  const filteredUsers = useMemo(() => {
+    if (!users.data) return [];
+    const q = userQuery.trim().toLowerCase();
+    return users.data.items.filter((u) => {
+      if (roleFilter !== "all" && u.role !== roleFilter) return false;
+      if (activeFilter === "active" && !u.is_active) return false;
+      if (activeFilter === "locked" && u.is_active) return false;
+      if (q && !u.username.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [users.data, userQuery, roleFilter, activeFilter]);
 
   async function patch(u: User, body: { role?: string; is_active?: boolean }) {
     setError(null);
@@ -299,8 +460,54 @@ function UsersTab({ users }: { users: Polled<Page<User>> }) {
       <Card title="Người dùng" sub="Quản trị viên có mọi quyền của Vận hành, thêm quản trị và chạy kịch bản lỗi"
             actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>
               <Plus size={16} aria-hidden="true" />Thêm người dùng</button>}>
+        {/* Thanh tìm kiếm & bộ lọc người dùng */}
+        <div className="chips" style={{ marginBottom: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", flex: 1 }}>
+            <div style={{ position: "relative", minWidth: 220, maxWidth: 320 }}>
+              <Search size={14} aria-hidden="true"
+                      style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", opacity: 0.6 }} />
+              <input
+                type="search"
+                aria-label="Tìm tên đăng nhập"
+                placeholder="Tìm tên đăng nhập..."
+                value={userQuery}
+                onChange={(e) => setUserQuery(e.target.value)}
+                style={{ width: "100%", paddingLeft: 30 }}
+              />
+            </div>
+            <CustomSelect
+              className="filter-select"
+              aria-label="Lọc vai trò"
+              value={roleFilter}
+              onChange={(v) => setRoleFilter(v as "all" | "admin" | "operator")}
+              options={[
+                { value: "all", label: "Mọi vai trò" },
+                { value: "admin", label: "Quản trị viên" },
+                { value: "operator", label: "Vận hành" },
+              ]}
+            />
+            <CustomSelect
+              className="filter-select"
+              aria-label="Lọc trạng thái tài khoản"
+              value={activeFilter}
+              onChange={(v) => setActiveFilter(v as "all" | "active" | "locked")}
+              options={[
+                { value: "all", label: "Mọi trạng thái" },
+                { value: "active", label: "Đang hoạt động" },
+                { value: "locked", label: "Đã khóa" },
+              ]}
+            />
+          </div>
+          {users.data && (
+            <span className="muted" style={{ fontSize: 13 }}>
+              Hiển thị <b>{filteredUsers.length}</b>/{users.data.items.length} tài khoản
+            </span>
+          )}
+        </div>
+
         {error && <ErrorBox>{error}</ErrorBox>}
-        {!users.data ? <SkeletonTable rows={3} cols={5} label="Đang tải người dùng" /> : (
+        {!users.data ? <SkeletonTable rows={3} cols={5} label="Đang tải người dùng" />
+          : filteredUsers.length === 0 ? <Empty>Không tìm thấy tài khoản phù hợp.</Empty> : (
           <div className="table-pro-wrap">
             <table className="table-pro">
               <thead>
@@ -308,7 +515,7 @@ function UsersTab({ users }: { users: Polled<Page<User>> }) {
                   <th className="center">Thao tác</th></tr>
               </thead>
               <tbody>
-                {users.data.items.map((u) => {
+                {filteredUsers.map((u) => {
                   const self = u.id === me?.id;
                   return (
                     <tr key={u.id}>
@@ -435,6 +642,12 @@ function actionTone(a: string): string {
   return "act-other";
 }
 
+function toLocalInputValue(msAgo: number): string {
+  const d = new Date(Date.now() - msAgo);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function AuditTab({ users }: { users: Page<User> | null }) {
   const [action, setAction] = useState("");
   const [userId, setUserId] = useState("");
@@ -444,9 +657,12 @@ function AuditTab({ users }: { users: Page<User> | null }) {
     action: action || undefined, user_id: userId ? Number(userId) : undefined,
     from: from ? new Date(from).toISOString() : undefined, page, page_size: PAGE_SIZE,
   }), [action, userId, from, page], 30000);
+
+  const hasFilter = Boolean(action || userId || from);
+
   return (
     <Card title="Nhật ký thao tác" sub="Rê chuột lên thời gian để xem giờ đầy đủ">
-      <div className="chips">
+      <div className="chips" style={{ flexWrap: "wrap", gap: 8 }}>
         <CustomSelect
           className="filter-select"
           aria-label="Loại thao tác"
@@ -468,6 +684,15 @@ function AuditTab({ users }: { users: Page<User> | null }) {
           ]}
         />
         <label className="check">Từ <input type="datetime-local" aria-label="Từ thời điểm" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} /></label>
+        {/* Các mốc thời gian chọn nhanh */}
+        <button type="button" className="btn btn-xs" onClick={() => { setFrom(toLocalInputValue(3600 * 1000)); setPage(1); }}>1 giờ qua</button>
+        <button type="button" className="btn btn-xs" onClick={() => { setFrom(toLocalInputValue(DAY_MS)); setPage(1); }}>24 giờ qua</button>
+        <button type="button" className="btn btn-xs" onClick={() => { setFrom(toLocalInputValue(7 * DAY_MS)); setPage(1); }}>7 ngày qua</button>
+        {hasFilter && (
+          <button type="button" className="btn btn-xs" onClick={() => { setAction(""); setUserId(""); setFrom(""); setPage(1); }}>
+            <RotateCcw size={12} aria-hidden="true" />Đặt lại lọc
+          </button>
+        )}
       </div>
       {log.error && <ErrorBox>{log.error.message}</ErrorBox>}
       {log.data && log.data.items.length === 0 && <Empty>Không có mục nào.</Empty>}
@@ -485,8 +710,8 @@ function AuditTab({ users }: { users: Page<User> | null }) {
                   <td>{a.object_type
                     ? <span className="chip-mono">{a.object_type}{a.object_id ? ` #${a.object_id}` : ""}</span>
                     : <span className="muted">—</span>}</td>
-                  <td><code className="audit-detail">{a.detail ? JSON.stringify(a.detail) : ""}</code></td>
-                  <td>{a.client_ip ? <span className="chip-mono">{a.client_ip}</span> : <span className="muted">—</span>}</td>
+                  <td><code className="audit-detail">{a.detail ? JSON.stringify(a.detail) : "—"}</code></td>
+                  <td>{a.client_ip ? <CopyChip text={a.client_ip} label={`IP ${a.client_ip}`} /> : <span className="muted">—</span>}</td>
                 </tr>
               ))}
             </tbody>
