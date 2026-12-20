@@ -16,7 +16,17 @@ env_get() {
 }
 LAB_DB_NAME=${LAB_DB_NAME:-$(env_get LAB_DB_NAME)}
 LAB_DB_USER=${LAB_DB_USER:-$(env_get LAB_DB_USER)}
-LAB_DB_PASSWORD=${LAB_DB_PASSWORD:-$(env_get LAB_DB_PASSWORD)}
+# Mật khẩu CSDL lab: chỉ lấy từ biến môi trường hoặc .env, không dùng giá trị mẫu trong .env.example.
+# Không in giá trị ra màn hình.
+LAB_ENV_FILE=${LAB_ENV_FILE:-/vagrant/.env}
+if [[ -z ${LAB_DB_PASSWORD:-} && -f $LAB_ENV_FILE ]]; then
+  LAB_DB_PASSWORD=$(grep -E '^LAB_DB_PASSWORD=' "$LAB_ENV_FILE" | tail -1 | cut -d= -f2- | tr -d '\r')
+fi
+if [[ -z ${LAB_DB_PASSWORD:-} ]]; then
+  echo "LỖI: chưa có LAB_DB_PASSWORD. Đặt biến môi trường LAB_DB_PASSWORD hoặc ghi vào .env ở gốc repo" >&2
+  echo "      (xem provision/README.md, mục Mật khẩu CSDL cho verify.sh). Dừng." >&2
+  exit 2
+fi
 fail=0
 
 check() {
@@ -59,10 +69,8 @@ check "POST http://web/admin/reset từ ngoài bị chặn -> 403" \
 
 echo "== VM db (PostgreSQL)"
 check "pg_isready -h db" pg_isready -h db -t 5
-if [[ -n ${LAB_DB_PASSWORD:-} ]]; then
-  check "đăng nhập ${LAB_DB_USER}@db/${LAB_DB_NAME}" \
-    env PGPASSWORD="$LAB_DB_PASSWORD" psql -h db -U "$LAB_DB_USER" -d "$LAB_DB_NAME" -tAc "SELECT count(*) FROM work_items"
-fi
+check "đăng nhập ${LAB_DB_USER}@db/${LAB_DB_NAME}" \
+  env PGPASSWORD="$LAB_DB_PASSWORD" psql -h db -U "$LAB_DB_USER" -d "$LAB_DB_NAME" -tAc "SELECT count(*) FROM work_items"
 
 echo "== VM monitor"
 check "Docker chạy" docker info --format '{{.ServerVersion}}'

@@ -16,7 +16,7 @@ box `bento/ubuntu-24.04`.
 | `fault_agent.sh` | web, db | Sinh khóa lab (`.lab-keys/`), user `obslab-fault`, wrapper, sudoers và sshd giới hạn, dọn lỗi lúc boot (ADR-0007) | 3 |
 
 Quy ước: `set -euo pipefail`, idempotent (chạy lại `vagrant provision` không đổi gì nếu cấu hình không đổi), LF,
-không hard-code mật khẩu (lấy từ `.env`/`.env.example` qua Vagrantfile).
+không hard-code mật khẩu (lấy từ `.env`/`.env.example` qua Vagrantfile; riêng `verify.sh` chỉ nhận biến môi trường hoặc `.env`).
 
 ## Dựng và kiểm tra (PowerShell hoặc WSL, tại thư mục gốc repo)
 
@@ -27,6 +27,16 @@ vagrant destroy -f; vagrant up                           # dựng lại sạch t
 vagrant provision web                                    # áp lại cấu hình sau khi sửa script
 vagrant halt                                             # tắt cả 3 VM (giải phóng RAM)
 ```
+
+### Mật khẩu CSDL cho verify.sh
+
+`verify.sh` cần `LAB_DB_PASSWORD` để thử đăng nhập PostgreSQL trên VM db. Script chỉ lấy giá trị từ biến môi trường
+hoặc từ `.env` ở gốc repo (thấy được trong VM qua `/vagrant/.env`), **không** dùng giá trị mẫu của `.env.example`.
+Thiếu biến thì script báo lỗi và dừng với mã 2. Giá trị không được in ra màn hình.
+
+Cách làm khuyến nghị: tạo `.env` từ `.env.example` (file `.env` đã nằm trong `.gitignore`) và đổi các mật khẩu,
+rồi `vagrant provision` để áp mật khẩu mới vào VM trước khi chạy `verify.sh`. Không truyền mật khẩu trên dòng lệnh
+`vagrant ssh -c "LAB_DB_PASSWORD=..."`, vì giá trị sẽ nằm trong lịch sử lệnh và danh sách tiến trình.
 
 Bên trong mạng host-only, các VM gọi nhau bằng tên `monitor`, `web`, `db`. Từ Windows truy cập trực tiếp
 `http://192.168.56.11/health` (web) hoặc qua cổng forward `127.0.0.1:<HOST_PORT_*>` của monitor.
