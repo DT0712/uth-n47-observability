@@ -110,6 +110,26 @@ Vagrant.configure("2") do |config|
           node.vm.network "forwarded_port", guest: guest, host: conf("HOST_PORT_#{svc}").to_i,
                           host_ip: "127.0.0.1", id: svc.downcase
         end
+        # Stack chạy bằng restart policy của Docker, không qua provision. Trên VM 1 CPU (NEM) docker.service mất
+        # ~3 phút sau boot mới khôi phục xong container, trong khi `vagrant up` trả về ngay khi SSH được: gọi
+        # Prometheus lúc đó bị "connection refused". Chờ đến khi stack sẵn sàng (chỉ đọc, chạy cả khi --no-provision).
+        node.trigger.after [:up, :reload] do |t|
+          t.name = "Chờ stack giám sát sẵn sàng"
+          t.on_error = :continue
+          t.run_remote = { inline: <<~'SH' }
+            #!/usr/bin/env bash
+            command -v obslab-compose >/dev/null || exit 0   # máy chưa provision
+            deadline=$((SECONDS + 600))
+            for url in http://127.0.0.1:9090/-/ready http://127.0.0.1:9093/-/ready \
+                       http://127.0.0.1:3000/api/health http://127.0.0.1:5001/health http://127.0.0.1:8080/api/health; do
+              until curl -fs -o /dev/null --max-time 3 "$url"; do
+                (( SECONDS < deadline )) || { echo "LỖI: $url chưa sẵn sàng sau 10 phút"; obslab-compose ps; exit 1; }
+                sleep 3
+              done
+            done
+            echo "Stack giám sát sẵn sàng sau ${SECONDS}s kể từ khi SSH được"
+          SH
+        end
       end
 
       node.vm.provision "common", type: "shell", path: "provision/common.sh", env: COMMON_ENV
