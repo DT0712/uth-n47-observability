@@ -165,7 +165,7 @@ code.detail { display: block; max-width: 420px; white-space: normal; word-break:
 
 /* ---------------------------------------------------------- giám sát trực tiếp lần chạy (GĐ3 nâng cấp) */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.chip-btn[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
+.sev-filter .chip-btn[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
 .badge-sm.sev-critical { background: var(--st-open-bg); color: var(--st-open-fg); }
 .badge-sm.sev-warning { background: var(--st-ack-bg); color: var(--st-ack-fg); }
 .badge-sm.sev-info { background: var(--chip-off-bg); color: var(--chip-off-fg); }
